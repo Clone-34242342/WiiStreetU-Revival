@@ -25,7 +25,7 @@
 /* Keep the installed probe's name so Wiiload replaces it in the current session. */
 WUPS_PLUGIN_NAME("Wii Street U HTTPS Probe");
 WUPS_PLUGIN_DESCRIPTION("Supplies live Street View, maps, search and weather to Wii Street U.");
-WUPS_PLUGIN_VERSION("v0.4.7");
+WUPS_PLUGIN_VERSION("v0.4.8");
 WUPS_PLUGIN_LICENSE("GPL");
 WUPS_USE_STORAGE("wii_street_u_direct");
 
@@ -37,8 +37,10 @@ static bool threadStarted[2];
 static bool curlReady;
 static atomic_bool detailedLogging = true;
 static atomic_bool autoEnterStreetView = false;
+static atomic_bool historicalEvents = true;
 static const char loggingKey[] = "detailed_logging";
 static const char autoEnterKey[] = "auto_enter_street_view";
+static const char historicalEventsKey[] = "historical_event_imagery";
 
 static bool WSULoggingEnabled(void) {
     return atomic_load_explicit(&detailedLogging, memory_order_relaxed);
@@ -64,6 +66,12 @@ static void autoEnterChanged(ConfigItemBoolean *item, bool enabled) {
     saveSetting(autoEnterKey, enabled);
 }
 
+static void historicalEventsChanged(ConfigItemBoolean *item, bool enabled) {
+    (void)item;
+    atomic_store_explicit(&historicalEvents, enabled, memory_order_relaxed);
+    saveSetting(historicalEventsKey, enabled);
+}
+
 static WUPSConfigAPICallbackStatus configOpened(WUPSConfigCategoryHandle root) {
     WUPSConfigAPIStatus status = WUPSConfigItemBoolean_AddToCategoryEx(
         root, loggingKey, "Detailed logging", true, WSULoggingEnabled(), loggingChanged, "On", "Off");
@@ -72,6 +80,11 @@ static WUPSConfigAPICallbackStatus configOpened(WUPSConfigCategoryHandle root) {
             root, autoEnterKey, "Auto-enter Street View", false,
             atomic_load_explicit(&autoEnterStreetView, memory_order_relaxed),
             autoEnterChanged, "On", "Off");
+    if (status == WUPSCONFIG_API_RESULT_SUCCESS)
+        status = WUPSConfigItemBoolean_AddToCategoryEx(
+            root, historicalEventsKey, "Historical event imagery", true,
+            atomic_load_explicit(&historicalEvents, memory_order_relaxed),
+            historicalEventsChanged, "On", "Off");
     return status == WUPSCONFIG_API_RESULT_SUCCESS
         ? WUPSCONFIG_API_CALLBACK_RESULT_SUCCESS : WUPSCONFIG_API_CALLBACK_RESULT_ERROR;
 }
@@ -90,6 +103,7 @@ static void loadSetting(const char *key, atomic_bool *setting) {
 INITIALIZE_PLUGIN() {
     loadSetting(loggingKey, &detailedLogging);
     loadSetting(autoEnterKey, &autoEnterStreetView);
+    loadSetting(historicalEventsKey, &historicalEvents);
     WUPSConfigAPIOptionsV1 options = {.name = "Wii Street U HTTPS Probe"};
     if (WUPSConfigAPI_Init(options, configOpened, configClosed) != WUPSCONFIG_API_RESULT_SUCCESS)
         OSReport("[WSU Direct] Could not register plugin settings\n");
@@ -416,10 +430,12 @@ static int getScript(const char *path, char **data, size_t *size) {
         }
         return 0;
     }
-    if (!strcmp(name, "settings.auto-enter.txt")) {
+    bool autoEnter = !strcmp(name, "settings.auto-enter.txt");
+    if (autoEnter || !strcmp(name, "settings.historical-events.txt")) {
         *size = 2;
         if (data) {
-            *data = strdup(atomic_load_explicit(&autoEnterStreetView, memory_order_relaxed) ? "on" : "no");
+            atomic_bool *setting = autoEnter ? &autoEnterStreetView : &historicalEvents;
+            *data = strdup(atomic_load_explicit(setting, memory_order_relaxed) ? "on" : "no");
             if (!*data) return -ENOMEM;
         }
         return 0;
@@ -631,7 +647,7 @@ ON_APPLICATION_START() {
                                          20, OS_THREAD_ATTRIB_AFFINITY_ANY);
         if (threadStarted[i]) OSResumeThread(&serviceThread[i]);
     }
-    OSReport("[WSU Direct] v0.4.7 mounted, Street View=%d map services=%d detailed logging=%d\n",
+    OSReport("[WSU Direct] v0.4.8 mounted, Street View=%d map services=%d detailed logging=%d\n",
              (int) threadStarted[0], (int) threadStarted[1], (int)WSULoggingEnabled());
 }
 

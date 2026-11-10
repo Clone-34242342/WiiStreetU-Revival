@@ -58,6 +58,30 @@ def patched_files(stock_app):
     return patched
 
 
+def write_event_catalog(app):
+    recommendations = json.loads(
+        (app / "js/gm/resource/Recommend.json").read_text(encoding="utf-8")
+    )["spot"]
+    sources = json.loads((ROOT / "payload/event-captures.json").read_text(encoding="utf-8"))
+    alternates = sources["recommendation_alternates"]
+    entries = [
+        [spot["latsv"], spot["lngsv"], spot["panoidsv"],
+         alternates.get(spot["panoidsv"], [None])[0], spot["lat"], spot["lng"], spot["scene"]]
+        for spot in recommendations if spot.get("se") and spot.get("panoidsv")
+    ]
+    entries.extend([lat, lng, pano, None] for lat, lng, pano, _ in sources["travelers"])
+    (app / "event-captures.js").write_text(
+        "window.WSU_EVENT_CAPTURES = " + json.dumps(entries, separators=(",", ":")) + ";\n",
+        encoding="utf-8",
+    )
+    index = app / "index.html"
+    entry = b'<script src="streetview-direct.js"></script>'
+    content = index.read_bytes()
+    if content.count(entry) != 1:
+        raise ValueError("Could not locate the Street View adapter in index.html.")
+    index.write_bytes(content.replace(entry, b'<script src="event-captures.js"></script>' + entry))
+
+
 def prepare(stock, regional, plugin, output):
     if read_title(stock) != (STOCK_TITLE_ID, 96):
         raise ValueError("The script base must be the North American title version 96 (0060).")
@@ -91,6 +115,7 @@ def prepare(stock, regional, plugin, output):
         shutil.copytree(regional_app / "img/translate", app / "img/translate", dirs_exist_ok=True)
         for name in ("maps-compat.js", "streetview-direct.js"):
             shutil.copyfile(ROOT / "payload" / name, app / name)
+        write_event_catalog(app)
         plugins = sd / "environments/aroma/plugins"
         plugins.mkdir(parents=True)
         shutil.copyfile(plugin, plugins / "WiiStreetU-Direct.wps")

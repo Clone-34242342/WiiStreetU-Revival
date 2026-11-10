@@ -7,16 +7,44 @@
     var tileOrder = [];
     // The physical keyboard delivers text through Nintendo's own callback.
     global.WSU_ORIGINAL.keyboard = null;
-    global.WSU_ORIGINAL.autoEnterStreetView = function () {
+    function readSetting(name) {
         try {
             var xhr = new XMLHttpRequest();
-            xhr.open("GET", service + "settings.auto-enter.txt", false);
+            xhr.open("GET", service + "settings." + name + ".txt", false);
             xhr.send(null);
-            return xhr.responseText === "on";
+            return xhr.responseText;
         } catch (error) {
-            return false;
+            return "";
         }
+    }
+    global.WSU_ORIGINAL.autoEnterStreetView = function () {
+        return readSetting("auto-enter") === "on";
     };
+    var eventMode = readSetting("historical-events");
+    var eventCaptures = global.WSU_EVENT_CAPTURES || [];
+    var capturesById = Object.create(null);
+    eventCaptures.forEach(function (capture) {
+        if (!capturesById[capture[2]]) capturesById[capture[2]] = capture;
+        if (capture[3] && !capturesById[capture[3]]) capturesById[capture[3]] = capture;
+    });
+
+    function eventCapture(id, lat, lng) {
+        if (eventMode !== "on" && eventMode !== "no") return null;
+        if (capturesById[id]) return capturesById[id];
+        if (!isFinite(lat) || !isFinite(lng)) return null;
+        var lonScale = Math.cos(lat * Math.PI / 180);
+        var closest = null, best = Math.pow(10 / 111195, 2);
+        function distance(lat2, lng2) {
+            var dy = lat - lat2, dx = (lng - lng2) * lonScale;
+            return dy * dy + dx * dx;
+        }
+        eventCaptures.forEach(function (capture) {
+            var d = distance(capture[0], capture[1]);
+            if (capture.length > 4) d = Math.min(d, distance(capture[4], capture[5]));
+            if (d < best) { best = d; closest = capture; }
+        });
+        return closest;
+    }
 
     var traceSequence = 0, imageSequence = 0, traceTransport = true, traceTimer = null;
     function suspendTrace() {
@@ -199,27 +227,53 @@
         };
     }
 
+    function metadataAt(lat, lng, radius, callback) {
+        if (!isFinite(lat) || !isFinite(lng)) { callback(null); return; }
+        request("meta", "coords/" + lat.toFixed(6) + "/" + lng.toFixed(6) +
+            (radius === 150 ? "" : "/" + radius),
+            function (value) { callback(readMetadata(value, false)); });
+    }
+
+    function metadataById(id, callback) {
+        if (!validId(id)) { callback(null); return; }
+        request("meta", "id/" + id, function (value) { callback(readMetadata(value, true)); });
+    }
+
+    function historicalCapture(capture, load, callback) {
+        load(capture[2], function (value) {
+            if (value || !capture[3]) callback(value);
+            else load(capture[3], callback);
+        });
+    }
+
     global.WSU_ORIGINAL.meta = function (url, callback) {
         var id = parameter(url, "panoid");
         var point = parameter(url, "ll").split(",");
-        function byCoordinates() {
-            if (point.length !== 2 || !isFinite(Number(point[0])) || !isFinite(Number(point[1]))) {
-                callback(null);
-                return;
-            }
-            var radius = Math.round(Number(parameter(url, "radius"))) || 150;
-            request("meta", "coords/" + Number(point[0]).toFixed(6) + "/" + Number(point[1]).toFixed(6) + (radius === 150 ? "" : "/" + radius),
-                function (value) { callback(readMetadata(value, false)); });
+        var lat = point.length === 2 ? Number(point[0]) : NaN;
+        var lng = point.length === 2 ? Number(point[1]) : NaN;
+        var radius = Math.round(Number(parameter(url, "radius"))) || 150;
+        var capture = eventCapture(id, lat, lng);
+        if (capture && eventMode === "on") {
+            historicalCapture(capture, function (candidate, notify) {
+                metadataById(candidate, function (value) {
+                    if (!value || value.Location.panoId !== candidate) { notify(null); return; }
+                    if (typeof capture[6] === "number") value.Data.scene = capture[6];
+                    notify(value);
+                });
+            }, callback);
+            return;
         }
-        if (validId(id)) {
-            request("meta", "id/" + id, function (value) {
-                var metadata = readMetadata(value, true);
-                if (metadata) callback(metadata);
-                else byCoordinates();
+        if (capture) {
+            metadataAt(capture[0], capture[1], radius, function (value) {
+                if (value) callback(value);
+                else metadataById(id || capture[2], callback);
             });
-        } else {
-            byCoordinates();
+            return;
         }
+        metadataById(id, function (value) {
+            if (value) callback(value);
+            else metadataAt(lat, lng, radius, callback);
+        });
     };
 
     global.WSU_ORIGINAL.image = function (url, callback) {
@@ -524,6 +578,8 @@
 
     global.WSU_ORIGINAL.preview = function (spot, callback) {
         var width = spot.width || 240, height = spot.height || 190;
+        var lat = Number(spot.latsv), lng = Number(spot.lngsv);
+        var capture = eventCapture(spot.panoidsv, lat, lng);
         var yaw = Math.round(Number(spot.yawsv) || 0) % 360;
         var pitch = Math.round(Math.max(-90, Math.min(90, Number(spot.pitch) || 0)));
         function load(id, notify) {
@@ -549,28 +605,36 @@
                 listeners.forEach(function (notify) { notify(image); });
             });
         }
-        function resolvePosition() {
-            var position = spot.latsv + "," + spot.lngsv + "&radius=" + (spot.radius || 150);
+        function resolvePosition(latitude, longitude, notify) {
+            var radius = Math.round(Number(spot.radius)) || 150;
+            var position = [latitude, longitude, radius].join("/");
             if (previewPositions[position]) {
-                load(previewPositions[position], callback);
+                load(previewPositions[position], notify);
                 return;
             }
-            global.WSU_ORIGINAL.meta("?ll=" + position, function (meta) {
-                if (!meta) { callback(null); return; }
+            metadataAt(latitude, longitude, radius, function (meta) {
+                if (!meta) { notify(null); return; }
                 var id = meta.Location.panoId;
                 if (!previewPositions[position]) {
                     previewPositions[position] = id;
                     previewPositionOrder.push(position);
                     if (previewPositionOrder.length > 32) delete previewPositions[previewPositionOrder.shift()];
                 }
-                load(id, callback);
+                load(id, notify);
             });
         }
-        if (validId(spot.panoidsv)) {
+        if (capture && eventMode === "on") {
+            historicalCapture(capture, load, callback);
+        } else if (capture) {
+            resolvePosition(capture[0], capture[1], function (image) {
+                if (image) callback(image);
+                else load(capture[2], callback);
+            });
+        } else if (validId(spot.panoidsv)) {
             load(spot.panoidsv, function (image) {
                 if (image || spot.width === 110) callback(image);
-                else resolvePosition();
+                else resolvePosition(lat, lng, callback);
             });
-        } else resolvePosition();
+        } else resolvePosition(lat, lng, callback);
     };
 })(window);
