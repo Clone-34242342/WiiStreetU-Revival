@@ -1,0 +1,2326 @@
+{
+  "locations": {
+    "S091": {
+      "name": "アメリカ · ハワイ ワイキキ",
+      "pano_id": "7dqqPt8vysvj7cB8WForAA",
+      "lat": 21.273711,
+      "lng": -157.82387,
+      "google_survey": {
+        "original": null,
+        "verified_period_alternative": [
+          "rxunCA9paoXzqZx4pWyFKg",
+          "2011-08"
+        ],
+        "default": [
+          "_iT0VDXDYQ0n6-VyD6XAdw",
+          "2024-11",
+          4.86,
+          21.273692972122497,
+          -157.8239127592263
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S007": {
+      "name": "日本 · 東京 渋谷",
+      "pano_id": "LiMkqjWYVCBUyVqLpdrFMQ",
+      "lat": 35.659459,
+      "lng": 139.700556,
+      "google_survey": {
+        "original": null,
+        "verified_period_alternative": [
+          "n3YSyi3wkjXmqlSN3Z5HEw",
+          "2013-06"
+        ],
+        "default": [
+          "xzhbsy0wdK-nZ9R3-FmJrw",
+          "2018-05",
+          0.2,
+          35.65945942224829,
+          139.7005581060431
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S009": {
+      "name": "モナコ · モンテカルロ",
+      "pano_id": "5xqKV2lndJpMsmOrIVjqCw",
+      "lat": 43.737389,
+      "lng": 7.424505,
+      "google_survey": {
+        "original": null,
+        "verified_period_alternative": [
+          "mamLBHnJV0aExFn12IP4sA",
+          "2011-03"
+        ],
+        "default": [
+          "qfy0nc_yUA2MwXO0Ks6ZqQ",
+          "2024-10",
+          0.61,
+          43.73739336901909,
+          7.424509506615151
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S011": {
+      "name": "オーストラリア · グレートバリアリーフ",
+      "pano_id": "CWskcsTEZBNXaD8gG-zATA",
+      "lat": -23.442895,
+      "lng": 151.906575,
+      "google_survey": {
+        "original": null,
+        "verified_period_alternative": null,
+        "default": null
+      },
+      "recovered_offline": true
+    },
+    "S017": {
+      "name": "アメリカ · ホワイトハウス",
+      "pano_id": "3BOk3m0cptjoJOuVKuhAFA",
+      "lat": 38.89774,
+      "lng": -77.036454,
+      "google_survey": {
+        "original": [
+          "3BOk3m0cptjoJOuVKuhAFA",
+          "2011-11",
+          0.04,
+          38.89774027257335,
+          -77.03645421983691
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "Ci91VkZuh8KrptrpKXjLQg",
+          "2016-08",
+          3.69,
+          38.89772587085426,
+          -77.03641538881527
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S010": {
+      "name": "南極 · リビングストン島",
+      "pano_id": "ZzuMubmHCfCGGo3ePSlpCQ",
+      "lat": -62.596087,
+      "lng": -59.901655,
+      "google_survey": {
+        "original": [
+          "ZzuMubmHCfCGGo3ePSlpCQ",
+          "2010-01",
+          0.02,
+          -62.59608683422471,
+          -59.90165486333164
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "ZzuMubmHCfCGGo3ePSlpCQ",
+          "2010-01",
+          0.02,
+          -62.59608683422471,
+          -59.901654863331636
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S018": {
+      "name": "アメリカ · NASA ケネディ宇宙センター",
+      "pano_id": "SsXYQzH1qGf-1V9p9IANGg",
+      "lat": 28.58631,
+      "lng": -80.650704,
+      "google_survey": {
+        "original": [
+          "SsXYQzH1qGf-1V9p9IANGg",
+          "2012-01",
+          0.01,
+          28.58630991572279,
+          -80.65070404567281
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "SsXYQzH1qGf-1V9p9IANGg",
+          "2012-01",
+          0.01,
+          28.586309915722794,
+          -80.65070404567281
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S029": {
+      "name": "日本 · 京都 醍醐寺",
+      "pano_id": "tjJ_JRKP0Md8tCe5leVo0g",
+      "lat": 34.950594,
+      "lng": 135.819335,
+      "google_survey": {
+        "original": [
+          "tjJ_JRKP0Md8tCe5leVo0g",
+          "2011-04",
+          1.79,
+          34.95058878460035,
+          135.8193164317385
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "tjJ_JRKP0Md8tCe5leVo0g",
+          "2011-04",
+          1.79,
+          34.95058878460035,
+          135.8193164317385
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S076": {
+      "name": "イタリア · フィレンツェ",
+      "pano_id": "heLVTmscMw53rqtLtZVgSw",
+      "lat": 43.77268,
+      "lng": 11.255417,
+      "google_survey": {
+        "original": [
+          "heLVTmscMw53rqtLtZVgSw",
+          "2010-10",
+          1.85,
+          43.77268560648847,
+          11.2553952674895
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "heLVTmscMw53rqtLtZVgSw",
+          "2010-10",
+          1.85,
+          43.77268560648847,
+          11.255395267489503
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S083": {
+      "name": "アメリカ · ヨセミテ国立公園",
+      "pano_id": "k70hzA3bH5qAdJpctcMqTg",
+      "lat": 37.746094,
+      "lng": -119.592337,
+      "google_survey": {
+        "original": [
+          "k70hzA3bH5qAdJpctcMqTg",
+          "2012-05",
+          2.36,
+          37.74608450014067,
+          -119.5923610056638
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "3-aRSlNNkacFHE9ftGA5kg",
+          "2018-09",
+          0.46,
+          37.746093809047544,
+          -119.59233172578134
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S055": {
+      "name": "クロアチア · ドゥブロブニク",
+      "pano_id": "Kamp6Cpqh7hCte2i4h4jXA",
+      "lat": 42.640191,
+      "lng": 18.11236,
+      "google_survey": {
+        "original": [
+          "Kamp6Cpqh7hCte2i4h4jXA",
+          "2011-08",
+          1.72,
+          42.64020408761023,
+          18.11237126685584
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "Kamp6Cpqh7hCte2i4h4jXA",
+          "2011-08",
+          1.72,
+          42.64020408761023,
+          18.112371266855842
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S065": {
+      "name": "インド · ニューデリー",
+      "pano_id": "2A0L7_AZfW6TAG6EBzNUOQ",
+      "lat": 28.612206,
+      "lng": 77.219291,
+      "google_survey": {
+        "original": [
+          "2A0L7_AZfW6TAG6EBzNUOQ",
+          "2012-01",
+          0.05,
+          28.61220604266702,
+          77.21929150578278
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "2A0L7_AZfW6TAG6EBzNUOQ",
+          "2012-01",
+          0.05,
+          28.612206042667015,
+          77.21929150578278
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S001": {
+      "name": "日本 · 長野 地獄谷温泉",
+      "pano_id": "-_0l0tU3lKz0JtaEsqJk7w",
+      "lat": 36.732638,
+      "lng": 138.462186,
+      "google_survey": {
+        "original": [
+          "-_0l0tU3lKz0JtaEsqJk7w",
+          "2012-03",
+          1.01,
+          36.73263259167005,
+          138.4621769492602
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "AclZaGxPjNoDr5p_xx377Q",
+          "2012-03",
+          0.03,
+          36.73263774243477,
+          138.46218602156628
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S015": {
+      "name": "イギリス · ストーンヘンジ",
+      "pano_id": "zg9qJQSJhiaGp33o1s0KSA",
+      "lat": 51.178889,
+      "lng": -1.826231,
+      "google_survey": {
+        "original": [
+          "zg9qJQSJhiaGp33o1s0KSA",
+          "2009-08",
+          1.06,
+          51.17889628996883,
+          -1.826221158909062
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "zg9qJQSJhiaGp33o1s0KSA",
+          "2009-08",
+          1.06,
+          51.17889628996883,
+          -1.8262211589090616
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S069": {
+      "name": "オーストラリア · シドニー",
+      "pano_id": "VQmK03BYpmWVz1IgGq3okA",
+      "lat": -33.849096,
+      "lng": 151.210582,
+      "google_survey": {
+        "original": [
+          "VQmK03BYpmWVz1IgGq3okA",
+          "2010-04",
+          4.96,
+          -33.84913973502663,
+          151.2105925619503
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "dnKcMmEcmVY9c3h_Loyhvw",
+          "2015-07",
+          4.26,
+          -33.84913354502625,
+          151.21057281871296
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S095": {
+      "name": "日本 · 沖縄 万座ビーチ",
+      "pano_id": "7AtZ91ivKWMzqwLhTpTplA",
+      "lat": 26.505911,
+      "lng": 127.859321,
+      "google_survey": {
+        "original": [
+          "7AtZ91ivKWMzqwLhTpTplA",
+          "2012-06",
+          1.19,
+          26.50590568307621,
+          127.859331322321
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "7AtZ91ivKWMzqwLhTpTplA",
+          "2012-06",
+          1.19,
+          26.505905683076207,
+          127.85933132232095
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S004": {
+      "name": "フランス · パリ",
+      "pano_id": "HZqTJcZ4TXM1Kl19K-S17w",
+      "lat": 48.873198,
+      "lng": 2.296874,
+      "google_survey": {
+        "original": null,
+        "verified_period_alternative": [
+          "H6IQHmdo7wzMsDPD0aYrnw",
+          "2008-05"
+        ],
+        "default": [
+          "W2peQwhDQO_orP5QHsREbg",
+          "2026-04",
+          7.91,
+          48.873126887160375,
+          2.296870098852148
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S005": {
+      "name": "アメリカ · タイムズスクエア",
+      "pano_id": "-MYiMFDgTdwSpnh2CV35BA",
+      "lat": 40.758748,
+      "lng": -73.98497,
+      "google_survey": {
+        "original": null,
+        "verified_period_alternative": [
+          "si4suG2MpbrofiHIMxK1tw",
+          "2011-08"
+        ],
+        "default": [
+          "b0pPa8ieKrtuzAEXqZP26A",
+          "2021-08",
+          4.09,
+          40.75871195562231,
+          -73.98496028714311
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S002": {
+      "name": "日本 · 京都 伏見稲荷大社",
+      "pano_id": "MLeZ1Q5P1P6IELyKbSDblw",
+      "lat": 34.967984,
+      "lng": 135.775777,
+      "google_survey": {
+        "original": [
+          "MLeZ1Q5P1P6IELyKbSDblw",
+          "2012-06",
+          1.74,
+          34.96798011820879,
+          135.7757954869754
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "MLeZ1Q5P1P6IELyKbSDblw",
+          "2012-06",
+          1.74,
+          34.967980118208786,
+          135.77579548697543
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S006": {
+      "name": "スペイン · バルセロナ",
+      "pano_id": "jL6DDoRdPemAO5_m-3s1zA",
+      "lat": 41.403217,
+      "lng": 2.173577,
+      "google_survey": {
+        "original": [
+          "jL6DDoRdPemAO5_m-3s1zA",
+          "2009-04",
+          2.16,
+          41.40321467604755,
+          2.173602661371906
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "QCYGSSusivXk2v0Zxxw7yg",
+          "2024-06",
+          5.23,
+          41.403180052701586,
+          2.173615858066776
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S028": {
+      "name": "南極 · 南極点",
+      "pano_id": "ix3xrPLuicMEf9uCQbq3_g",
+      "lat": -85.000017,
+      "lng": -54.150796,
+      "google_survey": {
+        "original": [
+          "ix3xrPLuicMEf9uCQbq3_g",
+          "2012-07",
+          0.06,
+          -85.00001645860164,
+          -54.15079423521525
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "ix3xrPLuicMEf9uCQbq3_g",
+          "2012-07",
+          0.06,
+          -85.00001645860164,
+          -54.15079423521525
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S130": {
+      "name": "日本 · 大阪 造幣局",
+      "pano_id": "UGC6P8yyjBrDpF7j6AnTsQ",
+      "lat": 34.694933,
+      "lng": 135.521615,
+      "google_survey": {
+        "original": [
+          "UGC6P8yyjBrDpF7j6AnTsQ",
+          "2012-04",
+          1.01,
+          34.69493025181991,
+          135.5216255263816
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "UGC6P8yyjBrDpF7j6AnTsQ",
+          "2012-04",
+          1.01,
+          34.69493025181991,
+          135.52162552638157
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S034": {
+      "name": "アメリカ · ロサンゼルス",
+      "pano_id": "cOI3s_TdkRrVjuBxz8MpKA",
+      "lat": 34.101546,
+      "lng": -118.340791,
+      "google_survey": {
+        "original": null,
+        "verified_period_alternative": [
+          "El8qOFzCUBZaeIdG-zuIzA",
+          "2007-07"
+        ],
+        "default": [
+          "WCm3wcWEiRboXcd7zDxFjA",
+          "2025-09",
+          3.55,
+          34.10151669622347,
+          -118.34080620731739
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S092": {
+      "name": "オランダ · アムステルダム",
+      "pano_id": "vvxHKZWeHB6UJXxvGtXDdQ",
+      "lat": 52.377635,
+      "lng": 4.898453,
+      "google_survey": {
+        "original": null,
+        "verified_period_alternative": [
+          "WetPCs_cPFz2XTODgT8S_A",
+          "2010-12"
+        ],
+        "default": [
+          "87_qhsKNUCTr8RzYBw-RDw",
+          "2022-07",
+          23.28,
+          52.37752391929806,
+          4.8987437359539765
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S016": {
+      "name": "日本 · 山口 秋芳洞",
+      "pano_id": "SjDR5_E3PhoV-b5ofTAyaw",
+      "lat": 34.22974,
+      "lng": 131.302591,
+      "google_survey": {
+        "original": [
+          "SjDR5_E3PhoV-b5ofTAyaw",
+          "2011-11",
+          0.45,
+          34.22974362632788,
+          131.302593114816
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "SjDR5_E3PhoV-b5ofTAyaw",
+          "2011-11",
+          0.45,
+          34.22974362632788,
+          131.30259311481598
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S042": {
+      "name": "メキシコ · ウシュマル遺跡",
+      "pano_id": "asx1NAnTAqqS62KciRbB8g",
+      "lat": 20.361215,
+      "lng": -89.770645,
+      "google_survey": {
+        "original": [
+          "asx1NAnTAqqS62KciRbB8g",
+          "2011-05",
+          0.92,
+          20.36120861547416,
+          -89.77065054220111
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "asx1NAnTAqqS62KciRbB8g",
+          "2011-05",
+          0.92,
+          20.36120861547416,
+          -89.77065054220111
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S088": {
+      "name": "ノルウェー · ソグネフィヨルド",
+      "pano_id": "zI-rsjZMC3n_GM_vX8fMLA",
+      "lat": 61.175326,
+      "lng": 6.641006,
+      "google_survey": {
+        "original": null,
+        "verified_period_alternative": [
+          "ztvW42axbGHcS2L6eeN2Ug",
+          "2010-08"
+        ],
+        "default": [
+          "dkR59kV-DXzu3xIZv7tvBQ",
+          "2025-08",
+          3.59,
+          61.17532875195501,
+          6.641072791940906
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S013": {
+      "name": "アメリカ · ブロードウェイ",
+      "pano_id": "lDs118VZ-wG7-ZVlouZtVQ",
+      "lat": 40.705209,
+      "lng": -74.013393,
+      "google_survey": {
+        "original": null,
+        "verified_period_alternative": [
+          "cMxeRD2q0aesIl53x4-Rpw",
+          "2011-07"
+        ],
+        "default": [
+          "jXFPa9vhkE0DFSI2RW_93Q",
+          "2026-04",
+          4.4,
+          40.70523781225042,
+          -74.0133571616541
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S098": {
+      "name": "フランス · ヴェルサイユ",
+      "pano_id": "yxjunuWpTxsgQNuNMT8dgw",
+      "lat": 48.80458,
+      "lng": 2.119107,
+      "google_survey": {
+        "original": [
+          "yxjunuWpTxsgQNuNMT8dgw",
+          "2009-08",
+          0.9,
+          48.80457334746408,
+          2.119100048017819
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "yxjunuWpTxsgQNuNMT8dgw",
+          "2009-08",
+          0.9,
+          48.80457334746408,
+          2.119100048017819
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S033": {
+      "name": "シンガポール · マリーナ・ベイ",
+      "pano_id": "6Apc-Rfncj5Sfs8kKEF3uw",
+      "lat": 1.288282,
+      "lng": 103.860779,
+      "google_survey": {
+        "original": [
+          "6Apc-Rfncj5Sfs8kKEF3uw",
+          "2012-04",
+          8.52,
+          1.288295368674904,
+          103.8608544291001
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "yej0LRZYWkSVmHJFABbkxg",
+          "2024-02",
+          9.19,
+          1.2882812627139744,
+          103.8608616836864
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S044": {
+      "name": "日本 · 山梨 山中湖畔",
+      "pano_id": "OYEYUG9f3IS3Ay5Gz4LoXg",
+      "lat": 35.425135,
+      "lng": 138.877694,
+      "google_survey": {
+        "original": [
+          "OYEYUG9f3IS3Ay5Gz4LoXg",
+          "2009-10",
+          5.11,
+          35.42517442943437,
+          138.8777229615165
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "YYfPFyOTIkqSbJqfzkFM4g",
+          "2025-05",
+          5.15,
+          35.42517831184965,
+          138.87771412856685
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S043": {
+      "name": "メキシコ · イスラ・ムヘーレス ",
+      "pano_id": "dOlVUbP2IHm8CgJQ7W-JvA",
+      "lat": 21.256958,
+      "lng": -86.750491,
+      "google_survey": {
+        "original": null,
+        "verified_period_alternative": [
+          "gyY42h7BuNGpxAjG9u6l7w",
+          "2009-05"
+        ],
+        "default": [
+          "8D0AQ_od8e_gw97Oov2tNw",
+          "2024-11",
+          4.48,
+          21.256968286593143,
+          -86.75053279200999
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S077": {
+      "name": "スイス · ベルン",
+      "pano_id": "lMH4PZQuVSrleVT7w4mniw",
+      "lat": 46.947977,
+      "lng": 7.450469,
+      "google_survey": {
+        "original": null,
+        "verified_period_alternative": null,
+        "default": [
+          "6BAu-tn7gxnz4M96ZTmtUg",
+          "2014-11",
+          28.77,
+          46.94798500825566,
+          7.450090190281792
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S036": {
+      "name": "アメリカ · ラスベガス",
+      "pano_id": "5j6lhm-xkw4wQPnbDcFtHQ",
+      "lat": 36.100746,
+      "lng": -115.173086,
+      "google_survey": {
+        "original": null,
+        "verified_period_alternative": [
+          "mgJb0hn5WZTaY1ESRJsKDA",
+          "2009-05"
+        ],
+        "default": [
+          "wYAGmkKpaxLSMg2UduW_UQ",
+          "2026-02",
+          3.33,
+          36.100718260566985,
+          -115.17309994271208
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S020": {
+      "name": "イギリス · アビイ・ロード",
+      "pano_id": "CAulBkAy8wsXeQQuzt2MRQ",
+      "lat": 51.532035,
+      "lng": -0.177301,
+      "google_survey": {
+        "original": null,
+        "verified_period_alternative": [
+          "1eUEVPc0Q7_TG_Is5paXkQ",
+          "2009-09"
+        ],
+        "default": [
+          "sZClnJpL6Pw8QS9JhYp0Cg",
+          "2015-08",
+          2.6,
+          51.532026720355105,
+          -0.1773361184994316
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S035": {
+      "name": "マカオ · マカオ・カジノ街",
+      "pano_id": "9D664bytfYl3VHdt0hQcLg",
+      "lat": 22.188814,
+      "lng": 113.543931,
+      "google_survey": {
+        "original": [
+          "9D664bytfYl3VHdt0hQcLg",
+          "2008-12",
+          1.34,
+          22.18881621199645,
+          113.5439182468164
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "sOtt0-PntdCKo8VWedkk9A",
+          "2008-12",
+          4.2,
+          22.188782603236017,
+          113.54395375954465
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S096": {
+      "name": "日本 · 東京 浅草",
+      "pano_id": "PWjbuEJPYbaZi7I29iZVeA",
+      "lat": 35.711271,
+      "lng": 139.796336,
+      "google_survey": {
+        "original": [
+          "PWjbuEJPYbaZi7I29iZVeA",
+          "2010-11",
+          0.54,
+          35.7112740945522,
+          139.796331412062
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "EHwo89oSAUYfYqNWQdWsSw",
+          "2015-09",
+          4.87,
+          35.711272248995414,
+          139.79638993926562
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S025": {
+      "name": "ベルギー · ブリュッセル",
+      "pano_id": "amr8MW9yL8f58qQ5LBjtkw",
+      "lat": 50.845008,
+      "lng": 4.3498937,
+      "google_survey": {
+        "original": [
+          "amr8MW9yL8f58qQ5LBjtkw",
+          "2010-10",
+          1.26,
+          50.84501460393044,
+          4.349879136579149
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "f2WpyQLJjNod6o8ZkWhdVw",
+          "2024-07",
+          1.5,
+          50.84500578057061,
+          4.349872614158226
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S086": {
+      "name": "チリ · サンティアゴ",
+      "pano_id": "Lv8ZrYJdgw3GfHNDxeAYjw",
+      "lat": -33.437282,
+      "lng": -70.650667,
+      "google_survey": {
+        "original": null,
+        "verified_period_alternative": [
+          "pqHwYdZPsHHb0tIVof5Etg",
+          "2012-01"
+        ],
+        "default": [
+          "pqHwYdZPsHHb0tIVof5Etg",
+          "2012-01",
+          6.13,
+          -33.437309967193904,
+          -70.65072397315426
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S057": {
+      "name": "メキシコ · チチェン・イッツァ",
+      "pano_id": "IIbdu8IQxaowZz8Fmu65JQ",
+      "lat": 20.683445,
+      "lng": -88.568782,
+      "google_survey": {
+        "original": [
+          "IIbdu8IQxaowZz8Fmu65JQ",
+          "2011-05",
+          0.58,
+          20.68344871132348,
+          -88.56877811109449
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "IIbdu8IQxaowZz8Fmu65JQ",
+          "2011-05",
+          0.58,
+          20.683448711323475,
+          -88.56877811109449
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S068": {
+      "name": "台湾 · 中正紀念堂",
+      "pano_id": "zbAVsls55lj7fff7B_PD2Q",
+      "lat": 25.036188,
+      "lng": 121.518715,
+      "google_survey": {
+        "original": [
+          "zbAVsls55lj7fff7B_PD2Q",
+          "2011-04",
+          1.47,
+          25.03617749624118,
+          121.5187061794408
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "NG87EZZm1Ve3ZrN4HTcDow",
+          "2017-05",
+          1.41,
+          25.03619910753558,
+          121.51872168827848
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S046": {
+      "name": "ロシア · 聖ワシリー大聖堂",
+      "pano_id": "ZG55U4IG1dlPro_Kf_Eq-g",
+      "lat": 55.752877,
+      "lng": 37.622295,
+      "google_survey": {
+        "original": [
+          "ZG55U4IG1dlPro_Kf_Eq-g",
+          "2011-11",
+          2.51,
+          55.75288951266631,
+          37.62232846891246
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "QboH7d31ZMedvdGanzQ2ug",
+          "2014-09",
+          1.23,
+          55.75288360004419,
+          37.62227931595465
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S048": {
+      "name": "日本 · 神奈川 鎌倉大仏",
+      "pano_id": "pcRdnpicolSC-zlEdu8gzA",
+      "lat": 35.316391,
+      "lng": 139.535631,
+      "google_survey": {
+        "original": [
+          "pcRdnpicolSC-zlEdu8gzA",
+          "2010-09",
+          0.41,
+          35.31639437931111,
+          139.5356291241286
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "yBAEBR8akxgdE629Fbpl0g",
+          "2010-09",
+          8.95,
+          35.31647079604017,
+          139.5356438856889
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S053": {
+      "name": "ドイツ · ベルリン",
+      "pano_id": "bksAwx7KAqzXSs82isEa3A",
+      "lat": 52.516199,
+      "lng": 13.376897,
+      "google_survey": {
+        "original": null,
+        "verified_period_alternative": null,
+        "default": [
+          "woZwOluOHWt2U1nLIbUVUQ",
+          "2022-07",
+          4.67,
+          52.51623723861272,
+          13.376925558990264
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S070": {
+      "name": "アメリカ · モニュメントバレー",
+      "pano_id": "C_SAVy7YkjI7JBlU_iVayQ",
+      "lat": 37.024229,
+      "lng": -110.131715,
+      "google_survey": {
+        "original": null,
+        "verified_period_alternative": [
+          "Ys10wc05EcDRsIEI1P0j8w",
+          "2008-07"
+        ],
+        "default": [
+          "hhsM3dyvi3y1E9DmbO7cuQ",
+          "2025-09",
+          2.35,
+          37.02422949035911,
+          -110.13168857640291
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S062": {
+      "name": "スイス · アルプスの鉄道",
+      "pano_id": "c4_0f-iy55mAD2oEN_TVpQ",
+      "lat": 46.680611,
+      "lng": 9.673648,
+      "google_survey": {
+        "original": [
+          "c4_0f-iy55mAD2oEN_TVpQ",
+          "2011-10",
+          0.68,
+          46.68060942444198,
+          9.673656635629328
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "ukRz-oJr22gXSVwT3rfEtQ",
+          "2014-04",
+          5.06,
+          46.68061933687491,
+          9.673713172515695
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S082": {
+      "name": "アメリカ · デスバレー",
+      "pano_id": "fSVRvr8FIhYp3Episv29eQ",
+      "lat": 36.233184,
+      "lng": -116.766522,
+      "google_survey": {
+        "original": [
+          "fSVRvr8FIhYp3Episv29eQ",
+          "2012-05",
+          5.42,
+          36.23313623304897,
+          -116.7665337969339
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "j-gn9kau0pTTNbWOumO-Hg",
+          "2025-06",
+          5.72,
+          36.23320914343135,
+          -116.76657758551632
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S049": {
+      "name": "フィリピン · アポ島",
+      "pano_id": "LlWBCazw4YZXBkEB7WXVqw",
+      "lat": 9.085247,
+      "lng": 123.272411,
+      "google_survey": {
+        "original": null,
+        "verified_period_alternative": null,
+        "default": null
+      },
+      "recovered_offline": false
+    },
+    "S051": {
+      "name": "日本 · 石川 兼六園",
+      "pano_id": "4Y1ifaOBFNeDZSWUgYpXiQ",
+      "lat": 36.563256,
+      "lng": 136.66285,
+      "google_survey": {
+        "original": [
+          "4Y1ifaOBFNeDZSWUgYpXiQ",
+          "2011-08",
+          0.76,
+          36.56326114083534,
+          136.6628443185074
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "js5NTa1ejqbpdWUzhavDiA",
+          "2016-04",
+          1.13,
+          36.563263168658914,
+          136.66284102442688
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S058": {
+      "name": "ウクライナ · キエフ",
+      "pano_id": "_NuZrYQS2pfJMoo9ayLiBQ",
+      "lat": 50.453167,
+      "lng": 30.516455,
+      "google_survey": {
+        "original": null,
+        "verified_period_alternative": [
+          "OihDATc1WjAix46F8XINIQ",
+          "2011-11"
+        ],
+        "default": [
+          "9THN6Y0Dn9rCciVSJ26nVQ",
+          "2015-05",
+          3.7,
+          50.45317405795496,
+          30.516403943731035
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S059": {
+      "name": "ブラジル · アマゾン川",
+      "pano_id": "1ci-8iBT_UuG1dlrUy1vzg",
+      "lat": -3.137759,
+      "lng": -60.493355,
+      "google_survey": {
+        "original": [
+          "1ci-8iBT_UuG1dlrUy1vzg",
+          "2011-08",
+          1.29,
+          -3.137770543664807,
+          -60.49335370309931
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "o-ap3WfcBXuJV-N2emy8Ig",
+          "2011-08",
+          8.95,
+          -3.137690579689005,
+          -60.49339742793012
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S073": {
+      "name": "カナダ · ウィスラー",
+      "pano_id": "GJp4p0iCqHQ7mRW8XfI8qA",
+      "lat": 50.066197,
+      "lng": -122.951183,
+      "google_survey": {
+        "original": [
+          "GJp4p0iCqHQ7mRW8XfI8qA",
+          "2011-02",
+          21.1,
+          50.06600748004566,
+          -122.9511980481659
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "8RqTuAz8b_1GN0Pc1TnaLg",
+          "2011-02",
+          1.74,
+          50.066181701494486,
+          -122.9511780642907
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S087": {
+      "name": "ブラジル · リオデジャネイロ",
+      "pano_id": "-I8Jn2s6ZNV0H5S3r-fg9A",
+      "lat": -22.91343,
+      "lng": -43.196221,
+      "google_survey": {
+        "original": [
+          "-I8Jn2s6ZNV0H5S3r-fg9A",
+          "2012-02",
+          0.65,
+          -22.91342606164129,
+          -43.19621629244921
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "DnJTzQ13kK_aAI-Y9ok0CQ",
+          "2015-02",
+          2.57,
+          -22.913440849055775,
+          -43.19624310820765
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S054": {
+      "name": "ポーランド · クラクフ",
+      "pano_id": "Dlzflk_S0RK0pJD-qidmyw",
+      "lat": 50.06151,
+      "lng": 19.93584,
+      "google_survey": {
+        "original": null,
+        "verified_period_alternative": [
+          "NlCNtx9v4hEilHJ3jA1pSw",
+          "2009-09"
+        ],
+        "default": [
+          "ERvY4TD16LYIlc8wpugQug",
+          "2025-06",
+          2.72,
+          50.06148823726792,
+          19.935822479798563
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S060": {
+      "name": "日本 · 熊本 熊本城",
+      "pano_id": "b1Dta-Fihq4USTs1ajVYrA",
+      "lat": 32.806165,
+      "lng": 130.706389,
+      "google_survey": {
+        "original": [
+          "b1Dta-Fihq4USTs1ajVYrA",
+          "2009-11",
+          0.61,
+          32.80616952460779,
+          130.7063927583447
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "H1n-q6IDNha0ZmFD67XkYg",
+          "2016-07",
+          11.14,
+          32.8060649254632,
+          130.7063830097376
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S071": {
+      "name": "ポルトガル · リスボン",
+      "pano_id": "DyjqPj2bnIY-QIn_qlRs5g",
+      "lat": 38.69395,
+      "lng": -9.206186,
+      "google_survey": {
+        "original": null,
+        "verified_period_alternative": [
+          "Of3qKQzY-vMgPdtpWzENvQ",
+          "2009-05"
+        ],
+        "default": [
+          "xsvY-NClUEG7f93uLaPDeA",
+          "2024-07",
+          4.29,
+          38.69391174414046,
+          -9.206179344797846
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S089": {
+      "name": "フィンランド · サンタクロース村",
+      "pano_id": "ERM34aKWU5grLwfu81GL4Q",
+      "lat": 66.543755,
+      "lng": 25.844326,
+      "google_survey": {
+        "original": [
+          "ERM34aKWU5grLwfu81GL4Q",
+          "2009-06",
+          0.9,
+          66.5437547632023,
+          25.84434629576689
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "tUM4BcJIYktaHkqflMT6ww",
+          "2022-08",
+          5.48,
+          66.5437119139567,
+          25.844265962379172
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S066": {
+      "name": "カタール · ドーハ",
+      "pano_id": "3zldC9am8k46aofwrmBsNA",
+      "lat": 25.295583,
+      "lng": 51.539122,
+      "google_survey": {
+        "original": [
+          "3zldC9am8k46aofwrmBsNA",
+          "2012-02",
+          0.07,
+          25.29558263353322,
+          51.53912251849535
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "3zldC9am8k46aofwrmBsNA",
+          "2012-02",
+          0.07,
+          25.295582633533222,
+          51.539122518495354
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S079": {
+      "name": "日本 · 京都 祇園",
+      "pano_id": "L9rr2SdhoFYSEy-Le0Ochg",
+      "lat": 35.003226,
+      "lng": 135.77498,
+      "google_survey": {
+        "original": null,
+        "verified_period_alternative": [
+          "RuO6qpgnzp0arzSJEUmkWg",
+          "2009-11"
+        ],
+        "default": [
+          "8Yx_sgJixW821xV2H9vbrg",
+          "2025-09",
+          1.01,
+          35.003223228215546,
+          135.7749905848169
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S050": {
+      "name": "チェコ · プラハ城",
+      "pano_id": "TzKlpa8Y_XGmyTLcu_a09w",
+      "lat": 50.090289,
+      "lng": 14.400592,
+      "google_survey": {
+        "original": [
+          "TzKlpa8Y_XGmyTLcu_a09w",
+          "2009-10",
+          12.3,
+          50.09020518054474,
+          14.40070445211283
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "k8ry2xOjrwAgU3R7xGUB-A",
+          "2024-09",
+          3.36,
+          50.09029946575446,
+          14.400636131052835
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S031": {
+      "name": "イタリア · ピサ・ドゥオモ広場",
+      "pano_id": "A5-TZk6Kj6BeQbWqzH2cPg",
+      "lat": 43.722426,
+      "lng": 10.396524,
+      "google_survey": {
+        "original": [
+          "A5-TZk6Kj6BeQbWqzH2cPg",
+          "2011-03",
+          0.78,
+          43.72243189053315,
+          10.3965186960819
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "d9U0EjZvHjjzlCu1ZmUs_Q",
+          "2020-10",
+          1.78,
+          43.722433053969084,
+          10.396504135431865
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S097": {
+      "name": "ノルウェー · スバールバル諸島",
+      "pano_id": "CktHc6YE07ukefF5d1oDCw",
+      "lat": 78.222419,
+      "lng": 15.666308,
+      "google_survey": {
+        "original": [
+          "CktHc6YE07ukefF5d1oDCw",
+          "2011-05",
+          0.67,
+          78.22241437320166,
+          15.66628881711173
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "yHPLydE5i1B-IM4XkDyOvg",
+          "2017-09",
+          27.74,
+          78.22220911987819,
+          15.665647518400446
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S093": {
+      "name": "日本 · 京都 龍安寺",
+      "pano_id": "gj5UhnMYJvlOR-SwptfEDw",
+      "lat": 35.034461,
+      "lng": 135.718172,
+      "google_survey": {
+        "original": [
+          "gj5UhnMYJvlOR-SwptfEDw",
+          "2011-04",
+          2.88,
+          35.03447654493139,
+          135.7181466838851
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "gj5UhnMYJvlOR-SwptfEDw",
+          "2011-04",
+          2.88,
+          35.03447654493139,
+          135.7181466838851
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S067": {
+      "name": "南アフリカ · ケープタウン",
+      "pano_id": "jnRxzTJGz-5f_sTAwLqGmQ",
+      "lat": -33.903537,
+      "lng": 18.418676,
+      "google_survey": {
+        "original": null,
+        "verified_period_alternative": [
+          "2Yvaqkes0U28EI_VjvE-nA",
+          "2009-11"
+        ],
+        "default": [
+          "MJEPJSAYfQ7HYJNMoV7jfw",
+          "2025-08",
+          3.46,
+          -33.90350926721744,
+          18.418658888819152
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S041": {
+      "name": "アイルランド · モハーの断崖",
+      "pano_id": "qq64Ib0axT6gI4hM1JwuoA",
+      "lat": 52.973044,
+      "lng": -9.431464,
+      "google_survey": {
+        "original": [
+          "qq64Ib0axT6gI4hM1JwuoA",
+          "2011-06",
+          1.96,
+          52.97306101091409,
+          -9.431471880964843
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "5ScgX3coxA1l2OQNmFuOIQ",
+          "2014-05",
+          0.69,
+          52.9730442102239,
+          -9.431474248262365
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S078": {
+      "name": "香港 · 旺角(モンコック)",
+      "pano_id": "qNKlyPKubN4Os5OsU5iGUg",
+      "lat": 22.318274,
+      "lng": 114.170213,
+      "google_survey": {
+        "original": [
+          "qNKlyPKubN4Os5OsU5iGUg",
+          "2011-02",
+          0.1,
+          22.31827315939656,
+          114.1702127234796
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "SBvmAW0KHb2p3C-ri1GKJw",
+          "2023-12",
+          1.92,
+          22.31829124180464,
+          114.17021145350367
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S094": {
+      "name": "日本 · 静岡 富士スピードウェイ",
+      "pano_id": "2ya04am-SasgsoLCKr450Q",
+      "lat": 35.372126,
+      "lng": 138.927065,
+      "google_survey": {
+        "original": [
+          "2ya04am-SasgsoLCKr450Q",
+          "2011-09",
+          1.74,
+          35.37212662690771,
+          138.9270841633671
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "-VztlcFx__kgByOUHC-kIQ",
+          "2016-05",
+          0.57,
+          35.37213102058955,
+          138.92706602077328
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S045": {
+      "name": "イギリス · ロンドン",
+      "pano_id": "hb0rAiLQzIHf_PQfHvtunw",
+      "lat": 51.500912,
+      "lng": -0.124154,
+      "google_survey": {
+        "original": null,
+        "verified_period_alternative": [
+          "14bZhpovYB9zZ3yrwYLUhg",
+          "2012-05"
+        ],
+        "default": [
+          "14bZhpovYB9zZ3yrwYLUhg",
+          "2012-05",
+          3.51,
+          51.50090366456683,
+          -0.12420290759515196
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S100": {
+      "name": "ボツワナ · チョベ国立公園",
+      "pano_id": "K8rEpk_amxn5LK1k6XfPUw",
+      "lat": -17.829518,
+      "lng": 25.11927,
+      "google_survey": {
+        "original": null,
+        "verified_period_alternative": [
+          "-fmztzkfLqI9IXeJYp16Cg",
+          "2012-04"
+        ],
+        "default": [
+          "-fmztzkfLqI9IXeJYp16Cg",
+          "2012-04",
+          5.2,
+          -17.829513702022545,
+          25.11931890122802
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S085": {
+      "name": "アメリカ · サンフランシスコ",
+      "pano_id": "J_xNEsZ1tv5zlac8-TeObg",
+      "lat": 37.828919,
+      "lng": -122.485869,
+      "google_survey": {
+        "original": [
+          "J_xNEsZ1tv5zlac8-TeObg",
+          "2009-01",
+          2.27,
+          37.82893768485792,
+          -122.4858586677228
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "hAj_HM0Lhs2d9hVjrrR_xQ",
+          "2025-03",
+          4.75,
+          37.8288829397575,
+          -122.48589796178368
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S099": {
+      "name": "ニュージーランド · オークランド",
+      "pano_id": "n4CNC56rPCjsOvPwSH2gIQ",
+      "lat": -36.849073,
+      "lng": 174.765414,
+      "google_survey": {
+        "original": [
+          "n4CNC56rPCjsOvPwSH2gIQ",
+          "2009-11",
+          8.22,
+          -36.84904750341255,
+          174.7655006716443
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "Pdn1nTigaL1yiick-Ivu1A",
+          "2026-04",
+          5.77,
+          -36.84909474088727,
+          174.76535512606313
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S056": {
+      "name": "スウェーデン · ガムラ・スタン",
+      "pano_id": "ym-YNXX3eLZdt4r3VNxJgg",
+      "lat": 59.324966,
+      "lng": 18.070655,
+      "google_survey": {
+        "original": [
+          "ym-YNXX3eLZdt4r3VNxJgg",
+          "2010-09",
+          3.4,
+          59.32495071360816,
+          18.07070683118541
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "ym-YNXX3eLZdt4r3VNxJgg",
+          "2010-09",
+          3.4,
+          59.32495071360816,
+          18.07070683118541
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S101": {
+      "name": "日本 · 京都 任天堂株式会社",
+      "pano_id": "GJDIVMeN1y4KP7MPQ8wG-A",
+      "lat": 34.969211,
+      "lng": 135.757027,
+      "google_survey": {
+        "original": null,
+        "verified_period_alternative": [
+          "1qcUrZggYO6yFn-RlNCEwA",
+          "2009-06"
+        ],
+        "default": [
+          "RHMZtW0z14BjcIB35HEwCA",
+          "2025-07",
+          2.39,
+          34.96921948948936,
+          135.75700286370716
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S102": {
+      "name": "アメリカ · ニンテンドーオブアメリカ",
+      "pano_id": "dUuvuc4hP_aWq9sA0xisqA",
+      "lat": 47.651269,
+      "lng": -122.140463,
+      "google_survey": {
+        "original": null,
+        "verified_period_alternative": [
+          "bQNmPZGbO-yN2K9ubph3SQ",
+          "2008-06"
+        ],
+        "default": [
+          "NWfdCElrmFoG3y_iyDkXHA",
+          "2024-07",
+          0.89,
+          47.651272771759565,
+          -122.14047346495111
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S103": {
+      "name": "サンマリノ · チェスタの塔",
+      "pano_id": "1Ke7D_BNTl6gFAoM2gfjBw",
+      "lat": 43.932759,
+      "lng": 12.451259,
+      "google_survey": {
+        "original": null,
+        "verified_period_alternative": null,
+        "default": [
+          "c95yJnXILJeRqFZuFxQRrw",
+          "2019-11",
+          3.82,
+          43.93272917595394,
+          12.451235255249136
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S104": {
+      "name": "日本 · 東京 大観覧車",
+      "pano_id": "sm2psPtYQRrO_gfCEz-YWA",
+      "lat": 35.626254,
+      "lng": 139.781976,
+      "google_survey": {
+        "original": [
+          "sm2psPtYQRrO_gfCEz-YWA",
+          "2013-01",
+          18.09,
+          35.62627303213659,
+          139.782174827045
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "TSGEjWf3K_Z5PYBV2ff1MQ",
+          "2013-01",
+          0.61,
+          35.626248537862175,
+          139.78197705260735
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S108": {
+      "name": "アメリカ · グーグル データセンター",
+      "pano_id": "oCJRD4a1rZIgwZXh3ay1tw",
+      "lat": 35.898141,
+      "lng": -81.548025,
+      "google_survey": {
+        "original": null,
+        "verified_period_alternative": null,
+        "default": [
+          "rhgFl2FIsXNiT1m_y9UhdQ",
+          "2012-07",
+          61.2,
+          35.89761233212672,
+          -81.54821387834954
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S026": {
+      "name": "イタリア · ローマ ",
+      "pano_id": "2f0dpVDdZqvINq3lI0dTSQ",
+      "lat": 41.900857,
+      "lng": 12.48361,
+      "google_survey": {
+        "original": null,
+        "verified_period_alternative": [
+          "j4pKSKYkB1YFHrM8W7arnA",
+          "2008-07"
+        ],
+        "default": [
+          "mIaogZNGaHu4_ZVuHLxiXw",
+          "2021-06",
+          4.16,
+          41.900840845364094,
+          12.483564726953881
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S105": {
+      "name": "アメリカ · グランドキャニオン",
+      "pano_id": "RcFvKdK1t79uFxoLRNvy8A",
+      "lat": 36.081972,
+      "lng": -112.087934,
+      "google_survey": {
+        "original": [
+          "RcFvKdK1t79uFxoLRNvy8A",
+          "2012-10",
+          0.04,
+          36.08197213738214,
+          -112.0879344275196
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "RcFvKdK1t79uFxoLRNvy8A",
+          "2012-10",
+          0.04,
+          36.08197213738214,
+          -112.08793442751964
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S109": {
+      "name": "エストニア · タリン",
+      "pano_id": "dFXoEoScIUZYSJtfF1-17A",
+      "lat": 59.437259,
+      "lng": 24.745633,
+      "google_survey": {
+        "original": [
+          "dFXoEoScIUZYSJtfF1-17A",
+          "2011-07",
+          0.39,
+          59.43725602651073,
+          24.7456364985512
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "KA0eJGF2Qa7gilDTEybM0g",
+          "2026-04",
+          4.46,
+          59.43726373091014,
+          24.745554620126374
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S115": {
+      "name": "日本 · 徳島 阿波おどり",
+      "pano_id": "hDjxaJe51_aJNnh-lREfMg",
+      "lat": 34.070098,
+      "lng": 134.55177,
+      "google_survey": {
+        "original": [
+          "hDjxaJe51_aJNnh-lREfMg",
+          "2011-08",
+          3.1,
+          34.07007749062056,
+          134.5517471946335
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "-YnvAPdL1BB8GHTZAJ5UHA",
+          "2011-08",
+          1.82,
+          34.070114371850224,
+          134.55176982393118
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S113": {
+      "name": "アメリカ · ハワイ ハナウマ湾",
+      "pano_id": "_HKq3kJG3NNXV9ElI9J8Wg&cbp",
+      "lat": 21.269602,
+      "lng": -157.695598,
+      "google_survey": {
+        "original": null,
+        "verified_period_alternative": null,
+        "default": null
+      },
+      "recovered_offline": false
+    },
+    "S027": {
+      "name": "デンマーク · コペンハーゲン港",
+      "pano_id": "tDjVv30S9YpAD6SzB3AyEg",
+      "lat": 55.692957,
+      "lng": 12.599245,
+      "google_survey": {
+        "original": [
+          "tDjVv30S9YpAD6SzB3AyEg",
+          "2011-06",
+          0.08,
+          55.69295705196043,
+          12.59924368969492
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "aoxk6fzWKOkRra-eAoewPg",
+          "2016-06",
+          4.64,
+          55.69295790049283,
+          12.599170979155897
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S114": {
+      "name": "日本 · 岐阜 新穂高ロープウェイ",
+      "pano_id": "2kRMWk6wnIKm7C0VMpewDw",
+      "lat": 36.277584,
+      "lng": 137.587891,
+      "google_survey": {
+        "original": [
+          "2kRMWk6wnIKm7C0VMpewDw",
+          "2012-09",
+          0.09,
+          36.27758482963026,
+          137.5878911734474
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "2kRMWk6wnIKm7C0VMpewDw",
+          "2012-09",
+          0.09,
+          36.277584829630264,
+          137.58789117344742
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S116": {
+      "name": "アルゼンチン · アコンカグア",
+      "pano_id": "WiOO5sMwQg_uQr0ETre3KQ",
+      "lat": -32.653134,
+      "lng": -70.012001,
+      "google_survey": {
+        "original": [
+          "WiOO5sMwQg_uQr0ETre3KQ",
+          "2013-02",
+          0.05,
+          -32.653133798878,
+          -70.01200146945875
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "WiOO5sMwQg_uQr0ETre3KQ",
+          "2013-02",
+          0.05,
+          -32.653133798877995,
+          -70.01200146945875
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S120": {
+      "name": "ブルガリア · ソフィア",
+      "pano_id": "RMbAOhUszfb2L5_zbyU9YQ",
+      "lat": 42.69569,
+      "lng": 23.333758,
+      "google_survey": {
+        "original": null,
+        "verified_period_alternative": [
+          "8LBGT0WMrFL82CRoHGa0VQ",
+          "2012-04"
+        ],
+        "default": [
+          "53q74yANFCzDi7_E_fm5ZQ",
+          "2024-05",
+          5.56,
+          42.695716218455736,
+          23.33381593722536
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S121": {
+      "name": "日本 · 富山 黒部ダム",
+      "pano_id": "hyYygr9qK7pgCQ3rqFvFYw",
+      "lat": 36.567572,
+      "lng": 137.664732,
+      "google_survey": {
+        "original": [
+          "hyYygr9qK7pgCQ3rqFvFYw",
+          "2012-11",
+          17.45,
+          36.56752072004544,
+          137.6645473756623
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "bHWt4qFLHRwn3zN_j4VPGg",
+          "2012-11",
+          0.04,
+          36.567571717840615,
+          137.6647322923031
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S122": {
+      "name": "ドイツ · ドレスデン",
+      "pano_id": "lBWs1MMr46GDkItezeDrUA",
+      "lat": 51.053729,
+      "lng": 13.736871,
+      "google_survey": {
+        "original": null,
+        "verified_period_alternative": null,
+        "default": [
+          "EJqXNQjwaikvGfdHyV4Sfg",
+          "2022-06",
+          4.77,
+          51.053699779648554,
+          13.736820967765228
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S125": {
+      "name": "スペイン · セゴビア",
+      "pano_id": "XQN5MyfKSxK9qNT1TQleJw",
+      "lat": 40.948056,
+      "lng": -4.116928,
+      "google_survey": {
+        "original": [
+          "XQN5MyfKSxK9qNT1TQleJw",
+          "2009-07",
+          1.06,
+          40.94805468516609,
+          -4.11691548803206
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "XQN5MyfKSxK9qNT1TQleJw",
+          "2009-07",
+          1.06,
+          40.94805468516609,
+          -4.11691548803206
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S126": {
+      "name": "アメリカ · シアトル",
+      "pano_id": "wf2-5LoChKMdckAFhWsPbA",
+      "lat": 47.619995,
+      "lng": -122.349195,
+      "google_survey": {
+        "original": [
+          "wf2-5LoChKMdckAFhWsPbA",
+          "2011-07",
+          17.2,
+          47.62007056926537,
+          -122.3493952955935
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "B-PhaxvloUO1S-eCciJiZQ",
+          "2026-04",
+          4.42,
+          47.620004879440124,
+          -122.34925217932002
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S124": {
+      "name": "ドイツ · ケルン",
+      "pano_id": "QTZgQErc9yowfrrl_T0xfA",
+      "lat": 50.941346,
+      "lng": 6.956188,
+      "google_survey": {
+        "original": null,
+        "verified_period_alternative": null,
+        "default": [
+          "vYyZyJ5QGgnKymN20GAvLw",
+          "2022-03",
+          2.36,
+          50.94134798020464,
+          6.9562215955084215
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S133": {
+      "name": "日本 · 宮城 白石川堤",
+      "pano_id": "mCNEbB7dj5pJkgBASXi88A",
+      "lat": 38.056272,
+      "lng": 140.748712,
+      "google_survey": {
+        "original": [
+          "mCNEbB7dj5pJkgBASXi88A",
+          "2012-04",
+          0.38,
+          38.05627540454444,
+          140.7487115818532
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "mCNEbB7dj5pJkgBASXi88A",
+          "2012-04",
+          0.38,
+          38.056275404544444,
+          140.74871158185323
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S117": {
+      "name": "タンザニア · キリマンジャロ",
+      "pano_id": "MXClB4d78t6qwBZDSAibPg",
+      "lat": -3.075645,
+      "lng": 37.352457,
+      "google_survey": {
+        "original": [
+          "MXClB4d78t6qwBZDSAibPg",
+          "2013-03",
+          0.05,
+          -3.075644940645389,
+          37.35245658796405
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "MXClB4d78t6qwBZDSAibPg",
+          "2013-03",
+          0.05,
+          -3.0756449406453887,
+          37.35245658796405
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S135": {
+      "name": "ハンガリー · ブダペスト",
+      "pano_id": "pClM3NeKd9-zVNSqpRqeEw&cbp",
+      "lat": 47.499415,
+      "lng": 19.045913,
+      "google_survey": {
+        "original": null,
+        "verified_period_alternative": [
+          "bQW6MuL9XUm8yrFVmU7bag",
+          "2012-03"
+        ],
+        "default": [
+          "e38cDlfi2SJ0POySrXuZow",
+          "2021-03",
+          1.32,
+          47.499426098272735,
+          19.045919258858728
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S136": {
+      "name": "日本 · 鹿児島 屋久島",
+      "pano_id": "Ka0HdNaIdFPOVjXspJNEIg",
+      "lat": 30.360753,
+      "lng": 130.531833,
+      "google_survey": {
+        "original": [
+          "Ka0HdNaIdFPOVjXspJNEIg",
+          "2013-02",
+          0.05,
+          30.36075273441109,
+          130.5318333929937
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "Ka0HdNaIdFPOVjXspJNEIg",
+          "2013-02",
+          0.05,
+          30.36075273441109,
+          130.53183339299366
+        ]
+      },
+      "recovered_offline": false
+    },
+    "S137": {
+      "name": "日本 · 東京 両国国技館",
+      "pano_id": "_0HFOQNh9IrnGKPXLKvJ5A",
+      "lat": 35.697105,
+      "lng": 139.792547,
+      "google_survey": {
+        "original": [
+          "_0HFOQNh9IrnGKPXLKvJ5A",
+          "2012-12",
+          0.02,
+          35.69710490887562,
+          139.7925467751405
+        ],
+        "verified_period_alternative": null,
+        "default": [
+          "_0HFOQNh9IrnGKPXLKvJ5A",
+          "2012-12",
+          0.02,
+          35.697104908875616,
+          139.7925467751405
+        ]
+      },
+      "recovered_offline": false
+    },
+    "Traveler-01": {
+      "pano_id": "CWskcsTEZBNXaD8gG-zATA",
+      "lat": -23.442896,
+      "lng": 151.906584,
+      "recovered_offline": true
+    },
+    "Traveler-02": {
+      "pano_id": "xWGAfuKTXJXCiUc7076wZg",
+      "lat": 34.969327,
+      "lng": 135.757025,
+      "recovered_offline": false
+    },
+    "Traveler-03": {
+      "pano_id": "wh0K3pUCdcbN3F9yFSx8aw",
+      "lat": -62.59574,
+      "lng": -59.901784,
+      "recovered_offline": false
+    },
+    "Traveler-04": {
+      "pano_id": "q4u43g5DOOy9iu8twF8o_w",
+      "lat": 40.758609,
+      "lng": -73.98507,
+      "recovered_offline": false
+    },
+    "Traveler-05": {
+      "pano_id": "po3--z6e1_u7J6xEaPJAEA",
+      "lat": 1.286587,
+      "lng": 103.854408,
+      "recovered_offline": false
+    },
+    "Traveler-06": {
+      "pano_id": "MuULqenns-THAztD9vcrjQ",
+      "lat": 13.759204,
+      "lng": 100.49668,
+      "recovered_offline": false
+    },
+    "Traveler-07": {
+      "pano_id": "eTWIfPD5HucjUu-OZnBdEw",
+      "lat": 21.273054,
+      "lng": -157.823806,
+      "recovered_offline": false
+    },
+    "Traveler-08": {
+      "pano_id": "Ja__qwuooih8d9_rjcX-6Q",
+      "lat": -17.829978,
+      "lng": 25.118641,
+      "recovered_offline": false
+    },
+    "Traveler-09": {
+      "pano_id": "DTqQpTseAJzYvVqo4r24Ew",
+      "lat": 25.197184,
+      "lng": 55.274378,
+      "recovered_offline": false
+    },
+    "Traveler-10": {
+      "pano_id": "S-NXlSXWo8arhCs7_n6Lmw",
+      "lat": 63.735797,
+      "lng": -68.515134,
+      "recovered_offline": false
+    },
+    "Traveler-11": {
+      "pano_id": "HiDsyxq7IEuQEpLoOZPLmg",
+      "lat": 28.52346,
+      "lng": -80.642406,
+      "recovered_offline": false
+    },
+    "Traveler-12": {
+      "pano_id": "VxgoiFqfFC5l_VJNax4SFw",
+      "lat": -34.829096,
+      "lng": 20.009499,
+      "recovered_offline": false
+    },
+    "Traveler-13": {
+      "pano_id": "Q5bmMheZsnt9_m2UH2w1hw",
+      "lat": 55.577629,
+      "lng": 12.815806,
+      "recovered_offline": false
+    },
+    "Traveler-14": {
+      "pano_id": "VxzhBNNu-VGQC8HtVIaY3A",
+      "lat": 51.178946,
+      "lng": -1.826564,
+      "recovered_offline": false
+    },
+    "Traveler-15": {
+      "pano_id": "UdU6omw_CrN8sm7NWUnpcw",
+      "lat": 28.007168,
+      "lng": 86.86105,
+      "recovered_offline": false
+    },
+    "Traveler-16": {
+      "pano_id": "LALkXsCGBjYAAAQIt72jdQ",
+      "lat": 30.740941,
+      "lng": 104.139226,
+      "recovered_offline": false
+    },
+    "Traveler-17": {
+      "pano_id": "3SmsEx3f5vCCNXni0FXQQQ",
+      "lat": 48.872153,
+      "lng": 2.295303,
+      "recovered_offline": false
+    },
+    "Traveler-18": {
+      "pano_id": "cGK4JU1ErCEWwFeTQtGkIQ",
+      "lat": -22.913247,
+      "lng": -43.196263,
+      "recovered_offline": false
+    },
+    "Traveler-19": {
+      "pano_id": "t4KPWQRbG5bC9ojBJK3oFw",
+      "lat": 38.897633,
+      "lng": -77.036762,
+      "recovered_offline": false
+    },
+    "Traveler-20": {
+      "pano_id": "gFJq2drFwV8paB54j16MOA",
+      "lat": 57.324384,
+      "lng": -4.442323,
+      "recovered_offline": false
+    },
+    "Traveler-21": {
+      "pano_id": "TfXFrlPEy4UvhktKFitKZw",
+      "lat": -22.951895,
+      "lng": -43.210295,
+      "recovered_offline": false
+    },
+    "Traveler-22": {
+      "pano_id": "a6sTT8cXr_ILZ9qzc2CSdw",
+      "lat": 33.753227,
+      "lng": -118.190757,
+      "recovered_offline": false
+    },
+    "Traveler-23": {
+      "pano_id": "uox9OL1gJTFsM1MaYESk1g",
+      "lat": 34.297206,
+      "lng": 132.318139,
+      "recovered_offline": false
+    },
+    "Traveler-24": {
+      "pano_id": "OOF96pqcLH2Z-eqSo2CKsg",
+      "lat": 27.173322,
+      "lng": 78.041434,
+      "recovered_offline": false
+    },
+    "Traveler-25": {
+      "pano_id": "MP-3AbAu_P4zoHdxqFwrJg",
+      "lat": 37.802197,
+      "lng": -122.418946,
+      "recovered_offline": false
+    },
+    "Traveler-26": {
+      "pano_id": "lneuKz4qWRilQgNrkNoEjw",
+      "lat": 34.382853,
+      "lng": 133.819175,
+      "recovered_offline": false
+    },
+    "Traveler-27": {
+      "pano_id": "d5WXLk7e69Lm7sevdTBPhg",
+      "lat": 13.41186,
+      "lng": 103.864023,
+      "recovered_offline": false
+    },
+    "Traveler-28": {
+      "pano_id": "AtDf_lt_32Yeq52aXm9NKA",
+      "lat": 43.080032,
+      "lng": -79.074482,
+      "recovered_offline": false
+    }
+  }
+}

@@ -2,7 +2,7 @@
 (function (global) {
     function noop() {}
     // Keep Nintendo's URL builders in charge of preview framing and dimensions.
-    global.WSU_PREVIEW_URL=function(url,panoId,callback){
+    function previewParameters(url,panoId){
         function param(name){
             var match=new RegExp("[?&]"+name+"=([^&]+)").exec(url);
             return match?decodeURIComponent(match[1]):"";
@@ -10,12 +10,21 @@
         var point=(param("ll")||param("location")).split(",");
         var size=param("size").split("x");
         var width=Number(param("w")||size[0]), height=Number(param("h")||size[1]);
-        if(!width||!height||point.length!==2){callback(null);return;}
-        global.WSU_ORIGINAL.preview({
+        if(!width||!height||point.length!==2)return null;
+        return {
             panoidsv:panoId||param("panoid"),latsv:Number(point[0]),lngsv:Number(point[1]),
             yawsv:Number(param("yaw")||param("heading")),pitch:Number(param("pitch")),
             width:width,height:height,radius:Math.max(1,Number(param("radius")||50))
-        },callback);
+        };
+    }
+    global.WSU_CACHED_PREVIEW_URL=function(url,panoId){
+        var spot=previewParameters(url,panoId);
+        return spot&&global.WSU_ORIGINAL.cachedPreview?global.WSU_ORIGINAL.cachedPreview(spot):null;
+    };
+    global.WSU_PREVIEW_URL=function(url,panoId,callback){
+        var spot=previewParameters(url,panoId);
+        if(!spot){callback(null);return;}
+        global.WSU_ORIGINAL.preview(spot,callback);
     };
     global.WSU_STATIC_MAP=function(center,zoom,width,height,callback){
         var bridge=global.WSU_ORIGINAL, world=Math.pow(2,zoom)*256;
@@ -238,16 +247,24 @@
     Map.prototype._usesSatelliteTiles=function(){
         return !!(global.WSU_ORIGINAL.satelliteTile&&(this._mapType==="satellite"||this._mapType==="hybrid"));
     };
-    var reportedGuideCanvas=false, coverageCanvas=null;
+    var reportedGuideFallback=false;
     function createCoverageTile(doc){
         var ns="http://www.w3.org/2000/svg";
         var svg=doc.createElementNS(ns,"svg"), path=doc.createElementNS(ns,"path");
         if(!svg||!svg.style||!path){
-            if(global.WSU_TRACE&&!reportedGuideCanvas){
-                reportedGuideCanvas=true;
-                global.WSU_TRACE.event("guide-canvas",[]);
+            if(global.WSU_TRACE&&!reportedGuideFallback){
+                reportedGuideFallback=true;
+                global.WSU_TRACE.event("guide-lines",[]);
             }
-            return doc.createElement("img");
+            // Keep coverage on one drawing surface per tile. Thousands of
+            // transformed span elements stall this version of WebKit's layout.
+            // Draw directly: encoding a PNG with toDataURL crashes its encoder.
+            var canvas=doc.createElement("canvas"), context=null;
+            try{context=global.WSU_ORIGINAL.directCoverageCanvas&&canvas.getContext&&canvas.getContext("2d");}catch(error){}
+            if(context){canvas._coverageContext=context;return canvas;}
+            var fallback=doc.createElement("div");
+            fallback._coverageSegments=[];
+            return fallback;
         }
         svg.setAttribute("viewBox","0 0 256 256");
         svg.appendChild(path);
@@ -256,26 +273,45 @@
     }
     function paintCoverage(tile,lines,size){
         if(!lines.length)return;
+        var context=tile._coverageContext;
+        if(context){
+            var pixels=Math.min(512,Math.max(128,Math.round(size)));
+            tile.width=pixels;tile.height=pixels;
+            var factor=pixels/256;
+            context.strokeStyle="#24a5f7";
+            context.lineWidth=3*pixels/size;
+            context.lineCap="round";
+            context.beginPath();
+            for(var c=0;c<lines.length;c++){
+                var part=lines[c];
+                context.moveTo(part[0]*factor,part[1]*factor);
+                context.lineTo(part[2]*factor,part[3]*factor);
+            }
+            context.stroke();
+            tile._coverageVisible=true;
+            tile.style.visibility="visible";
+            return;
+        }
         var path=tile._coveragePath;
         if(!path){
-            var resolution=Math.min(size,512), scale=resolution/256;
-            if(!coverageCanvas)coverageCanvas=global.document.createElement("canvas");
-            coverageCanvas.width=coverageCanvas.height=resolution;
-            var ctx=coverageCanvas.getContext("2d");
-            if(!ctx)return;
-            ctx.scale(scale,scale);
-            ctx.strokeStyle="#24a5f7";
-            ctx.lineWidth=3*256/size;
-            ctx.lineCap="round";
-            ctx.beginPath();
+            var scale=size/256, segments=tile._coverageSegments;
+            while(segments.length>lines.length)tile.removeChild(segments.pop());
             for(var j=0;j<lines.length;j++){
-                var segment=lines[j];
-                ctx.moveTo(segment[0],segment[1]);
-                ctx.lineTo(segment[2],segment[3]);
+                var line=lines[j], segment=segments[j];
+                if(!segment){
+                    segment=tile.ownerDocument.createElement("span");
+                    segment.style.cssText="position:absolute;display:block;height:3px;background:#24a5f7;border-radius:2px;pointer-events:none;-webkit-transform-origin:0 50%;transform-origin:0 50%;";
+                    tile.appendChild(segment);
+                    segments.push(segment);
+                }
+                var dx=(line[2]-line[0])*scale, dy=(line[3]-line[1])*scale;
+                segment.style.left=(line[0]*scale)+"px";
+                segment.style.top=(line[1]*scale-1.5)+"px";
+                segment.style.width=Math.sqrt(dx*dx+dy*dy)+"px";
+                var rotation="rotate("+Math.atan2(dy,dx)+"rad)";
+                segment.style.webkitTransform=rotation;
+                segment.style.transform=rotation;
             }
-            ctx.stroke();
-            try{tile.src=coverageCanvas.toDataURL("image/png");}
-            catch(error){return;}
             tile._coverageVisible=true;
             tile.style.visibility="visible";
             return;

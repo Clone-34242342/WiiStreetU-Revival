@@ -21,7 +21,32 @@
         return readSetting("auto-enter") === "on";
     };
     var eventMode = readSetting("historical-events");
+    var preferPreV96 = readSetting("pre-v96-google") === "on";
+    var nativeMapExport = readSetting("native-map-export") === "on";
+    // Enable the new drawing surface only in the Cemu test adapter for now.
+    global.WSU_ORIGINAL.directCoverageCanvas = nativeMapExport;
+    // Nintendo dates the Balance Board update to September 18, 2013.
+    // Its correspondence to raw title version 96 is still being verified.
+    var historicalCutoffDate = 20130918;
     var eventCaptures = global.WSU_EVENT_CAPTURES || [];
+    var reefScenes = Object.create(null);
+    if (global.WSU_OFFLINE_REEF) {
+        Object.keys(global.WSU_OFFLINE_REEF.scenes).forEach(function (id) {
+            reefScenes[id] = global.WSU_OFFLINE_REEF.scenes[id];
+        });
+    }
+    var recommendationEntries = global.WSU_RECOMMENDATION_CACHE || {};
+    var localMetadata = global.WSU_LOCATION_METADATA || {};
+    var recommendationPreviews = global.WSU_RECOMMENDATION_PREVIEWS || {};
+    var recommendationAliases = Object.create(null);
+    var recommendationTiles = Object.create(null);
+    Object.keys(recommendationEntries).forEach(function (key) {
+        var entry = recommendationEntries[key];
+        var id = entry.scene.Location.panoId;
+        recommendationAliases[entry.original] = entry.scene;
+        recommendationAliases[entry.original.split("&")[0]] = entry.scene;
+        recommendationTiles[id] = key;
+    });
     var capturesById = Object.create(null);
     eventCaptures.forEach(function (capture) {
         if (!capturesById[capture[2]]) capturesById[capture[2]] = capture;
@@ -212,7 +237,7 @@
         var date = field(pano, [6, 7], null);
         var description = field(pano, [5, 0, 12, 0, 0, 0, 2, 0], "");
         var copyright = field(pano, [4, 0, 0, 0, 0], "");
-        return {
+        var result = {
             Location: {panoId: id, lat: position[2], lng: position[3],
                 description: typeof description === "string" ? description : "",
                 region: "", country: ""},
@@ -225,6 +250,15 @@
                 scene: 0, info_level: 0},
             Links: links
         };
+        if (preferPreV96) {
+            result.captureDate = date;
+            result.archiveCandidates = field(pano, [5, 0, 8], []).map(function (entry) {
+                var neighbor = entry && neighbors[entry[0]];
+                return {id: field(neighbor, [0, 1], ""), date: entry && entry[1],
+                    position: field(neighbor, [2, 0], [])};
+            });
+        }
+        return result;
     }
 
     function metadataAt(lat, lng, radius, callback) {
@@ -237,6 +271,88 @@
     function metadataById(id, callback) {
         if (!validId(id)) { callback(null); return; }
         request("meta", "id/" + id, function (value) { callback(readMetadata(value, true)); });
+    }
+
+    function datedBeforeV96(date) {
+        if (!date || !(date[0] >= 2007 && date[1] >= 1 && date[1] <= 12)) return 0;
+        // A month-only date in September cannot establish which side of release it falls on.
+        var value = date[0] * 10000 + date[1] * 100 + (Number(date[2]) || 31);
+        return value < historicalCutoffDate ? value : 0;
+    }
+
+    function chooseGoogleArchive(meta, callback) {
+        if (!preferPreV96 || !meta || datedBeforeV96(meta.captureDate)) {
+            callback(meta);
+            return;
+        }
+        var point = meta.Location, cosine = Math.cos(point.lat * Math.PI / 180);
+        var candidates = (meta.archiveCandidates || []).filter(function (candidate) {
+            var position = candidate.position;
+            var dy = (position[2] - point.lat) * 111195;
+            var dx = (position[3] - point.lng) * 111195 * cosine;
+            return validId(candidate.id) && candidate.id !== point.panoId &&
+                datedBeforeV96(candidate.date) && dx * dx + dy * dy <= 30 * 30;
+        }).sort(function (a, b) { return datedBeforeV96(b.date) - datedBeforeV96(a.date); });
+        if (!candidates.length) { callback(meta); return; }
+        var index = 0;
+        var timer = setTimeout(function () { finish(meta); }, 6000);
+        function finish(value) {
+            if (timer === null) return;
+            clearTimeout(timer);
+            timer = null;
+            callback(value);
+        }
+        function next() {
+            if (timer === null) return;
+            var candidate = index < 3 && candidates[index++];
+            if (!candidate) { finish(meta); return; }
+            metadataById(candidate.id, function (older) {
+                if (timer === null) return;
+                if (!older || older.Location.panoId !== candidate.id ||
+                        (older.captureDate && !datedBeforeV96(older.captureDate))) {
+                    next();
+                    return;
+                }
+                request("thumb", candidate.id + "/120/90/0/0", function (value) {
+                    if (value && value.substr(0, 4) === "/9j/" && hasThumbnail(value)) finish(older);
+                    else next();
+                });
+            });
+        }
+        next();
+    }
+
+    function reefScene(id, lat, lng) {
+        if (id) return reefScenes[id] || null;
+        if (!isFinite(lat) || !isFinite(lng)) return null;
+        var nearest = null, limit = 12 * 12;
+        var lonScale = Math.cos(lat * Math.PI / 180);
+        Object.keys(reefScenes).forEach(function (key) {
+            var scene = reefScenes[key], point = scene.Location;
+            var dy = (point.lat - lat) * 111195;
+            var dx = (point.lng - lng) * lonScale * 111195;
+            var distance = dx * dx + dy * dy;
+            if (distance < limit) { nearest = scene; limit = distance; }
+        });
+        return nearest;
+    }
+
+    function cachedRecommendation(id, lat, lng) {
+        if (id) {
+            return recommendationAliases[id] ||
+                (recommendationTiles[id] && recommendationEntries[recommendationTiles[id]].scene);
+        }
+        if (!isFinite(lat) || !isFinite(lng)) return null;
+        var nearest = null, limit = 12 * 12;
+        var longitudeScale = Math.cos(lat * Math.PI / 180);
+        Object.keys(recommendationEntries).forEach(function (key) {
+            var entry = recommendationEntries[key];
+            var dy = (entry.lat - lat) * 111195;
+            var dx = (entry.lng - lng) * longitudeScale * 111195;
+            var distance = dx * dx + dy * dy;
+            if (distance < limit) { nearest = entry.scene; limit = distance; }
+        });
+        return nearest;
     }
 
     function historicalCapture(capture, load, callback) {
@@ -252,27 +368,46 @@
         var lat = point.length === 2 ? Number(point[0]) : NaN;
         var lng = point.length === 2 ? Number(point[1]) : NaN;
         var radius = Math.round(Number(parameter(url, "radius"))) || 150;
+        var local = reefScene(id, lat, lng) || cachedRecommendation(id, lat, lng);
+        if (local) {
+            setTimeout(function () { callback(JSON.parse(JSON.stringify(local))); }, 0);
+            return;
+        }
         var capture = eventCapture(id, lat, lng);
+        function finish(value) {
+            chooseGoogleArchive(value, function (selected) {
+                if (selected && capture && eventMode === "on" && typeof capture[6] === "number") {
+                    selected.Data.scene = capture[6];
+                }
+                callback(selected);
+            });
+        }
+        if (id && localMetadata[id]) {
+            setTimeout(function () { finish(JSON.parse(JSON.stringify(localMetadata[id]))); }, 0);
+            return;
+        }
         if (capture && eventMode === "on") {
             historicalCapture(capture, function (candidate, notify) {
                 metadataById(candidate, function (value) {
                     if (!value || value.Location.panoId !== candidate) { notify(null); return; }
-                    if (typeof capture[6] === "number") value.Data.scene = capture[6];
                     notify(value);
                 });
-            }, callback);
+            }, function (value) {
+                if (value || !preferPreV96) finish(value);
+                else metadataAt(capture[0], capture[1], radius, finish);
+            });
             return;
         }
         if (capture) {
             metadataAt(capture[0], capture[1], radius, function (value) {
-                if (value) callback(value);
-                else metadataById(id || capture[2], callback);
+                if (value) finish(value);
+                else metadataById(id || capture[2], finish);
             });
             return;
         }
         metadataById(id, function (value) {
-            if (value) callback(value);
-            else metadataAt(lat, lng, radius, callback);
+            if (value) finish(value);
+            else metadataAt(lat, lng, radius, finish);
         });
     };
 
@@ -284,6 +419,19 @@
         }
         var tile = [id, Number(parameter(url, "zoom")), Number(parameter(url, "x")),
             Number(parameter(url, "y"))];
+        if (reefScenes[id]) {
+            tile[1] = Math.min(3, tile[1]);
+            var localTile = "offline-reef/tiles/" + tile.join("/") + ".jpg";
+            setTimeout(function () { callback(localTile); }, 0);
+            return;
+        }
+        var cacheKey = recommendationTiles[id];
+        if (cacheKey && (tile[1] === 2 || tile[1] === 3)) {
+            tile[0] = cacheKey;
+            var cachedTile = "recommendation-cache/tiles/" + tile.join("/") + ".jpg";
+            setTimeout(function () { callback(cachedTile); }, 0);
+            return;
+        }
         var key = tile.join("/");
         var cached = recentTiles[key];
         if (cached) {
@@ -527,6 +675,16 @@
         nextSource();
     };
     global.WSU_ORIGINAL.map = function (z, x, y, nx, ny, layer, callback, viewport) {
+        if (nativeMapExport && (layer === "m" || layer === "p")) {
+            var n = Math.pow(2, z);
+            var crop = viewport || {x: 0, y: 0, width: nx * 256, height: ny * 256};
+            request("static", [z, ((x % n) + n) % n, y, nx, ny, layer,
+                crop.x, crop.y, crop.width, crop.height].join("/"), function (value) {
+                callback(value ? "data:image/jpeg;base64," + value : null,
+                    mapCredits.o, !!viewport);
+            });
+            return;
+        }
         var canvas = document.createElement("canvas"), n = Math.pow(2, z);
         var offsetX = viewport ? viewport.x : 0, offsetY = viewport ? viewport.y : 0;
         canvas.width = viewport ? viewport.width : nx * 256;
@@ -576,9 +734,43 @@
             atob(value.slice(0, 212)).slice(102, 158) !== blankThumbnailScan);
     }
 
+    function previewFromCache(spot) {
+        var lat = Number(spot.latsv), lng = Number(spot.lngsv);
+        var television = Number(spot.width) === 340 && Number(spot.height) === 251;
+        var local = reefScene(spot.panoidsv, lat, lng);
+        if (local) return "offline-reef/tiles/" + local.Location.panoId +
+            (television && local.previewTV ? "/preview-tv.jpg" : "/preview.jpg");
+        var savedPreview = recommendationPreviews[String(spot.panoidsv || "").split("&")[0]];
+        if (!savedPreview && isFinite(lat) && isFinite(lng)) {
+            var bestPreviewDistance = 12 * 12;
+            var previewLongitudeScale = Math.cos(lat * Math.PI / 180);
+            Object.keys(recommendationPreviews).forEach(function (key) {
+                var entry = recommendationPreviews[key];
+                entry.positions.forEach(function (point) {
+                    var dy = (point[0] - lat) * 111195;
+                    var dx = (point[1] - lng) * previewLongitudeScale * 111195;
+                    var distance = dx * dx + dy * dy;
+                    if (distance < bestPreviewDistance) {
+                        savedPreview = entry;
+                        bestPreviewDistance = distance;
+                    }
+                });
+            });
+        }
+        if (savedPreview) return television && savedPreview.tv ? savedPreview.tv : savedPreview.src;
+        var cached = cachedRecommendation(spot.panoidsv, lat, lng);
+        return cached ? "recommendation-cache/tiles/" + cached.cacheKey +
+            (television && cached.previewTV ? "/preview-tv.jpg" : "/preview.jpg") : null;
+    }
+    global.WSU_ORIGINAL.cachedPreview = previewFromCache;
     global.WSU_ORIGINAL.preview = function (spot, callback) {
         var width = spot.width || 240, height = spot.height || 190;
         var lat = Number(spot.latsv), lng = Number(spot.lngsv);
+        var cached = previewFromCache(spot);
+        if (cached) {
+            setTimeout(function () { callback(cached); }, 0);
+            return;
+        }
         var capture = eventCapture(spot.panoidsv, lat, lng);
         var yaw = Math.round(Number(spot.yawsv) || 0) % 360;
         var pitch = Math.round(Math.max(-90, Math.min(90, Number(spot.pitch) || 0)));
@@ -623,7 +815,14 @@
                 load(id, notify);
             });
         }
-        if (capture && eventMode === "on") {
+        if (preferPreV96) {
+            var url = "?panoid=" + encodeURIComponent(spot.panoidsv || "") +
+                "&ll=" + encodeURIComponent(lat + "," + lng) + "&radius=" + (spot.radius || 150);
+            global.WSU_ORIGINAL.meta(url, function (meta) {
+                if (meta) load(meta.Location.panoId, callback);
+                else callback(null);
+            });
+        } else if (capture && eventMode === "on") {
             historicalCapture(capture, load, callback);
         } else if (capture) {
             resolvePosition(capture[0], capture[1], function (image) {

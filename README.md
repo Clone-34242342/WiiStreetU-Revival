@@ -16,6 +16,20 @@ Copy the generated `sd-layout/wiiu` directory to the root of the SD card. Launch
 
 In Aroma's plugin settings, **Historical event imagery** is on by default. It applies to known recommendation and Traveler locations, including their previews. Turn it off to use Google's default capture. Relaunch Wii Street U after changing the setting.
 
+**Prefer pre-v96 Google imagery** currently uses September 18, 2013, the Balance Board update date, as its cutoff. Its correspondence to raw title version 96 remains unverified. The game tries the newest qualifying nearby capture and falls back to the normal result if it cannot load one. A September 2013 capture needs a day earlier than the 18th to qualify. Installed offline panoramas take priority. The option is off by default and is read when the game starts. [Nintendo's update history](https://www.nintendo.co.jp/wiiu/whxj/softupdateinfo/index.html)
+
+### Optional offline Heron Reef dive
+
+Run `python3 build_heron_reef.py --output ./heron-reef` with Pillow and NumPy to download and tile the survey imagery. Add `--offline-reef ./heron-reef` to the installer command. For an entirely local rebuild, pass the preserved source directory to the builder with `--source-dir`.
+
+The original **Great Barrier Reef** recommendation opens the standalone 2012 turtle panorama from the SD card. The **Heron Reef survey dive (offline)** recommendation opens a separate 52-stop Catlin transect about 6.6 km east of the turtle. Use the normal Street View arrows to move along the transect. The Catlin source images include a visible triangle in some views. Panorama previews and tiles are local. Other places, map layers, search and weather still use their usual services. [Recovery sources and credits](LOCATION-EVENTS.md#heron-island-recovery)
+
+### Optional recommendation cache
+
+Add `--recommendation-cache /path/to/cache` to the installer to load cached previews and one arrival panorama per included recommendation. Cached cards appear while online requests are pending. Packs can include separate GamePad and TV previews at Nintendo's original sizes. The panorama retains its recorded walking links. Uncached destinations use the live service.
+
+`build_recommend_cache.py` accepts a tiled `--wayback-pack` with capture dates and an Archive.org replay URL per scene. It selects verified imagery from before September 18, 2013 first. The `--google-fallback` option is for imagery you are authorized to store offline. Use `--resume` to retain complete scenes and retry missing locations. The generated report records which scenes could be included. Add `--include-travelers` to cache arrival imagery at the 28 documented traveler positions as well. This does not restore their missing encounter definitions or add recommendation cards.
+
 | Region | Title ID |
 | --- | --- |
 | Japan | `000500001012D300` |
@@ -36,3 +50,9 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$PWD/plugin:/src" wii-street-u-sdk
 The build writes `plugin/WiiStreetU-Direct.wps`. A regular devkitPPC environment with WUT, WUPS, WUMS, libcurlwrapper and libcontentredirection can also build it with `make -C plugin`.
 
 [Location events](LOCATION-EVENTS.md) lists the 96 recommendation cues and their capture availability. [Mysterious Travelers research](MYSTERIOUS-TRAVELERS.md) lists the 28 reported destinations and separates verified panorama imagery from encounter data still missing.
+
+The direct canvas Guide renderer and native static-map JPEG export are currently Cemu tests. The normal Wii U adapter keeps its existing drawing path. These changes have not been verified on hardware.
+
+The v0.4.10 queue fix prioritizes movement metadata and initial panorama tiles over detail downloads. It is built and tested locally; verification on a freshly loaded Wii U plugin is pending.
+
+To cache the full provider metadata and the next road connections, run `build_location_metadata.py --cache /path/to/cache --output /path/to/metadata --include-neighbors`, then pass `--location-metadata /path/to/metadata` to the installer. Linked panorama images continue to load from Google unless separately cached.

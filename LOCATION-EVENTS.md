@@ -2,7 +2,7 @@
 
 **Historical event imagery** is on by default. It requests the original panorama ID recorded by Nintendo for a recommendation. If that capture is unavailable, it can use a verified alternative from February 2014 or earlier within 25 metres of Nintendo's camera position. With no historical match, the app reports the panorama unavailable. Turning the setting off uses Google's default coordinate lookup first. Relaunch Wii Street U after changing the setting.
 
-The option covers the 96 recommendation entries and the 28 documented Traveler locations. It matches known panorama IDs or positions within 10 metres of a catalog point. Ordinary navigation uses the panorama requested by the game. The Traveler entries select period imagery for the hunt locations. Character placement, discovery triggers, and stamp unlocks remain a separate restoration task. [Mysterious Travelers location and image audit](MYSTERIOUS-TRAVELERS.md)
+The option covers the 96 recommendation entries and the 28 documented Traveler locations. It matches known panorama IDs or positions within 10 metres of a catalog point. Ordinary navigation uses the panorama requested by the game. The Traveler entries select period imagery for the hunt locations. [Mysterious Travelers location, imagery and encounter research](MYSTERIOUS-TRAVELERS.md)
 
 ## What the original app triggers
 
@@ -22,9 +22,23 @@ The original client code queued the following cues once with each of the two liv
 | Times Square | `CROWED_CAR` | August 2011, period alternative | August 2021 |
 | Great Barrier Reef | `IN_THE_SEA` | Original ID unavailable | No Google coordinate result |
 
+## Heron Island recovery
+
+The Wayback Machine retained Catlin's tour page and Panedia's Flash viewer. The archived Google Maps Views page records the original panorama ID and coordinates. Those snapshots have yielded pages and player code. Underwater Earth's later exhibit links to a full 11,700 × 5,850 copy of the May 2012 French Bommie capture. The turtle pose, fish, and coral match Google's original view. The offline pack keeps Nintendo's panorama ID, coordinates, underwater sound scene and `IN_THE_SEA` cue, with an estimated compass alignment for the recovered image. [Archived Catlin tour](https://web.archive.org/web/20120929000350/http://www.catlinseaviewsurvey.com/site/panedia/heron-island) · [Archived Google Maps Views page](https://web.archive.org/web/20150713021842/https://www.google.com/maps/views/view/streetview/oceans/heron-island-great-barrier-reef-australia-a-world-heritage-marine-site/CWskcsTEZBNXaD8gG-zATA?gl=us&heading=18&pitch=80&fovy=75) · [Underwater Earth exhibit](https://artsandculture.google.com/asset/the-serene-gatekeeper-0098/YwHDBOHxn_eZdQ)
+
+The separate survey dive includes 52 positions along roughly 820 metres of Catlin transect 13-002, filmed November 4, 2012. Its entry point is about 6.6 km east of the turtle. Movement arrows join successive sampled GPS positions. The original paths from the beach to the turtle remain unverified. Images are credited in the game to Underwater Earth and the XL Catlin Seaview Survey, with photographer Christophe Bailhache credited on the turtle panorama. [Heron Reef survey](http://globalreefrecord.org/reefs/details/41) · [Transect 13-002](http://globalreefrecord.org/transect_explorer/13002)
+
 ## Recommendation catalog
 
+The local offline cache currently covers 94 of Nintendo's 96 recommendations. Ninety-three were downloaded from Google, including 85 captures dated before September 2013. The recovered Heron turtle supplies the remaining cached location. Each of the 93 Google captures has complete level-2 and level-3 tiles and separate 240×190 GamePad and 340×251 TV previews. The reef pack also supplies both preview sizes. Apo Island (S049) and Hanauma Bay (S113) remain unresolved. The other documented traveler locations are still pending offline preservation.
+
+These downloads came from surviving Google and survey sources. The checked Internet Archive snapshots have not yet yielded a complete panorama. A retry of 186 exact tile queries produced 40 empty index results and 146 connection timeouts. The timeouts leave those queries unresolved.
+
 Surveyed November 10, 2026. Google served nonblack imagery for 61 exact original IDs and 26 verified period alternatives. Nine recommendation locations had no verified period capture. The default column is the dated result of Google's coordinate lookup at the time of the survey. It can change. A dash means the survey returned no dated default result. Cue names below omit the `SE_JUMP_SPOT_` prefix and preserve Nintendo's spelling.
+
+For S011, Google returned eight solid-black zoom-2 tiles and a black thumbnail for Nintendo's original Heron Island panorama at `-23.442896, 151.906584`. A grid of coordinate searches around the original point returned no nearby panorama, even with contributor imagery included. Google's 2017 feature still named the Heron Island turtle scene, but its link now leads to the general Street View page. The reason the original capture became unavailable is unknown. [Google's 2012 announcement](https://maps.googleblog.com/2012/09/dive-into-great-barrier-reef-with-first.html) · [Google's 2017 feature](https://blog.google/products-and-platforms/products/earth/dive-into-world-oceans-day-google-earth-and-maps/)
+
+Google Earth Web also reported “No Street View data is available here” when tested by both the offshore coordinates and the original panorama ID on November 10, 2026. A nearby April 2021 panorama at Heron Island Resort opened normally. The 25 Australian stops in Earth Outreach's underwater tour did not include the Heron Island turtle scene. [Heron Island in Google Earth](https://earth.google.com/web/@-23.442896,151.906584,0a,2000d,35y,0h,0t,0r) · [The World's Ocean tour](https://earth.google.com/web/data=CiQSIhIgNjZlNzQ1NjM3OGMwMTFlOGJmMTZhMTM2MjYyMmZhYjA)
 
 | ID | Original recommendation name | Arrival cue | Scene | Nintendo panorama ID | Historical result | Google default date |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -36,7 +50,7 @@ Surveyed November 10, 2026. Google served nonblack imagery for 61 exact original
 | S007 | Shibuya, Tokyo · Japan | `CROWED_CAR` | 0 | `LiMkqjWYVCBUyVqLpdrFMQ` | Alternative · 2013-06 · `n3YSyi3wkjXmqlSN3Z5HEw` | 2018-05 |
 | S009 | Monte Carlo · Monaco | `CROWED_CAR` | 0 | `5xqKV2lndJpMsmOrIVjqCw` | Alternative · 2011-03 · `mamLBHnJV0aExFn12IP4sA` | 2024-10 |
 | S010 | Livingston Island · Antarctica | `WIND` | 0 | `ZzuMubmHCfCGGo3ePSlpCQ` | Original · 2010-01 | 2010-01 |
-| S011 | The Great Barrier Reef · Australia | `IN_THE_SEA` | 1 | `CWskcsTEZBNXaD8gG-zATA` | Unavailable | — |
+| S011 | The Great Barrier Reef · Australia | `IN_THE_SEA` | 1 | `CWskcsTEZBNXaD8gG-zATA` | Original image recovered for the optional offline pack | — |
 | S013 | Broadway, New York City, New York · United States | `CROWED_CAR` | 0 | `lDs118VZ-wG7-ZVlouZtVQ` | Alternative · 2011-07 · `cMxeRD2q0aesIl53x4-Rpw` | 2026-04 |
 | S015 | Stonehenge, Wiltshire · United Kingdom | `WIND` | 0 | `zg9qJQSJhiaGp33o1s0KSA` | Original · 2009-08 | 2009-08 |
 | S016 | Akiyoshido, Yamaguchi · Japan | `CAVE` | 1 | `SjDR5_E3PhoV-b5ofTAyaw` | Original · 2011-11 | 2011-11 |

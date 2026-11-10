@@ -25,7 +25,7 @@
 /* Keep the installed probe's name so Wiiload replaces it in the current session. */
 WUPS_PLUGIN_NAME("Wii Street U HTTPS Probe");
 WUPS_PLUGIN_DESCRIPTION("Supplies live Street View, maps, search and weather to Wii Street U.");
-WUPS_PLUGIN_VERSION("v0.4.8");
+WUPS_PLUGIN_VERSION("v0.4.10");
 WUPS_PLUGIN_LICENSE("GPL");
 WUPS_USE_STORAGE("wii_street_u_direct");
 
@@ -38,9 +38,11 @@ static bool curlReady;
 static atomic_bool detailedLogging = true;
 static atomic_bool autoEnterStreetView = false;
 static atomic_bool historicalEvents = true;
+static atomic_bool preferPreV96 = false;
 static const char loggingKey[] = "detailed_logging";
 static const char autoEnterKey[] = "auto_enter_street_view";
 static const char historicalEventsKey[] = "historical_event_imagery";
+static const char preferPreV96Key[] = "prefer_pre_v96_google_imagery";
 
 static bool WSULoggingEnabled(void) {
     return atomic_load_explicit(&detailedLogging, memory_order_relaxed);
@@ -72,6 +74,12 @@ static void historicalEventsChanged(ConfigItemBoolean *item, bool enabled) {
     saveSetting(historicalEventsKey, enabled);
 }
 
+static void preferPreV96Changed(ConfigItemBoolean *item, bool enabled) {
+    (void)item;
+    atomic_store_explicit(&preferPreV96, enabled, memory_order_relaxed);
+    saveSetting(preferPreV96Key, enabled);
+}
+
 static WUPSConfigAPICallbackStatus configOpened(WUPSConfigCategoryHandle root) {
     WUPSConfigAPIStatus status = WUPSConfigItemBoolean_AddToCategoryEx(
         root, loggingKey, "Detailed logging", true, WSULoggingEnabled(), loggingChanged, "On", "Off");
@@ -85,6 +93,11 @@ static WUPSConfigAPICallbackStatus configOpened(WUPSConfigCategoryHandle root) {
             root, historicalEventsKey, "Historical event imagery", true,
             atomic_load_explicit(&historicalEvents, memory_order_relaxed),
             historicalEventsChanged, "On", "Off");
+    if (status == WUPSCONFIG_API_RESULT_SUCCESS)
+        status = WUPSConfigItemBoolean_AddToCategoryEx(
+            root, preferPreV96Key, "Prefer pre-v96 Google imagery", false,
+            atomic_load_explicit(&preferPreV96, memory_order_relaxed),
+            preferPreV96Changed, "On", "Off");
     return status == WUPSCONFIG_API_RESULT_SUCCESS
         ? WUPSCONFIG_API_CALLBACK_RESULT_SUCCESS : WUPSCONFIG_API_CALLBACK_RESULT_ERROR;
 }
@@ -104,6 +117,7 @@ INITIALIZE_PLUGIN() {
     loadSetting(loggingKey, &detailedLogging);
     loadSetting(autoEnterKey, &autoEnterStreetView);
     loadSetting(historicalEventsKey, &historicalEvents);
+    loadSetting(preferPreV96Key, &preferPreV96);
     WUPSConfigAPIOptionsV1 options = {.name = "Wii Street U HTTPS Probe"};
     if (WUPSConfigAPI_Init(options, configOpened, configClosed) != WUPSCONFIG_API_RESULT_SUCCESS)
         OSReport("[WSU Direct] Could not register plugin settings\n");
@@ -342,8 +356,23 @@ struct Job {
     unsigned pendingThrough;
     char *response;
     OSTime lastAccess;
+    OSTime queuedAt;
     bool delivered;
 };
+static unsigned jobPriority(const struct Job *job) {
+    if (!strcmp(job->route, "meta")) return 0;
+    if (!strcmp(job->route, "tile")) {
+        const char *level = strchr(job->args, '/');
+        unsigned zoom = 99;
+        if (level && sscanf(level + 1, "%u", &zoom) == 1 && zoom <= 2) return 1;
+        return 2;
+    }
+    return 3;
+}
+static bool jobBefore(const struct Job *left, const struct Job *right) {
+    return !right || jobPriority(left) < jobPriority(right) ||
+           (jobPriority(left) == jobPriority(right) && left->queuedAt < right->queuedAt);
+}
 struct VirtualFile {
     char *bytes;
     size_t size;
@@ -430,11 +459,16 @@ static int getScript(const char *path, char **data, size_t *size) {
         }
         return 0;
     }
-    bool autoEnter = !strcmp(name, "settings.auto-enter.txt");
-    if (autoEnter || !strcmp(name, "settings.historical-events.txt")) {
+    atomic_bool *setting = NULL;
+    if (!strcmp(name, "settings.auto-enter.txt"))
+        setting = &autoEnterStreetView;
+    else if (!strcmp(name, "settings.historical-events.txt"))
+        setting = &historicalEvents;
+    else if (!strcmp(name, "settings.pre-v96-google.txt"))
+        setting = &preferPreV96;
+    if (setting) {
         *size = 2;
         if (data) {
-            atomic_bool *setting = autoEnter ? &autoEnterStreetView : &historicalEvents;
             *data = strdup(atomic_load_explicit(setting, memory_order_relaxed) ? "on" : "no");
             if (!*data) return -ENOMEM;
         }
@@ -450,6 +484,7 @@ static int getScript(const char *path, char **data, size_t *size) {
     struct Job *job = NULL;
     struct Job *slot = NULL;
     struct Job *reclaim = NULL;
+    unsigned available = 0;
     OSTime now = OSGetTime();
     for (size_t i = 0; i < sizeof(jobs) / sizeof(jobs[0]); ++i) {
         struct Job *candidate = &jobs[i];
@@ -459,20 +494,25 @@ static int getScript(const char *path, char **data, size_t *size) {
         }
         if (candidate->state == JOB_FREE) {
             slot = candidate;
+            ++available;
         } else if (candidate->state == JOB_DONE) {
             OSTime age = now - candidate->lastAccess;
             // Keep results briefly for repeated file opens. An unread result
             // stays available past the browser's request deadline.
-            if ((age > (OSTime) OSSecondsToTicks(20) ||
-                 (candidate->delivered && age > (OSTime) OSSecondsToTicks(1))) &&
-                (!reclaim || candidate->lastAccess < reclaim->lastAccess))
-                reclaim = candidate;
+            if (age > (OSTime) OSSecondsToTicks(20) ||
+                (candidate->delivered && age > (OSTime) OSSecondsToTicks(1))) {
+                ++available;
+                if (!reclaim || candidate->lastAccess < reclaim->lastAccess)
+                    reclaim = candidate;
+            }
         }
     }
     if (!slot) slot = reclaim;
+    // Keep admission space for movement metadata even during large tile loads.
+    if (!job && strcmp(route, "meta") && available <= 2) slot = NULL;
     if (!job && slot) {
         free(slot->response);
-        *slot = (struct Job) {.state = JOB_QUEUED};
+        *slot = (struct Job) {.state = JOB_QUEUED, .queuedAt = now};
         strcpy(slot->callback, callback);
         strcpy(slot->route, route);
         strcpy(slot->args, args);
@@ -590,7 +630,7 @@ static int runService(int argc, const char **argv) {
         struct Job *job = NULL;
         for (size_t i = 0; i < sizeof(jobs) / sizeof(jobs[0]); ++i) {
             if (jobs[i].state == JOB_QUEUED && serviceLane(jobs[i].route) == lane &&
-                (!job || jobs[i].lastAccess < job->lastAccess))
+                jobBefore(&jobs[i], job))
                 job = &jobs[i];
         }
         if (job) job->state = JOB_RUNNING;
@@ -607,6 +647,10 @@ static int runService(int argc, const char **argv) {
                                 fetchMap(job->args, &body));
         char *response = ok ? makeScript(job->callback, &body) : NULL;
         if (WSULoggingEnabled()) {
+            OSReport("[WSU Trace] request route=%s priority=%u queue=%ums fetch=%ums ok=%d\n",
+                     job->route, jobPriority(job),
+                     (unsigned)OSTicksToMilliseconds(started - job->queuedAt),
+                     (unsigned)OSTicksToMilliseconds(OSGetTime() - started), (int)ok);
             if (!strcmp(job->route, "tile")) reportTile(job->args, &body, OSGetTime() - started, ok);
             OSReport("[WSU Direct] %s %s (%u bytes)\n", job->route,
                      response ? "ready" : "unavailable", (unsigned) body.length);
@@ -647,7 +691,7 @@ ON_APPLICATION_START() {
                                          20, OS_THREAD_ATTRIB_AFFINITY_ANY);
         if (threadStarted[i]) OSResumeThread(&serviceThread[i]);
     }
-    OSReport("[WSU Direct] v0.4.8 mounted, Street View=%d map services=%d detailed logging=%d\n",
+    OSReport("[WSU Direct] v0.4.10 mounted, Street View=%d map services=%d detailed logging=%d\n",
              (int) threadStarted[0], (int) threadStarted[1], (int)WSULoggingEnabled());
 }
 

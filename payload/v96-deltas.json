@@ -952,7 +952,7 @@
   },
   "js/gm/models/SvModel.js": {
     "input_sha256": "a5a2959718c4383329800c7a630b409368937fd0012ffe7a4fb60c2fa40a8153",
-    "output_sha256": "fabcc4ebc1bb5d42418b5939833a33a19e630d2899aa53b31a1e97fb53a9ef9b",
+    "output_sha256": "c72100c5164522bd53aea10ee13df1f450004dd56a6d718dd2d28912a22c804c",
     "edits": [
       [
         783,
@@ -962,7 +962,7 @@
       [
         1252,
         1252,
-        "\n// Correlate board and panorama events without logging the original panorama ID.\nthis.traceBalancePanorama=function(stage,panoId,fields){\n    var trace=window.WSU_TRACE;\n    if(!_self._isTrainingMode||!trace)return;\n    var key=0;\n    if(panoId){\n        for(var i=0;i<panoId.length;i++)key=(31*key+panoId.charCodeAt(i))|0;\n    }\n    trace.event(\"wbc-\"+stage,[key>>>0].concat(fields||[]));\n};\nvar warmList=null, warmIndex=0, warmReady=false;\nvar warmTarget=null, warmAfter=0, warmSource=null;\n\nfunction releaseWarmPanorama(keepPanoId){\n    if(warmList&&(warmList.panoId!==keepPanoId||warmList.cachedCount!==warmList.tileCount)){\n        _self._renderer.releaseTileList(warmList);\n    }\n    warmList=null;\n    warmReady=false;\n    warmIndex=0;\n}\n\nfunction prepareNextPanorama(arrow){\n    var renderer=_self._renderer, displayed=_self._displayedTileList;\n    if(!arrow||!displayed||!_self._isEnableArrow||displayed.panoId!==_self._processingPanoId||\n            arrow.panoId===displayed.panoId||renderer.hasPendingTileDecode())return;\n    var now=Date.now();\n    if(!warmList){\n        if(warmSource===displayed.panoId)return;\n        if(warmTarget!==arrow.panoId){\n            warmTarget=arrow.panoId;\n            warmAfter=now+350;\n            return;\n        }\n        if(now<warmAfter)return;\n        var sphere=_self._svPrecache.getSphere(arrow.panoId);\n        var candidate=sphere&&sphere.tileLists[Config.StreetView.FIRST_LOAD_TILE_ZOOMLEVEL];\n        if(!candidate||!candidate.isLoaded||!candidate.tileCount||candidate.tileCount>8){\n            warmAfter=now+250;\n            return;\n        }\n        if(_self._isTileListCachedInNative(candidate)){\n            warmSource=displayed.panoId;\n            return;\n        }\n        renderer.releaseTileList(candidate);\n        warmList=candidate;\n        warmIndex=0;\n        warmSource=displayed.panoId;\n    }\n    if(warmReady||now<warmAfter)return;\n    if(warmIndex===warmList.tileCount){\n        if(warmList.cachedCount===warmList.tileCount){\n            warmReady=true;\n            if(window.WSU_TRACE)window.WSU_TRACE.event(\"pano-warm-ready\",[warmIndex]);\n        }else releaseWarmPanorama();\n        return;\n    }\n    if(warmList.panoId!==arrow.panoId){\n        releaseWarmPanorama();\n        warmSource=null;\n        return;\n    }\n    renderer.addImageToCache(warmList.tiles[warmIndex++],\"prewarm\");\n    warmAfter=now+75;\n}\n"
+        "\n// Correlate board and panorama events without logging the original panorama ID.\nthis.traceBalancePanorama=function(stage,panoId,fields){\n    var trace=window.WSU_TRACE;\n    if(!trace)return;\n    var key=0;\n    if(panoId){\n        for(var i=0;i<panoId.length;i++)key=(31*key+panoId.charCodeAt(i))|0;\n    }\n    trace.event((_self._isTrainingMode?\"wbc-\":\"pano-\")+stage,[key>>>0].concat(fields||[]));\n};\nvar warmList=null, warmIndex=0, warmReady=false;\nvar warmTarget=null, warmAfter=0, warmSource=null;\n\nfunction releaseWarmPanorama(keepPanoId){\n    if(warmList&&(warmList.panoId!==keepPanoId||warmList.cachedCount!==warmList.tileCount)){\n        _self._renderer.releaseTileList(warmList);\n    }\n    warmList=null;\n    warmReady=false;\n    warmIndex=0;\n}\n\nfunction prepareNextPanorama(arrow){\n    var renderer=_self._renderer, displayed=_self._displayedTileList;\n    if(!arrow||!displayed||!_self._isEnableArrow||displayed.panoId!==_self._processingPanoId||\n            arrow.panoId===displayed.panoId||renderer.hasPendingTileDecode())return;\n    var now=Date.now();\n    if(!warmList){\n        if(warmSource===displayed.panoId)return;\n        if(warmTarget!==arrow.panoId){\n            warmTarget=arrow.panoId;\n            warmAfter=now+350;\n            return;\n        }\n        if(now<warmAfter)return;\n        var sphere=_self._svPrecache.getSphere(arrow.panoId);\n        var candidate=sphere&&sphere.tileLists[Config.StreetView.FIRST_LOAD_TILE_ZOOMLEVEL];\n        if(!candidate||!candidate.isLoaded||!candidate.tileCount||candidate.tileCount>8){\n            warmAfter=now+250;\n            return;\n        }\n        if(_self._isTileListCachedInNative(candidate)){\n            warmSource=displayed.panoId;\n            return;\n        }\n        renderer.releaseTileList(candidate);\n        warmList=candidate;\n        warmIndex=0;\n        warmSource=displayed.panoId;\n    }\n    if(warmReady||now<warmAfter)return;\n    if(warmIndex===warmList.tileCount){\n        if(warmList.cachedCount===warmList.tileCount){\n            warmReady=true;\n            if(window.WSU_TRACE)window.WSU_TRACE.event(\"pano-warm-ready\",[warmIndex]);\n        }else releaseWarmPanorama();\n        return;\n    }\n    if(warmList.panoId!==arrow.panoId){\n        releaseWarmPanorama();\n        warmSource=null;\n        return;\n    }\n    renderer.addImageToCache(warmList.tiles[warmIndex++],\"prewarm\");\n    warmAfter=now+75;\n}\n"
       ],
       [
         3530,
@@ -1015,8 +1015,8 @@
         "\n_self.traceBalancePanorama(\"meta-ready\",e.data.Location.panoId,[level,type===_self.DOWNLOAD_TYPE.CACHE]);\n"
       ],
       [
-        26524,
-        26547,
+        26531,
+        26554,
         ""
       ],
       [
@@ -1047,22 +1047,12 @@
       [
         26822,
         26822,
-        " "
-      ],
-      [
-        26823,
-        26823,
-        " "
+        " = gm.models.SvModel.SUCCESS_NAME.CACHE;\n} else if (e.tileList.zoomLevel !== Config.StreetView.FIRST_LOAD_TILE_ZOOMLEVEL) {\n    type = gm.models.SvModel.SUCCESS_NAME.QUALITY;\n}\n_self.traceBalancePanorama(\"tile-error\",e.sphere.panoId,[e.tileList.zoomLevel,type=="
       ],
       [
         26859,
-        26859,
-        ";\n"
-      ],
-      [
         26860,
-        26860,
-        " else if (e.tileList.zoomLevel !== Config.StreetView.FIRST_LOAD_TILE_ZOOMLEVEL) {\n    type = gm.models.SvModel.SUCCESS_NAME.QUALITY;\n}\n_self.traceBalancePanorama(\"tile-error\",e.sphere.panoId,[e.tileList.zoomLevel,type===gm.models.SvModel.SUCCESS_NAME.CACHE]);\n"
+        "]);\n"
       ],
       [
         27032,
@@ -1714,7 +1704,7 @@
   },
   "js/gm/views/RecommendViewModel.js": {
     "input_sha256": "e1c80722001d2c6ae3f184b820588e0cb58de1e120e640cda2fd962dd10f4082",
-    "output_sha256": "818f686d3ff343241fd83dfd9b0de2db2b68d99823e35384de5a083e477cd234",
+    "output_sha256": "b2476d9d61d5a6c8af036f2624d3c740c108e075b89076015f47286c40f64c97",
     "edits": [
       [
         728,
@@ -1724,7 +1714,7 @@
       [
         742,
         742,
-        ";\nthis._previewFor=function(display,index){\n    var previews=_self._previews[display];\n    if(!previews[index])previews[index]=ko.observable(null);\n    return previews[index];\n};\nthis._loadVisiblePreviews=function(){\n    if(!_self._previewVisible||_self._previewRequestActive||!window.WSU_ORIGINAL)return;\n    var cards=(_self.spot()||[]).concat(_self.marker()||[]);\n    for(var index=0;index<cards.length;index++){\n        var item=cards[index];\n        if(!item.visible()||item.preview()||Date.now()<(item.previewRetryAfter||0))continue;\n        _self._previewRequestActive=true;\n        window.WSU_PREVIEW_URL(item.previewUrl,\"\",function(image){\n            if(image)item.preview(image);\n            else item.previewRetryAfter=Date.now()+30000;\n            _self._previewRequestActive=false;\n            setTimeout(_self._loadVisiblePreviews,0);\n        });\n        return;\n    }\n}"
+        ";\nthis._previewFor=function(display,index){\n    var previews=_self._previews[display];\n    if(!previews[index])previews[index]=ko.observable(null);\n    return previews[index];\n};\nthis._loadVisiblePreviews=function(){\n    if(!_self._previewVisible||!window.WSU_ORIGINAL)return;\n    var cards=(_self.spot()||[]).concat(_self.marker()||[]);\n    if(window.WSU_CACHED_PREVIEW_URL){\n        for(var cachedIndex=0;cachedIndex<cards.length;cachedIndex++){\n            var cachedItem=cards[cachedIndex];\n            if(!cachedItem.visible()||cachedItem.preview())continue;\n            var localImage=window.WSU_CACHED_PREVIEW_URL(cachedItem.previewUrl,\"\");\n            if(localImage)cachedItem.preview(localImage);\n        }\n    }\n    if(_self._previewRequestActive)return;\n    for(var index=0;index<cards.length;index++){\n        var item=cards[index];\n        if(!item.visible()||item.preview()||Date.now()<(item.previewRetryAfter||0))continue;\n        _self._previewRequestActive=true;\n        window.WSU_PREVIEW_URL(item.previewUrl,\"\",function(image){\n            if(image)item.preview(image);\n            else item.previewRetryAfter=Date.now()+30000;\n            _self._previewRequestActive=false;\n            setTimeout(_self._loadVisiblePreviews,0);\n        });\n        return;\n    }\n}"
       ],
       [
         1872,
