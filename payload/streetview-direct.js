@@ -1,0 +1,576 @@
+/* Converts the Wii U plugin's Google responses into the original app's format. */
+(function (global) {
+    var service = "file:///vol/content/app/HexagonRe_for_1.0j/wsu-direct/";
+    var nextRequest = 0;
+    var pendingTiles = {};
+    var recentTiles = {};
+    var tileOrder = [];
+    // The physical keyboard delivers text through Nintendo's own callback.
+    global.WSU_ORIGINAL.keyboard = null;
+    global.WSU_ORIGINAL.autoEnterStreetView = function () {
+        try {
+            var xhr = new XMLHttpRequest();
+            xhr.open("GET", service + "settings.auto-enter.txt", false);
+            xhr.send(null);
+            return xhr.responseText === "on";
+        } catch (error) {
+            return false;
+        }
+    };
+
+    var traceSequence = 0, imageSequence = 0, traceTransport = true, traceTimer = null;
+    function suspendTrace() {
+        global.WSU_TRACE = null;
+        if (traceTimer !== null) return;
+        traceTimer = setTimeout(checkTrace, 3000);
+    }
+    function checkTrace() {
+        traceTimer = null;
+        try {
+            var xhr = new XMLHttpRequest();
+            xhr.open("GET", service + "trace.status." + (++traceSequence) + ".txt", true);
+            xhr.onload = function () {
+                if (xhr.responseText === "on") {
+                    global.WSU_TRACE = traceApi;
+                    trace("resumed", []);
+                } else suspendTrace();
+            };
+            xhr.onerror = suspendTrace;
+            xhr.send(null);
+        } catch (error) {
+            suspendTrace();
+        }
+    }
+    function trace(stage, fields) {
+        var breadcrumb = (++traceSequence) + "." + stage;
+        for (var i = 0; i < fields.length; ++i) {
+            var number = Number(fields[i]);
+            breadcrumb += "." + (isFinite(number) ? Math.floor(number) : -1);
+        }
+        // The local file device writes to OSReport before returning. A fatal
+        // native call can prevent an asynchronous JavaScript log from reaching it.
+        if (traceTransport) {
+            try {
+                var xhr = new XMLHttpRequest();
+                xhr.open("GET", service + "trace." + breadcrumb + ".txt", false);
+                xhr.send(null);
+                if (xhr.responseText === "ok") return;
+                if (xhr.responseText === "no") {
+                    suspendTrace();
+                    return;
+                }
+            } catch (error) {}
+            traceTransport = false;
+        }
+        if (global.console && global.console.log) global.console.log("[WSU Trace] " + breadcrumb);
+    }
+    var traceApi = {
+        event: trace,
+        image: function (stage, image, tile, result) {
+            if (image && !image._wsuTraceId) image._wsuTraceId = ++imageSequence;
+            trace(stage, [image ? image._wsuTraceId : 0,
+                tile ? tile.zoomLevel : -1, tile ? tile.x : -1, tile ? tile.y : -1,
+                image ? image.naturalWidth || image.width : 0,
+                image ? image.naturalHeight || image.height : 0,
+                image && image.complete ? 1 : 0, result == null ? -1 : result]);
+        }
+    };
+    global.WSU_TRACE = traceApi;
+    trace("session", []);
+    var loggedErrors = {};
+    if (global.addEventListener) global.addEventListener("error", function (event) {
+        if (!global.WSU_TRACE || !event.message) return;
+        var file = (event.filename || "").split("/").pop().replace(/\.js$/i, "");
+        file = file.toLowerCase().replace(/[^a-z0-9-]/g, "-").slice(0, 36);
+        var key = file + ":" + event.lineno + ":" + event.colno;
+        if (loggedErrors[key]) return;
+        loggedErrors[key] = true;
+        var reason = String(event.message).replace(/(?:https?|file):\S+/gi, "url");
+        reason = reason.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 76);
+        global.WSU_TRACE.event("js-error-" + (file || "unknown") + "-" + reason,
+            [event.lineno, event.colno]);
+    }, false);
+
+    function request(route, args, callback) {
+        if (route === "meta" && global.WSU_TRACE) global.WSU_TRACE.event("meta-request", []);
+        var name = "wsud" + (++nextRequest);
+        var script, retry, attempt = 0;
+        var completed = false;
+        var timer = setTimeout(function () { finish(null); }, 12000);
+        function clearScript() {
+            if (script && script.parentNode) script.parentNode.removeChild(script);
+        }
+        function finish(value) {
+            if (completed) return;
+            clearScript();
+            if (value === false) {
+                retry = setTimeout(load, 180);
+                return;
+            }
+            completed = true;
+            clearTimeout(timer);
+            clearTimeout(retry);
+            global[name] = function () {};
+            callback(value);
+        }
+        function load() {
+            if (completed) return;
+            script = document.createElement("script");
+            script.onerror = function () { finish(null); };
+            script.src = service + route + "." + name + "." + (++attempt) + "." +
+                args.replace(/\//g, "~") + ".js";
+            document.getElementsByTagName("head")[0].appendChild(script);
+        }
+        global[name] = finish;
+        load();
+    }
+
+    function parameter(url, name) {
+        var field = new RegExp("[?&]" + name + "=([^&]+)").exec(url);
+        return field ? decodeURIComponent(field[1]) : "";
+    }
+
+    function validId(id) {
+        return typeof id === "string" && /^[A-Za-z0-9_-]{1,96}$/.test(id);
+    }
+
+    function field(value, path, fallback) {
+        for (var i = 0; i < path.length; i++) {
+            if (value == null) return fallback;
+            value = value[path[i]];
+        }
+        return value == null ? fallback : value;
+    }
+
+    function readMetadata(encoded, byId) {
+        if (!encoded) return null;
+        var response;
+        try {
+            var text = decodeURIComponent(escape(atob(encoded)));
+            if (text.substr(0, 4) === ")]}'") text = text.substr(4);
+            response = JSON.parse(text);
+        } catch (error) {
+            return null;
+        }
+        var status = byId ? field(response, [1, 0, 0, 0], -1) : field(response, [0, 0], -1);
+        if (byId ? status !== 1 && status !== 3 : status !== 0) return null;
+        var pano = byId ? field(response, [1, 0], null) : response[1];
+        var id = field(pano, [1, 1], "");
+        var position = field(pano, [5, 0, 1, 0], []);
+        var sizes = field(pano, [2, 3, 0], []);
+        var dimensions = field(sizes, [Math.min(sizes.length - 1, 5), 0], []);
+        if (!validId(id) || typeof position[2] !== "number" || typeof position[3] !== "number" ||
+            !dimensions[0] || !dimensions[1]) return null;
+
+        var heading = field(pano, [5, 0, 1, 2, 0], 0);
+        var neighbors = field(pano, [5, 0, 3, 0], []);
+        var connections = field(pano, [5, 0, 6], []);
+        var links = [];
+        for (var i = 0; i < connections.length; i++) {
+            var neighbor = neighbors[connections[i][0]];
+            var neighborId = field(neighbor, [0, 1], "");
+            var yaw = field(connections[i], [1, 3], null);
+            if (yaw == null && global.google && google.maps.geometry) {
+                var point = field(neighbor, [2, 0], []);
+                if (typeof point[2] === "number" && typeof point[3] === "number") {
+                    yaw = google.maps.geometry.spherical.computeHeading(
+                        new google.maps.LatLng(position[2], position[3]),
+                        new google.maps.LatLng(point[2], point[3]));
+                }
+            }
+            if (validId(neighborId) && neighborId !== id && yaw != null)
+                links.push({panoId: neighborId, yawDeg: (yaw + 360) % 360, scene: 0, description: ""});
+        }
+        var date = field(pano, [6, 7], null);
+        var description = field(pano, [5, 0, 12, 0, 0, 0, 2, 0], "");
+        var copyright = field(pano, [4, 0, 0, 0, 0], "");
+        return {
+            Location: {panoId: id, lat: position[2], lng: position[3],
+                description: typeof description === "string" ? description : "",
+                region: "", country: ""},
+            Projection: {pano_yaw_deg: heading, tilt_yaw_deg: 0, tilt_pitch_deg: 0,
+                best_view_direction_deg: heading},
+            Data: {image_width: dimensions[1], image_height: dimensions[0],
+                tile_width: field(pano, [2, 3, 1, 0], 512), tile_height: field(pano, [2, 3, 1, 1], 512),
+                copyright: typeof copyright === "string" && copyright ? copyright : "© Google",
+                image_date: date ? date[0] + "-" + ("0" + date[1]).slice(-2) : null,
+                scene: 0, info_level: 0},
+            Links: links
+        };
+    }
+
+    global.WSU_ORIGINAL.meta = function (url, callback) {
+        var id = parameter(url, "panoid");
+        var point = parameter(url, "ll").split(",");
+        function byCoordinates() {
+            if (point.length !== 2 || !isFinite(Number(point[0])) || !isFinite(Number(point[1]))) {
+                callback(null);
+                return;
+            }
+            var radius = Math.round(Number(parameter(url, "radius"))) || 150;
+            request("meta", "coords/" + Number(point[0]).toFixed(6) + "/" + Number(point[1]).toFixed(6) + (radius === 150 ? "" : "/" + radius),
+                function (value) { callback(readMetadata(value, false)); });
+        }
+        if (validId(id)) {
+            request("meta", "id/" + id, function (value) {
+                var metadata = readMetadata(value, true);
+                if (metadata) callback(metadata);
+                else byCoordinates();
+            });
+        } else {
+            byCoordinates();
+        }
+    };
+
+    global.WSU_ORIGINAL.image = function (url, callback) {
+        var id = parameter(url, "panoid");
+        if (!validId(id)) {
+            callback(null);
+            return;
+        }
+        var tile = [id, Number(parameter(url, "zoom")), Number(parameter(url, "x")),
+            Number(parameter(url, "y"))];
+        var key = tile.join("/");
+        var cached = recentTiles[key];
+        if (cached) {
+            setTimeout(function () { callback(cached); }, 0);
+            return;
+        }
+        if (pendingTiles[key]) {
+            pendingTiles[key].push(callback);
+            return;
+        }
+        pendingTiles[key] = [callback];
+        request("tile", key, function (value) {
+            var waiting = pendingTiles[key];
+            delete pendingTiles[key];
+            var image = value ? "data:image/jpeg;base64," + value : null;
+            if (image) {
+                recentTiles[key] = image;
+                tileOrder.push(key);
+                if (tileOrder.length > 24) delete recentTiles[tileOrder.shift()];
+            }
+            waiting.forEach(function (notify) {
+                setTimeout(function () { notify(image); }, 0);
+            });
+        });
+    };
+
+    function decodeJson(value) {
+        try { return value ? JSON.parse(decodeURIComponent(escape(atob(value)))) : null; }
+        catch (error) { return null; }
+    }
+
+    global.WSU_ORIGINAL.search = function (query, callback) {
+        var bytes, hex = "";
+        try { bytes = unescape(encodeURIComponent(query)); }
+        catch (error) { callback([]); return; }
+        if (!bytes.length || bytes.length > 93) { callback([]); return; }
+        for (var i = 0; i < bytes.length; ++i)
+            hex += ("0" + bytes.charCodeAt(i).toString(16)).slice(-2);
+        request("search", hex, function (value) {
+            var data = decodeJson(value), places = [];
+            (data && data.features || []).forEach(function (feature) {
+                var p = feature.properties, point = feature.geometry && feature.geometry.coordinates;
+                if (!p || !point || typeof point[0] !== "number" || typeof point[1] !== "number") return;
+                var street = [p.housenumber, p.street].filter(Boolean).join(" "), parts = [];
+                [p.name, street, p.city, p.state, p.postcode, p.country].forEach(function (part) {
+                    if (part && parts.indexOf(part) < 0) parts.push(part);
+                });
+                places.push({name: parts.join(", ") || query, lat: point[1], lng: point[0],
+                    locality: p.city || p.name, region: p.state, country: p.country, countryCode: p.countrycode});
+            });
+            callback(places);
+        });
+    };
+
+    global.WSU_ORIGINAL.weather = function (lat, lng, callback) {
+        request("weather", lat + "/" + lng, function (value) {
+            var data = decodeJson(value);
+            if (!data || !data.current || !data.daily || !data.daily.time) { callback(null); return; }
+            var daily = data.daily;
+            callback({temperature: data.current.temperature_2m, code: data.current.weather_code,
+                humidity: data.current.relative_humidity_2m, wind: data.current.wind_speed_10m,
+                days: daily.time.map(function (date, i) {
+                    return {date: date, code: daily.weather_code[i],
+                        high: daily.temperature_2m_max[i], low: daily.temperature_2m_min[i]};
+                })});
+        });
+    };
+    global.WSU_ORIGINAL.elevation = function (lat, lng, callback) {
+        request("elev", lat + "/" + lng, function (value) {
+            var data = decodeJson(value);
+            callback(data && data.elevation && typeof data.elevation[0] === "number" ? data.elevation[0] : null);
+        });
+    };
+
+    var mapCache = {}, mapOrder = [], mapPending = {}, mapQueue = [], mapActive = 0, guideActive = false;
+    var mapCredits = {
+        o: "© OpenStreetMap contributors",
+        e: "EOxCloudless · Modified Copernicus Sentinel data 2025",
+        u: "U.S. Geological Survey, National Geospatial Program",
+        m: "State of Michigan imagery (MiSAIL)"
+    };
+    function pumpMap() {
+        if (mapActive >= 2 || !mapQueue.length) return;
+        var best = -1, bestPriority = Infinity;
+        for (var i = 0; i < mapQueue.length; i++) {
+            var key = mapQueue[i], guide = key.charAt(0) === "g";
+            mapPending[key] = mapPending[key].filter(function (listener) {
+                return !listener.wanted || listener.wanted();
+            });
+            if (!mapPending[key].length) {
+                delete mapPending[key];
+                mapQueue.splice(i--, 1);
+                continue;
+            }
+            if (guide && guideActive) continue;
+            var distance = Infinity;
+            mapPending[key].forEach(function (listener) {
+                var priority = listener.wanted && listener.wanted.priority;
+                distance = Math.min(distance, priority ? priority() : 0);
+            });
+            var rank = (guide ? 1 : 0) + distance / (1 + distance);
+            if (rank < bestPriority) {
+                bestPriority = rank;
+                best = i;
+            }
+        }
+        if (best < 0) return;
+        var key = mapQueue.splice(best, 1)[0];
+        var guide = key.charAt(0) === "g";
+        if (guide) guideActive = true;
+        mapActive++;
+        function complete(image) {
+            var listeners = mapPending[key];
+            delete mapPending[key];
+            mapActive--;
+            if (guide) guideActive = false;
+            mapCache[key] = {image: image, expires: Date.now() + (image ? 604800000 : 45000)};
+            mapOrder.push(key);
+            if (mapOrder.length > 64) delete mapCache[mapOrder.shift()];
+            listeners.forEach(function (listener) {
+                if (!listener.wanted || listener.wanted()) listener.notify(image);
+            });
+            pumpMap();
+        }
+        request("map", key, function (value) {
+            if (!value) { complete(null); return; }
+            if (guide) { complete(readCoverage(value, key)); return; }
+            var image = new Image();
+            image.onload = function () { complete(image.width === 256 && image.height === 256 ? image : null); };
+            image.onerror = function () { complete(null); };
+            image.src = "data:image/" + (value.substr(0, 4) === "iVBO" ? "png" : "jpeg") + ";base64," + value;
+        });
+    }
+    function mapImage(key, callback, wanted) {
+        var cached = mapCache[key];
+        if (cached && cached.expires > Date.now()) {
+            setTimeout(function () { callback(cached.image); }, 0); return;
+        }
+        var listener = {notify: callback, wanted: wanted};
+        if (mapPending[key]) { mapPending[key].push(listener); return; }
+        if (cached) {
+            delete mapCache[key];
+            var old = mapOrder.indexOf(key);
+            if (old >= 0) mapOrder.splice(old, 1);
+        }
+        mapPending[key] = [listener];
+        mapQueue.push(key);
+        pumpMap();
+    }
+    global.WSU_ORIGINAL.roadTile = function (z, x, y, callback, wanted) {
+        var zoom = Math.min(z, 19), scale = Math.pow(2, z - zoom);
+        mapImage(["o", zoom, Math.floor(x / scale), Math.floor(y / scale)].join("/"), function (image) {
+            if (!image) { callback(null); return; }
+            callback(scale === 1 ? image.src : {src: image.src, scale: scale, x: x % scale, y: y % scale});
+        }, wanted);
+    };
+    function readCoverage(value, key) {
+        var data;
+        try {
+            var text = atob(value);
+            if (text.substr(0, 4) !== ")]}'") return null;
+            data = JSON.parse(text.substr(4));
+        } catch (error) { return null; }
+        if (!Array.isArray(data)) return null;
+        var rows = data[1] && data[1][1];
+        if (!rows) return [];
+        if (!Array.isArray(rows) || rows.length > 2500) return null;
+        var tile = key.split("/"), tileX = Number(tile[2]), tileY = Number(tile[3]);
+        var world = Math.pow(2, 17), points = [], lines = [];
+        for (var i = 0; i < rows.length; i++) {
+            var pano = rows[i] && rows[i][0];
+            var id = pano && pano[0], location = pano && pano[2] && pano[2][0];
+            if (!id || id[0] !== 2 || !location) continue;
+            var lat = location[2], lng = location[3];
+            if (typeof lat !== "number" || typeof lng !== "number" ||
+                !isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 85.052 || Math.abs(lng) > 180) continue;
+            var rad = lat * Math.PI / 180;
+            var x = (lng + 180) * world / 360 - tileX;
+            x -= Math.round(x / world) * world;
+            var y = (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) * world / 2 - tileY;
+            points[i] = [x * 256, y * 256];
+        }
+        var seen = {};
+        for (var from = 0; from < rows.length; from++) {
+            var links = rows[from] && rows[from][1], start = points[from];
+            if (!start || !Array.isArray(links)) continue;
+            for (var j = 0; j < links.length; j++) {
+                var to = links[j], end = points[to];
+                if (!end || to === from) continue;
+                var pair = Math.min(from, to) + "/" + Math.max(from, to);
+                if (seen[pair]) continue;
+                seen[pair] = true;
+                lines.push([start[0], start[1], end[0], end[1]]);
+            }
+        }
+        return lines;
+    }
+    // The SD overlay can be refreshed before Aroma loads the updated plugin.
+    try {
+        var coverage = new XMLHttpRequest();
+        coverage.open("GET", service + "settings.coverage.txt", false);
+        coverage.send(null);
+        if (coverage.responseText === "on") {
+            global.WSU_ORIGINAL.guideTile = function (z, x, y, callback, wanted) {
+                mapImage(["g", z, x, y].join("/"), callback, wanted);
+            };
+        }
+    } catch (error) {}
+    function satelliteSources(z, x, y) {
+        if (z <= 14) return [["e", 14]];
+        var n = Math.pow(2, z), lng = 360 * (x + 0.5) / n - 180;
+        var lat = 360 / Math.PI * Math.atan(Math.exp(Math.PI * (1 - 2 * (y + 0.5) / n))) - 90;
+        var sources = [];
+        if (lng > -90.54 && lng < -82.24 && lat > 41.60 && lat < 48.43)
+            sources.push(["m", 19]);
+        if ((lng > -125 && lng < -66 && lat > 24 && lat < 50) ||
+            (lng < -129 && lat > 50 && lat < 72) ||
+            (lng > 172 && lat > 50 && lat < 55) ||
+            (lng > -161 && lng < -154 && lat > 18 && lat < 23) ||
+            (lng > -68 && lng < -64 && lat > 17 && lat < 19))
+            sources.push(["u", 16]);
+        sources.push(["e", 14]);
+        return sources;
+    }
+    global.WSU_ORIGINAL.satelliteTile = function (z, x, y, callback, wanted) {
+        var sources = satelliteSources(z, x, y);
+        function nextSource() {
+            if (!wanted()) return;
+            var source = sources.shift();
+            if (!source) { callback(null); return; }
+            var zoom = Math.min(z, source[1]), scale = Math.pow(2, z - zoom);
+            var key = [source[0], zoom, Math.floor(x / scale), Math.floor(y / scale)].join("/");
+            mapImage(key, function (image) {
+                if (!image) { nextSource(); return; }
+                callback({
+                    src: image.src, scale: scale,
+                    x: x % scale, y: y % scale, credit: mapCredits[source[0]]
+                });
+            }, wanted);
+        }
+        nextSource();
+    };
+    global.WSU_ORIGINAL.map = function (z, x, y, nx, ny, layer, callback, viewport) {
+        var canvas = document.createElement("canvas"), n = Math.pow(2, z);
+        var offsetX = viewport ? viewport.x : 0, offsetY = viewport ? viewport.y : 0;
+        canvas.width = viewport ? viewport.width : nx * 256;
+        canvas.height = viewport ? viewport.height : ny * 256;
+        var ctx = canvas.getContext("2d"), count = nx * ny, used = {};
+        if (!ctx) { callback(null); return; }
+        ctx.fillStyle = "#d8e8e7"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        function done() {
+            if (--count) return;
+            var keys = Object.keys(used);
+            if (!keys.length) { callback(null); return; }
+            var image;
+            try { image = canvas.toDataURL("image/jpeg", 0.85); }
+            catch (error) { callback(null); return; }
+            callback(image, keys.map(function (key) { return mapCredits[key]; }).join(" · "), !!viewport);
+        }
+        function draw(i, j) {
+            var tx = ((x + i) % n + n) % n, ty = y + j;
+            if (ty < 0 || ty >= n) { done(); return; }
+            var sources = layer === "s" || layer === "y" ? satelliteSources(z, tx, ty) : [["o", 19]];
+            function trySource() {
+                if (!sources.length) { done(); return; }
+                var source = sources.shift(), nz = Math.min(z, source[1]), scale = Math.pow(2, z - nz);
+                var key = [source[0], nz, Math.floor(tx / scale), Math.floor(ty / scale)].join("/");
+                mapImage(key, function (image) {
+                    if (!image) { trySource(); return; }
+                    var size = 256 / scale;
+                    ctx.drawImage(image, (tx % scale) * size, (ty % scale) * size, size, size,
+                        i * 256 - offsetX, j * 256 - offsetY, 256, 256);
+                    used[source[0]] = true;
+                    done();
+                });
+            }
+            trySource();
+        }
+        for (var j = 0; j < ny; ++j)
+            for (var i = 0; i < nx; ++i) draw(i, j);
+    };
+
+    var thumbnails = {}, thumbnailOrder = [], thumbnailPending = {};
+    var previewPositions = {}, previewPositionOrder = [];
+    // Google's black placeholder has fixed Huffman tables and a fixed scan start.
+    // Its frame header contains the requested dimensions, so compare after it.
+    var blankThumbnailScan = atob("/8QAFQABAQAAAAAAAAAAAAAAAAAAAAf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAA/AJ8=");
+    function hasThumbnail(value) {
+        return value && (value.length >= 1024 ||
+            atob(value.slice(0, 212)).slice(102, 158) !== blankThumbnailScan);
+    }
+
+    global.WSU_ORIGINAL.preview = function (spot, callback) {
+        var width = spot.width || 240, height = spot.height || 190;
+        var yaw = Math.round(Number(spot.yawsv) || 0) % 360;
+        var pitch = Math.round(Math.max(-90, Math.min(90, Number(spot.pitch) || 0)));
+        function load(id, notify) {
+            var key = [id, width, height, yaw, pitch].join("/");
+            if (thumbnails[key]) {
+                setTimeout(function () { notify(thumbnails[key]); }, 0);
+                return;
+            }
+            if (thumbnailPending[key]) {
+                thumbnailPending[key].push(notify);
+                return;
+            }
+            thumbnailPending[key] = [notify];
+            request("thumb", key, function (value) {
+                var listeners = thumbnailPending[key];
+                delete thumbnailPending[key];
+                var image = hasThumbnail(value) ? "data:image/jpeg;base64," + value : null;
+                if (image) {
+                    thumbnails[key] = image;
+                    thumbnailOrder.push(key);
+                    if (thumbnailOrder.length > 32) delete thumbnails[thumbnailOrder.shift()];
+                }
+                listeners.forEach(function (notify) { notify(image); });
+            });
+        }
+        function resolvePosition() {
+            var position = spot.latsv + "," + spot.lngsv + "&radius=" + (spot.radius || 150);
+            if (previewPositions[position]) {
+                load(previewPositions[position], callback);
+                return;
+            }
+            global.WSU_ORIGINAL.meta("?ll=" + position, function (meta) {
+                if (!meta) { callback(null); return; }
+                var id = meta.Location.panoId;
+                if (!previewPositions[position]) {
+                    previewPositions[position] = id;
+                    previewPositionOrder.push(position);
+                    if (previewPositionOrder.length > 32) delete previewPositions[previewPositionOrder.shift()];
+                }
+                load(id, callback);
+            });
+        }
+        if (validId(spot.panoidsv)) {
+            load(spot.panoidsv, function (image) {
+                if (image || spot.width === 110) callback(image);
+                else resolvePosition();
+            });
+        } else resolvePosition();
+    };
+})(window);

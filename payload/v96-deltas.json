@@ -1,0 +1,2648 @@
+{
+  "css/style-gp.css": {
+    "input_sha256": "0a5c815cf45cfa00caa4bb2aaa34869f4d6cec51c81dcda1ea26d90f5e7ac8a2",
+    "output_sha256": "5ecc2109b94cf318f786560f25fac324428f8570d8175baa7faf853493c6769d",
+    "edits": [
+      [
+        50112,
+        50112,
+        "\n    display: block;\n    width: 240px;\n    height: 190px;"
+      ],
+      [
+        111539,
+        111539,
+        "\n"
+      ]
+    ]
+  },
+  "index.html": {
+    "input_sha256": "2c23714b98df06618d852c6bf384c47355e57eef378225542e38b3a0cacef6fc",
+    "output_sha256": "f6e9325de48823a3c072161fe51e12ae1b39853446d61ffa57ce0441fbac1aa9",
+    "edits": [
+      [
+        207,
+        207,
+        "\n<script>window.WSU_ORIGINAL = {};</script><script src=\"streetview-direct.js\"></script>"
+      ],
+      [
+        20941,
+        20978,
+        ""
+      ],
+      [
+        20982,
+        20989,
+        "Script('m"
+      ],
+      [
+        20992,
+        20996,
+        "-compat.js"
+      ],
+      [
+        20997,
+        20997,
+        ", "
+      ],
+      [
+        21016,
+        21017,
+        ""
+      ],
+      [
+        21020,
+        21021,
+        ""
+      ],
+      [
+        21036,
+        21040,
+        ""
+      ]
+    ]
+  },
+  "js/gm/Main.js": {
+    "input_sha256": "49ce5118deb6460769b752fa06a45da630e63e6ceb18e72e47634a31f127d63b",
+    "output_sha256": "829883e5bf7cff688ec8e14be84d3a2ea25a0ba41308d18855fab84026e51592",
+    "edits": [
+      [
+        2851,
+        2851,
+        ";if(window.WSU_TRACE)window.WSU_TRACE.event(\"startup-before-initial-spot\",[])"
+      ],
+      [
+        5080,
+        5080,
+        "if(window.WSU_TRACE)window.WSU_TRACE.event(\"startup-before-map\",[]);"
+      ],
+      [
+        5096,
+        5096,
+        ";if(window.WSU_TRACE)window.WSU_TRACE.event(\"startup-after-map\",[])"
+      ],
+      [
+        5140,
+        5140,
+        ";if(window.WSU_TRACE)window.WSU_TRACE.event(\"startup-before-recommend-data\",[])"
+      ],
+      [
+        7713,
+        7713,
+        "if(window.WSU_TRACE)window.WSU_TRACE.event(\"startup-before-eula\",[]);"
+      ],
+      [
+        8792,
+        8792,
+        ";if(window.WSU_TRACE)window.WSU_TRACE.event(\"startup-before-opening\",[])"
+      ]
+    ]
+  },
+  "js/gm/data/ImageLoader.js": {
+    "input_sha256": "e758c5c2c35d41fde3eb345b8f2a9d4048758e911a201bfbaca7c4233fe3c694",
+    "output_sha256": "92fec626c901b3bf054e5da632edf83c84a21bfe894b8d3421d69c771e9837c6",
+    "edits": [
+      [
+        996,
+        996,
+        ",requestKey"
+      ],
+      [
+        1020,
+        1020,
+        "\nimage.dataset.source = url;\nurl = requestKey || url;\n"
+      ],
+      [
+        1332,
+        1332,
+        ";\nif (window.WSU_TRACE) window.WSU_TRACE.image(\"image-loaded\", image)"
+      ],
+      [
+        1736,
+        1736,
+        ";\nif (window.WSU_TRACE) window.WSU_TRACE.image(\"image-error\", image)"
+      ],
+      [
+        2805,
+        2805,
+        "c"
+      ],
+      [
+        2807,
+        2813,
+        "ar()"
+      ],
+      [
+        3363,
+        3363,
+        "if (window.WSU_TRACE) window.WSU_TRACE.image(\"image-src-in\", image, null, image.dataset.source.length);\n"
+      ],
+      [
+        3373,
+        3373,
+        "image.dataset.so"
+      ],
+      [
+        3375,
+        3376,
+        "ce;\nif (window.WSU_TRACE) window.WSU_TRACE.image(\"image-src-out\", image)"
+      ]
+    ]
+  },
+  "js/gm/data/JSONLoader.js": {
+    "input_sha256": "f0ed2b6e555334ff5bc7eda8f6912e330cea154675d1d5051903c6515c1813b1",
+    "output_sha256": "ade880630650c4cea6080ca3194a35967142602d2a38149f920f5621d2c36cee",
+    "edits": [
+      [
+        3887,
+        3888,
+        "\nWSU_ORIGINAL.m"
+      ],
+      [
+        3889,
+        3919,
+        ""
+      ],
+      [
+        3921,
+        3923,
+        "("
+      ],
+      [
+        3926,
+        3929,
+        ","
+      ],
+      [
+        3930,
+        3933,
+        "un"
+      ],
+      [
+        3934,
+        3935,
+        ""
+      ],
+      [
+        3939,
+        3943,
+        "(da"
+      ],
+      [
+        3944,
+        3951,
+        ""
+      ],
+      [
+        3952,
+        3958,
+        ""
+      ],
+      [
+        3960,
+        3964,
+        "\n"
+      ],
+      [
+        3965,
+        3980,
+        ""
+      ],
+      [
+        3982,
+        3997,
+        "!"
+      ],
+      [
+        4001,
+        4028,
+        ""
+      ],
+      [
+        4029,
+        4451,
+        ""
+      ],
+      [
+        4503,
+        4503,
+        "\nif(_self._onLoadJson(data,\"success\")===true){_self._dispatchUnavailableEvent(latLng,tag);return}\n"
+      ],
+      [
+        4544,
+        4681,
+        "\n"
+      ]
+    ]
+  },
+  "js/gm/data/RecommendData.js": {
+    "input_sha256": "083966cd4bc5bfdf5918ec3c162e6da84f17376cc443f8d9e863422b33857aa4",
+    "output_sha256": "35eaa484a6c116a423cc533fd4086b5c973dbfc2f452664e43184ff34e655a78",
+    "edits": [
+      [
+        2418,
+        2437,
+        "s"
+      ],
+      [
+        2439,
+        2442,
+        "Timeou"
+      ],
+      [
+        2443,
+        2444,
+        "(fu"
+      ],
+      [
+        2446,
+        2447,
+        "tion"
+      ],
+      [
+        2449,
+        2449,
+        "{callback"
+      ],
+      [
+        2450,
+        2450,
+        "ca"
+      ],
+      [
+        2451,
+        2454,
+        "l"
+      ],
+      [
+        2455,
+        2460,
+        "_s"
+      ],
+      [
+        2461,
+        2464,
+        ""
+      ],
+      [
+        2465,
+        2469,
+        "f"
+      ],
+      [
+        2471,
+        2472,
+        "Google M"
+      ],
+      [
+        2473,
+        2473,
+        "ps"
+      ],
+      [
+        2476,
+        2783,
+        ""
+      ],
+      [
+        2784,
+        2852,
+        ""
+      ],
+      [
+        2853,
+        2884,
+        ""
+      ],
+      [
+        2886,
+        3150,
+        ""
+      ],
+      [
+        3563,
+        3564,
+        "\"img/ini"
+      ],
+      [
+        3565,
+        3567,
+        "/001-00_bg_tv_01"
+      ],
+      [
+        3568,
+        3568,
+        "pn"
+      ],
+      [
+        3569,
+        3622,
+        "\""
+      ],
+      [
+        3694,
+        3694,
+        "};image.onerror=function(){callback.call(_self,null)"
+      ]
+    ]
+  },
+  "js/gm/data/TileLoader.js": {
+    "input_sha256": "1e7af5aa99cb221745b28b227a703b6f90bfba64b00287e5b332bd2afbf32337",
+    "output_sha256": "52d255059e6ab0cf60edf6dc768bcba13a8ae33152f638b67ff0469b5ccf3b62",
+    "edits": [
+      [
+        414,
+        414,
+        "\nvar nextImageRequest = 0;\nvar generation = 0;\n"
+      ],
+      [
+        2053,
+        2053,
+        "\n"
+      ],
+      [
+        2067,
+        2067,
+        " "
+      ],
+      [
+        2068,
+        2068,
+        " "
+      ],
+      [
+        2076,
+        2076,
+        " "
+      ],
+      [
+        2082,
+        2082,
+        " "
+      ],
+      [
+        2083,
+        2083,
+        "\n    "
+      ],
+      [
+        2085,
+        2085,
+        " "
+      ],
+      [
+        2090,
+        2090,
+        " "
+      ],
+      [
+        2092,
+        2092,
+        " "
+      ],
+      [
+        2096,
+        2096,
+        " "
+      ],
+      [
+        2098,
+        2098,
+        " "
+      ],
+      [
+        2108,
+        2108,
+        " "
+      ],
+      [
+        2110,
+        2110,
+        " "
+      ],
+      [
+        2115,
+        2116,
+        " "
+      ],
+      [
+        2127,
+        2195,
+        ""
+      ],
+      [
+        2196,
+        2196,
+        "\n    _self._loadTile(tile, tile.url, null);\n    "
+      ],
+      [
+        2208,
+        2208,
+        ";\n"
+      ],
+      [
+        2210,
+        2210,
+        "\n"
+      ],
+      [
+        2221,
+        2221,
+        " "
+      ],
+      [
+        2222,
+        2222,
+        " "
+      ],
+      [
+        2230,
+        2230,
+        " "
+      ],
+      [
+        2236,
+        2236,
+        " "
+      ],
+      [
+        2237,
+        2237,
+        "\n    "
+      ],
+      [
+        2239,
+        2239,
+        " "
+      ],
+      [
+        2253,
+        2253,
+        " "
+      ],
+      [
+        2256,
+        2256,
+        " "
+      ],
+      [
+        2260,
+        2260,
+        " || !tile.loaderKey"
+      ],
+      [
+        2261,
+        2262,
+        " "
+      ],
+      [
+        2268,
+        2269,
+        ";\n    "
+      ],
+      [
+        2300,
+        2300,
+        "loaderKey);\n    tile.loaderKey = n"
+      ],
+      [
+        2301,
+        2302,
+        ""
+      ],
+      [
+        2303,
+        2304,
+        "l;\n"
+      ],
+      [
+        2306,
+        2306,
+        "\n"
+      ],
+      [
+        2320,
+        2320,
+        " "
+      ],
+      [
+        2321,
+        2321,
+        " "
+      ],
+      [
+        2329,
+        2329,
+        " "
+      ],
+      [
+        2331,
+        2331,
+        " "
+      ],
+      [
+        2332,
+        2332,
+        "\n    generation++;\n    "
+      ],
+      [
+        2362,
+        2362,
+        ";\n"
+      ],
+      [
+        2364,
+        2364,
+        "\n"
+      ],
+      [
+        2378,
+        2378,
+        " "
+      ],
+      [
+        2379,
+        2379,
+        " "
+      ],
+      [
+        2387,
+        2387,
+        " "
+      ],
+      [
+        2393,
+        2393,
+        " "
+      ],
+      [
+        2397,
+        2397,
+        " "
+      ],
+      [
+        2401,
+        2401,
+        " "
+      ],
+      [
+        2402,
+        2402,
+        "\n    _self.cancel("
+      ],
+      [
+        2406,
+        2414,
+        ")"
+      ],
+      [
+        2415,
+        2416,
+        "\n    tile.url = url;\n    // Different tiles can have the same JPEG bytes. Track each decode "
+      ],
+      [
+        2418,
+        2418,
+        "parate"
+      ],
+      [
+        2419,
+        2420,
+        "y"
+      ],
+      [
+        2421,
+        2422,
+        "\n    var key = \"t"
+      ],
+      [
+        2423,
+        2423,
+        "le-\" + (++nextI"
+      ],
+      [
+        2427,
+        2428,
+        "Request);\n    var requestGeneration = generation;\n    tile.l"
+      ],
+      [
+        2433,
+        2435,
+        "Key = key;\n    functi"
+      ],
+      [
+        2436,
+        2436,
+        "n decode(d"
+      ],
+      [
+        2437,
+        2446,
+        "t"
+      ],
+      [
+        2447,
+        2456,
+        ") "
+      ],
+      [
+        2457,
+        2457,
+        "\n        if ("
+      ],
+      [
+        2461,
+        2462,
+        ".loaderKey !== key || requestGeneration !== generation) return;\n        if (!data) {\n            _self._dispatchErrorEvent("
+      ],
+      [
+        2467,
+        2467,
+        " url, "
+      ],
+      [
+        2470,
+        2471,
+        ");\n            re"
+      ],
+      [
+        2472,
+        2474,
+        "urn;\n        "
+      ],
+      [
+        2475,
+        2475,
+        "\n        tile.url = data;\n        _self._imageLoader.load(data, \"image/jpeg\",\n            {tile: tile, tag: tag, key: key, generation: requestGeneration}, key"
+      ],
+      [
+        2476,
+        2476,
+        ";\n    }\n    if (url.indexOf(\"data:\") === 0) decode(url);\n    else WSU_ORIGINAL.image(url, decode);\n"
+      ],
+      [
+        2478,
+        2478,
+        "\n"
+      ],
+      [
+        2880,
+        2880,
+        "\nif (e.tag.key !== tile.loaderKey || e.tag.generation !== generation) return;\n"
+      ],
+      [
+        3075,
+        3075,
+        "\nif (e.tag.key !== tile.loaderKey || e.tag.generation !== generation) return;\n"
+      ]
+    ]
+  },
+  "js/gm/io/Renderer.js": {
+    "input_sha256": "cccffa61822adcedaae3d8c990db20720f49d6d80c90e761ddfd45e417aaf90d",
+    "output_sha256": "4e7223f5780f0f402cf83966574723e73167d8af057fb625be6abf1b2f8a1af7",
+    "edits": [
+      [
+        6540,
+        6540,
+        "if(window.WSU_TRACE)window.WSU_TRACE.event(\"sphe"
+      ],
+      [
+        6542,
+        6542,
+        "-build-in\",[imageWid"
+      ],
+      [
+        6543,
+        6543,
+        "h,imageHeight,tileWidth,tileHeight]);\nvar res"
+      ],
+      [
+        6544,
+        6547,
+        "lt="
+      ],
+      [
+        6712,
+        6712,
+        ";\nif(window.WSU_TRACE)window.WSU_TRACE.event(\"sphere-build-out\",[]);\nreturn result"
+      ],
+      [
+        8983,
+        8983,
+        "function traceTile(stage, tile, result) {\n    if (window.WSU_TRACE) window.WSU_TRACE.image(stage, tile.image, tile, result);\n}\nthis.hasPendingTileDecode=function(){return _self._decompressList.length()>0};\n"
+      ],
+      [
+        9082,
+        9082,
+        "\n"
+      ],
+      [
+        9085,
+        9086,
+        "_se"
+      ],
+      [
+        9087,
+        9091,
+        "f"
+      ],
+      [
+        9110,
+        9116,
+        ""
+      ],
+      [
+        9370,
+        9370,
+        "traceT"
+      ],
+      [
+        9371,
+        9372,
+        "le"
+      ],
+      [
+        9373,
+        9373,
+        "\"cache-add-in\", tile);\nvar added = "
+      ],
+      [
+        9407,
+        9407,
+        ";\ntraceTile(\"cache-add-out\", tile, added);\nif(added"
+      ],
+      [
+        9832,
+        9832,
+        "var tracing = window.WSU_TRACE && tile.image;\nvar poll = tracing ? (tile.image._wsuDecodePoll || 0) + 1 : 0;\n"
+      ],
+      [
+        9834,
+        9834,
+        " "
+      ],
+      [
+        9835,
+        9835,
+        "tracing) tile.image._wsuDecodePoll = poll;\nvar sample = tracing && (poll <= 12 || poll % 10 === 0);\nif (sample) traceTile(\"decode-in\", tile, poll);\nvar decoded = "
+      ],
+      [
+        9873,
+        9873,
+        ";\nif (sample || tracing && decoded) traceTile(\"decode-out\", tile, decoded);\nif(decoded"
+      ],
+      [
+        9898,
+        9898,
+        "\ntraceTile(\"cache-update-in\", tile);\n"
+      ],
+      [
+        9918,
+        9918,
+        ";\ntraceTile(\"cache-update-out\", tile)"
+      ],
+      [
+        10263,
+        10263,
+        "\n    t"
+      ],
+      [
+        10264,
+        10264,
+        "ac"
+      ],
+      [
+        10265,
+        10265,
+        "Tile(\"cache-check-in\", "
+      ],
+      [
+        10266,
+        10267,
+        "ile);\n    va"
+      ],
+      [
+        10268,
+        10269,
+        " cached ="
+      ],
+      [
+        10315,
+        10315,
+        ";\n    traceTile(\"cache-check-out\", tile, cached);\n    return cached;\n"
+      ],
+      [
+        10879,
+        10879,
+        "traceTile(\"texture-in\", tile);\n"
+      ],
+      [
+        10956,
+        10956,
+        ";\ntraceTile(\"texture-out\", tile)"
+      ],
+      [
+        11123,
+        11124,
+        "_se"
+      ],
+      [
+        11125,
+        11129,
+        "f"
+      ],
+      [
+        11148,
+        11154,
+        ""
+      ],
+      [
+        11164,
+        11164,
+        "\ntraceTile(\"cache-remove-in\", tile);\n"
+      ],
+      [
+        11200,
+        11200,
+        ";\ntraceTile(\"cache-remove-out\", tile);\n"
+      ]
+    ]
+  },
+  "js/gm/models/BookmarkModel.js": {
+    "input_sha256": "07dcc366ed658b024df0022b6de45203ec1184431b5e9c2cd28e31a09ff33c79",
+    "output_sha256": "e8896676ec0182d7752bc8c83cbed908efa077721015744e8554a2fbb57bc51c",
+    "edits": [
+      [
+        1640,
+        1640,
+        "var name=spot.name;\nif(typeof name!==\"string\"||!name.trim())name=Number(spot.lat).toFixed(4)+\", \"+Number(spot.lng).toFixed(4);\n"
+      ],
+      [
+        1671,
+        1676,
+        ""
+      ],
+      [
+        1695,
+        1695,
+        ";\nspot.copyright=spot.copyright||\"\""
+      ]
+    ]
+  },
+  "js/gm/models/CameraMenuModel.js": {
+    "input_sha256": "25562c324e1f782ce4b46113ccece10a54e586079fd9dfac7d4b71a119eb1f4f",
+    "output_sha256": "4e541af43bd29d6d1a7413ee6871507d9ca51cd5c80aa1d430f99a2e9ac963f3",
+    "edits": [
+      [
+        807,
+        807,
+        " -1"
+      ],
+      [
+        1008,
+        1187,
+        "-1"
+      ],
+      [
+        1188,
+        1188,
+        "\ntry{\n    index=SaveData.getInstance().appendBookmark(placeName,place.copyright||\"\",place.panoId,place.lat,place.lng,place.scene,look.yaw,look.pitch,look.roll,look.fov,feeling,countryCode,regionCode);\n}catch(error){\n    Debug.error(\"CameraMenuModel could not save favorite\",error);\n}\nif(window.WSU_TRACE)window.WSU_TRACE.event(\"bookmark-save\",[index>=0]);\n"
+      ],
+      [
+        1231,
+        1231,
+        "\n    va"
+      ],
+      [
+        1232,
+        1232,
+        " plac"
+      ],
+      [
+        1233,
+        1238,
+        "="
+      ],
+      [
+        1305,
+        1305,
+        ";\n    if(place&&(!place.placeName||!place.placeName.trim())){\n        place.placeName=Util.buildPlaceName(place.country||\"\",place.region||\"\",place.description||\"\");\n        if(!place.placeName.trim()){\n            place.placeName=Number(place.lat).toFixed(4)+\", \"+Number(place.lng).toFixed(4);\n        }\n    }\n    return place;\n"
+      ]
+    ]
+  },
+  "js/gm/models/SearchModel.js": {
+    "input_sha256": "25e27cf3cdd990ce7302c549da7054c0cb45142b5570c4dcc9e8d7d6e365ef6e",
+    "output_sha256": "814ee8d65d56c9f40c2949513a2c4ebd200b6a46804e5cc8f1de7c5b2d0914fb",
+    "edits": [
+      [
+        2325,
+        2325,
+        "};\nthis.submit=function(text,callback){\n    clearTimeout(_self._geocodeTimer);\n    _self._geocodeTimer=null;\n    _self._autoCompleteStackWord=null;\n    _self._geocoder.geocode({address:text,submit:true},function(results){\n        for(var i=0;i<results.length;i++)\n            if(results[i].radius==null)results[i].radius=100;\n        _self._completeDataList=results;\n        _self._completeDataListMask=[];\n        callback(results);\n    });\n"
+      ],
+      [
+        5156,
+        5156,
+        ",\"submit\":callback===_self._onSearch,\"localOnly\":callback===_self._onAutoComplete"
+      ],
+      [
+        11000,
+        11000,
+        "\n"
+      ]
+    ]
+  },
+  "js/gm/models/SvModel.js": {
+    "input_sha256": "a5a2959718c4383329800c7a630b409368937fd0012ffe7a4fb60c2fa40a8153",
+    "output_sha256": "fabcc4ebc1bb5d42418b5939833a33a19e630d2899aa53b31a1e97fb53a9ef9b",
+    "edits": [
+      [
+        783,
+        783,
+        "\nthis._displayedTileList = null;\n"
+      ],
+      [
+        1252,
+        1252,
+        "\n// Correlate board and panorama events without logging the original panorama ID.\nthis.traceBalancePanorama=function(stage,panoId,fields){\n    var trace=window.WSU_TRACE;\n    if(!_self._isTrainingMode||!trace)return;\n    var key=0;\n    if(panoId){\n        for(var i=0;i<panoId.length;i++)key=(31*key+panoId.charCodeAt(i))|0;\n    }\n    trace.event(\"wbc-\"+stage,[key>>>0].concat(fields||[]));\n};\nvar warmList=null, warmIndex=0, warmReady=false;\nvar warmTarget=null, warmAfter=0, warmSource=null;\n\nfunction releaseWarmPanorama(keepPanoId){\n    if(warmList&&(warmList.panoId!==keepPanoId||warmList.cachedCount!==warmList.tileCount)){\n        _self._renderer.releaseTileList(warmList);\n    }\n    warmList=null;\n    warmReady=false;\n    warmIndex=0;\n}\n\nfunction prepareNextPanorama(arrow){\n    var renderer=_self._renderer, displayed=_self._displayedTileList;\n    if(!arrow||!displayed||!_self._isEnableArrow||displayed.panoId!==_self._processingPanoId||\n            arrow.panoId===displayed.panoId||renderer.hasPendingTileDecode())return;\n    var now=Date.now();\n    if(!warmList){\n        if(warmSource===displayed.panoId)return;\n        if(warmTarget!==arrow.panoId){\n            warmTarget=arrow.panoId;\n            warmAfter=now+350;\n            return;\n        }\n        if(now<warmAfter)return;\n        var sphere=_self._svPrecache.getSphere(arrow.panoId);\n        var candidate=sphere&&sphere.tileLists[Config.StreetView.FIRST_LOAD_TILE_ZOOMLEVEL];\n        if(!candidate||!candidate.isLoaded||!candidate.tileCount||candidate.tileCount>8){\n            warmAfter=now+250;\n            return;\n        }\n        if(_self._isTileListCachedInNative(candidate)){\n            warmSource=displayed.panoId;\n            return;\n        }\n        renderer.releaseTileList(candidate);\n        warmList=candidate;\n        warmIndex=0;\n        warmSource=displayed.panoId;\n    }\n    if(warmReady||now<warmAfter)return;\n    if(warmIndex===warmList.tileCount){\n        if(warmList.cachedCount===warmList.tileCount){\n            warmReady=true;\n            if(window.WSU_TRACE)window.WSU_TRACE.event(\"pano-warm-ready\",[warmIndex]);\n        }else releaseWarmPanorama();\n        return;\n    }\n    if(warmList.panoId!==arrow.panoId){\n        releaseWarmPanorama();\n        warmSource=null;\n        return;\n    }\n    renderer.addImageToCache(warmList.tiles[warmIndex++],\"prewarm\");\n    warmAfter=now+75;\n}\n"
+      ],
+      [
+        3530,
+        3530,
+        "\nvar skipsNeighbor=tag===gm.models.SvModel.MOVE_TYPE.ARROW1||tag===gm.models.SvModel.MOVE_TYPE.ARROW2;\nreleaseWarmPanorama(skipsNeighbor?null:panoId);\nwarmTarget=null;\n"
+      ],
+      [
+        8101,
+        8101,
+        "\nthis.restoreDisplayedPanorama = function () {\n    var shown = _self._displayedTileList;\n    if (!shown || !shown.parent || !shown.parent.data) return false;\n    var failed = _self._svPrecache.getSphere(_self._processingPanoId);\n    if (failed && failed !== shown.parent) _self._svPrecache.cancel(failed);\n\n    var data = shown.parent.data;\n    var location = data.Location;\n    _self._currentPanoId = location.panoId;\n    _self._processingPanoId = \"\";\n    _self._currentLatLng = new google.maps.LatLng(location.lat, location.lng);\n    _self._prevLatLng = _self._currentLatLng;\n    _self._stepCount = 0;\n    _self._headingYaw = -1;\n    _self._setPanoramaParameter(data, 0, shown.parent, shown.zoomLevel);\n    _self._redrawArrowsByJSON(data);\n    return true;\n};\n"
+      ],
+      [
+        10360,
+        10360,
+        "releaseWarmPanorama();warmSource=null;warmTarget=null;"
+      ],
+      [
+        11874,
+        11874,
+        "_self.traceBalancePanorama(\"meta-request\",panoId,[level]);\n"
+      ],
+      [
+        15222,
+        15222,
+        "if(window.WSU_TRACE)window.WSU_TRACE.event(\"pano-cache-hit\",[tileList.tileCount]);"
+      ],
+      [
+        19050,
+        19050,
+        "\n    _self.traceBalancePanorama(\"arrow-disabled\",arrow&&arrow.panoId);\n    "
+      ],
+      [
+        19062,
+        19062,
+        ";\n"
+      ],
+      [
+        19188,
+        19188,
+        "\n    _self.traceBalancePanorama(\"arrow-native-rejected\",arrow.panoId);\n    "
+      ],
+      [
+        19200,
+        19200,
+        ";\n"
+      ],
+      [
+        25546,
+        25546,
+        "\n_self.traceBalancePanorama(\"meta-ready\",e.data.Location.panoId,[level,type===_self.DOWNLOAD_TYPE.CACHE]);\n"
+      ],
+      [
+        26524,
+        26547,
+        ""
+      ],
+      [
+        26774,
+        26774,
+        " "
+      ],
+      [
+        26790,
+        26790,
+        " "
+      ],
+      [
+        26793,
+        26793,
+        " "
+      ],
+      [
+        26817,
+        26817,
+        " "
+      ],
+      [
+        26818,
+        26818,
+        "\n    "
+      ],
+      [
+        26822,
+        26822,
+        " "
+      ],
+      [
+        26823,
+        26823,
+        " "
+      ],
+      [
+        26859,
+        26859,
+        ";\n"
+      ],
+      [
+        26860,
+        26860,
+        " else if (e.tileList.zoomLevel !== Config.StreetView.FIRST_LOAD_TILE_ZOOMLEVEL) {\n    type = gm.models.SvModel.SUCCESS_NAME.QUALITY;\n}\n_self.traceBalancePanorama(\"tile-error\",e.sphere.panoId,[e.tileList.zoomLevel,type===gm.models.SvModel.SUCCESS_NAME.CACHE]);\n"
+      ],
+      [
+        27032,
+        27032,
+        ";\n_self.traceBalancePanorama(\"tiles-ready\",tileList.panoId,[tileList.zoomLevel,tileList.tileCount])"
+      ],
+      [
+        27792,
+        27792,
+        "\nprepareNextPanorama(_self._selectedArrow.front);\n"
+      ],
+      [
+        27835,
+        27835,
+        "if(e.tag===\"prewarm\")return;"
+      ],
+      [
+        28760,
+        28760,
+        "\n_self._displayedTileList = tileList;\n"
+      ],
+      [
+        29329,
+        29329,
+        "\n_self._displayedTileList = tileList;\n"
+      ]
+    ]
+  },
+  "js/gm/util/EnterFrameHandler.js": {
+    "input_sha256": "1e4d6b8366e2388a62b42110a6b4a3d258a444130dcda4b1a712b3d80d05ebb2",
+    "output_sha256": "b73c9e5812765d3f7a3d52334378195bc1c4f4c5616414134f60cd54cc315f23",
+    "edits": [
+      [
+        584,
+        584,
+        " "
+      ],
+      [
+        585,
+        585,
+        " "
+      ],
+      [
+        593,
+        593,
+        " "
+      ],
+      [
+        595,
+        595,
+        " "
+      ],
+      [
+        596,
+        596,
+        "\n    "
+      ],
+      [
+        611,
+        611,
+        " "
+      ],
+      [
+        612,
+        612,
+        " "
+      ],
+      [
+        618,
+        618,
+        "\n    if ("
+      ],
+      [
+        632,
+        632,
+        " "
+      ],
+      [
+        633,
+        633,
+        "== null) _self._timerId = "
+      ],
+      [
+        675,
+        675,
+        ";\n"
+      ],
+      [
+        828,
+        828,
+        " "
+      ],
+      [
+        829,
+        829,
+        " "
+      ],
+      [
+        837,
+        837,
+        " "
+      ],
+      [
+        839,
+        839,
+        " "
+      ],
+      [
+        840,
+        843,
+        "\n"
+      ],
+      [
+        844,
+        849,
+        "   "
+      ],
+      [
+        856,
+        856,
+        "timerId = nu"
+      ],
+      [
+        857,
+        860,
+        "l"
+      ],
+      [
+        861,
+        861,
+        "\n    "
+      ],
+      [
+        865,
+        865,
+        "frame = _se"
+      ],
+      [
+        866,
+        872,
+        "f._"
+      ],
+      [
+        877,
+        877,
+        "s"
+      ],
+      [
+        878,
+        878,
+        "ic"
+      ],
+      [
+        879,
+        883,
+        "()"
+      ],
+      [
+        884,
+        884,
+        "\n    try {\n        "
+      ],
+      [
+        887,
+        887,
+        " "
+      ],
+      [
+        893,
+        893,
+        " "
+      ],
+      [
+        894,
+        894,
+        " "
+      ],
+      [
+        896,
+        896,
+        " "
+      ],
+      [
+        897,
+        897,
+        " "
+      ],
+      [
+        898,
+        898,
+        " frame."
+      ],
+      [
+        905,
+        905,
+        " "
+      ],
+      [
+        909,
+        909,
+        " "
+      ],
+      [
+        910,
+        913,
+        "\n"
+      ],
+      [
+        914,
+        918,
+        "           if (_self._"
+      ],
+      [
+        922,
+        922,
+        ".indexOf(frame"
+      ],
+      [
+        925,
+        925,
+        ") !== -1) frame[i].update()"
+      ],
+      [
+        926,
+        926,
+        "\n        }\n        _self._count++;\n        "
+      ],
+      [
+        928,
+        928,
+        " "
+      ],
+      [
+        929,
+        929,
+        "_self._c"
+      ],
+      [
+        930,
+        934,
+        "u"
+      ],
+      [
+        935,
+        938,
+        "t > 60 * 30"
+      ],
+      [
+        939,
+        939,
+        " "
+      ],
+      [
+        940,
+        940,
+        "\n            _self._count = 0;\n            Memory."
+      ],
+      [
+        942,
+        942,
+        "ques"
+      ],
+      [
+        943,
+        946,
+        "GC();\n        "
+      ],
+      [
+        947,
+        959,
+        "\n    "
+      ],
+      [
+        960,
+        960,
+        " finally {\n        if (!"
+      ],
+      [
+        967,
+        968,
+        "st"
+      ],
+      [
+        969,
+        969,
+        "pFlag && _self._timerId === n"
+      ],
+      [
+        970,
+        970,
+        "ll) {\n            _self._timerId = webkitRequestA"
+      ],
+      [
+        971,
+        971,
+        "ima"
+      ],
+      [
+        972,
+        974,
+        "ionFrame(_self._update)"
+      ],
+      [
+        975,
+        1031,
+        "\n        "
+      ],
+      [
+        1032,
+        1065,
+        "\n    "
+      ],
+      [
+        1066,
+        1123,
+        "\n"
+      ]
+    ]
+  },
+  "js/gm/views/BookmarkViewModel.js": {
+    "input_sha256": "4501e5225fa8dcbc596011ee4f46338a77c6fc8d963f4ab731da250a45e9989a",
+    "output_sha256": "47b474a22f1007aacfe9381e12c727733ec60e71db2eeeb3055d93e39ae33a7d",
+    "edits": [
+      [
+        1452,
+        1452,
+        "\nvar previewVisible=false, previewBusy=false, previewTop=0, previewBottom=2;\n\nfunction loadVisiblePreviews(){\n    if(!previewVisible||previewBusy||!window.WSU_PREVIEW_URL||!window.WSU_ORIGINAL||!window.WSU_ORIGINAL.preview)return;\n    var cards=(_self.filteredSpot()||[]).slice(previewTop,previewBottom+1);\n    var marker=_self.selectedMarker();\n    if(marker)cards.push(marker);\n    for(var i=0;i<cards.length;i++){\n        var card=cards[i];\n        if(card.preview()||Date.now()<(card.previewRetryAfter||0))continue;\n        previewBusy=true;\n        window.WSU_PREVIEW_URL(card.previewUrl,card.spot.panoidsv,function(image){\n            if(image)card.preview(image);\n            else card.previewRetryAfter=Date.now()+30000;\n            previewBusy=false;\n            setTimeout(loadVisiblePreviews,0);\n        });\n        return;\n    }\n}\n"
+      ],
+      [
+        4672,
+        4672,
+        "previewVisible=false;"
+      ],
+      [
+        4982,
+        4982,
+        "previewVisible=true;"
+      ],
+      [
+        5570,
+        5570,
+        "previewVisible=false;"
+      ],
+      [
+        6375,
+        6375,
+        "\":ko.observable(window.WSU_PREVIEW_URL?null:preview),\"previewUrl"
+      ],
+      [
+        7085,
+        7085,
+        "1"
+      ],
+      [
+        7086,
+        7087,
+        ""
+      ],
+      [
+        7090,
+        7094,
+        "1"
+      ],
+      [
+        7200,
+        7236,
+        ""
+      ],
+      [
+        7330,
+        7330,
+        "\":ko.observable(window.WSU_PREVIEW_URL?null:preview),\"previewUrl"
+      ],
+      [
+        8089,
+        8089,
+        "previewTop=Math.max(0,topIndex);previewBottom=Math.max(previewTop,bottomIndex);loadVisiblePreviews();"
+      ],
+      [
+        8408,
+        8408,
+        ";loadVisiblePreviews()"
+      ]
+    ]
+  },
+  "js/gm/views/CalibrationDrcViewModel.js": {
+    "input_sha256": "d04d299427343da6e94684a45fc2c375897b9cb23a6f17b7a76cdb562987a8e9",
+    "output_sha256": "17ba9d4a679ce23e1ab645beab6d855237c54f866b3292a5a68547166f1bb52a",
+    "edits": [
+      [
+        535,
+        535,
+        "\nvar autoEnterTimer=null, leaving=false;\nfunction cancelAutoEnter(){\n    if(autoEnterTimer!==null)clearTimeout(autoEnterTimer);\n    autoEnterTimer=null;\n}\nthis._onShow=function(display){\n    if(display!==\"gp\")return;\n    leaving=false;\n    cancelAutoEnter();\n    autoEnterTimer=setTimeout(function(){\n        autoEnterTimer=null;\n        var bridge=window.WSU_ORIGINAL;\n        if(!leaving&&bridge&&bridge.autoEnterStreetView&&bridge.autoEnterStreetView()){\n            _self._onControllerDown(ControllerButton.GAMEPAD_A);\n        }\n    },1500);\n};\nthis._onHide=this._onDeactive=function(display){\n    if(display===\"gp\")cancelAutoEnter();\n};\n"
+      ],
+      [
+        687,
+        687,
+        "leaving=true;cancelAutoEnter();"
+      ],
+      [
+        799,
+        799,
+        "if(leaving)return;"
+      ],
+      [
+        838,
+        838,
+        "if(window.WSU_TRACE)window.WSU_TRACE.event(\"startup-a\",[]);leaving=true;cancelAutoEnter();"
+      ],
+      [
+        1096,
+        1096,
+        "leaving=true;cancelAutoEnter();"
+      ]
+    ]
+  },
+  "js/gm/views/CameraMenuViewModel.js": {
+    "input_sha256": "c6b7916a7a30b63b3452f68d0a22b6ea967cb232a525ba11cdf46b4ed835bc72",
+    "output_sha256": "fdde5f8dc896f5956ad8e30617c60d1f078bdd7ebeca0dac4b5b518e700d3b66",
+    "edits": [
+      [
+        3910,
+        3910,
+        "||{placeName:\"\",copyright:\"\"}"
+      ]
+    ]
+  },
+  "js/gm/views/MapViewModel.js": {
+    "input_sha256": "c24a3b714d0326598e37ba87cbbbbf02989d1cc7743817774b6ff426bbfb75a2",
+    "output_sha256": "ebd06d8aad78362955eb3a32ae2c45ba62ff9fc1a4c20ebfc9f8cbb8c853b91a",
+    "edits": [
+      [
+        15519,
+        15519,
+        "\n    "
+      ],
+      [
+        15541,
+        15541,
+        "\n    "
+      ],
+      [
+        15590,
+        15590,
+        "\n    "
+      ],
+      [
+        15616,
+        15616,
+        "\n    var generation="
+      ],
+      [
+        15617,
+        15617,
+        "self"
+      ],
+      [
+        15618,
+        15618,
+        "_pr"
+      ],
+      [
+        15619,
+        15619,
+        "viewGener"
+      ],
+      [
+        15620,
+        15622,
+        "tion="
+      ],
+      [
+        15623,
+        15623,
+        "_self._previewGeneration||0)+1;\n    var map="
+      ],
+      [
+        15634,
+        15635,
+        ".gp||_sel"
+      ],
+      [
+        15636,
+        15637,
+        "._maps.tv;\n    var bridge=wi"
+      ],
+      [
+        15638,
+        15640,
+        "dow.WSU_ORIGINAL;\n    "
+      ],
+      [
+        15641,
+        15643,
+        "f"
+      ],
+      [
+        15647,
+        15649,
+        "===null||!bridg"
+      ],
+      [
+        15650,
+        15651,
+        "||!bridge.preview"
+      ],
+      [
+        15653,
+        15654,
+        "\n        _.each(_sel"
+      ],
+      [
+        15655,
+        15656,
+        "._"
+      ],
+      [
+        15659,
+        15662,
+        "s,fu"
+      ],
+      [
+        15663,
+        15664,
+        "ction(mode"
+      ],
+      [
+        15665,
+        15666,
+        ",key"
+      ],
+      [
+        15668,
+        15668,
+        "\n            if(model!==null)p"
+      ],
+      [
+        15670,
+        15675,
+        ""
+      ],
+      [
+        15676,
+        15681,
+        "iew[key](mode"
+      ],
+      [
+        15682,
+        15686,
+        ""
+      ],
+      [
+        15722,
+        15722,
+        ")"
+      ],
+      [
+        15723,
+        15766,
+        "\n        "
+      ],
+      [
+        15768,
+        15768,
+        ";\n        return;\n    }\n    preview.gp(\"img/blank.png\");\n    preview.tv(\"img/blank_tv.png\");\n    if(place===null)return;\n    window.WSU_PREVIEW_URL(map.getSvPreviewUrl(map===_self._maps.gp?\"gp\":\"tv\",_self._isMoved),place.panoId,function(image){\n        if(!image||generation!==_self._previewGeneration)return;\n        preview.gp(image);\n        preview.tv(image);\n    });\n"
+      ],
+      [
+        20710,
+        20710,
+        "\nif(window.WSU_TRACE)window.WSU_TRACE.event(\"map-zoom\",[level]);\n"
+      ]
+    ]
+  },
+  "js/gm/views/PauseMenuViewModel.js": {
+    "input_sha256": "6efd1eaa7e70fd637d5fe376eed5b7da41f040ef889d882a07f19544c565ba82",
+    "output_sha256": "4bae09895ed89c8c9bd574022104aa40b935b740bcf7c93d43f36368578efb88",
+    "edits": [
+      [
+        959,
+        959,
+        ";this.mapCredit=ko.observable(\"\")"
+      ],
+      [
+        3502,
+        3502,
+        "var mapRequest=_self._mapRequest=(_self._mapRequest||0)+1;"
+      ],
+      [
+        3842,
+        3852,
+        "m"
+      ],
+      [
+        3854,
+        3854,
+        "Credit"
+      ],
+      [
+        3855,
+        3859,
+        "\"\""
+      ],
+      [
+        3861,
+        3861,
+        "\nif(window.WSU_STATIC_MAP&&window.WSU_ORIGINAL&&window.WSU_ORIGINAL.map){\n    "
+      ],
+      [
+        3867,
+        3872,
+        "isVisib"
+      ],
+      [
+        3873,
+        3880,
+        ""
+      ],
+      [
+        3881,
+        3888,
+        ""
+      ],
+      [
+        3891,
+        3894,
+        ""
+      ],
+      [
+        3895,
+        3908,
+        "fa"
+      ],
+      [
+        3909,
+        3925,
+        "se"
+      ],
+      [
+        3926,
+        3927,
+        ""
+      ],
+      [
+        3928,
+        3928,
+        "\n    window.WSU_STATIC_MAP(latLng,zoom,380,400,function(src,credit){\n        if(_self._mapRequest!==mapRequest||!src)return;\n        _self.mapUrl(src);\n        _self.mapCredit(credit||\"\");\n        _self.isVisibleMap(true);\n    });\n}else{\n    _self.isVisibleMap(true);\n    _self.mapUrl(Util.getStaticMapURL(380,400,zoom,latLng,\"roadmapD\"));\n}\n"
+      ]
+    ]
+  },
+  "js/gm/views/RecommendViewModel.js": {
+    "input_sha256": "e1c80722001d2c6ae3f184b820588e0cb58de1e120e640cda2fd962dd10f4082",
+    "output_sha256": "818f686d3ff343241fd83dfd9b0de2db2b68d99823e35384de5a083e477cd234",
+    "edits": [
+      [
+        728,
+        728,
+        "\nthis._previews={gp:[],tv:[]};\nthis._previewRequestActive=false;\nthis._previewVisible=false;\n"
+      ],
+      [
+        742,
+        742,
+        ";\nthis._previewFor=function(display,index){\n    var previews=_self._previews[display];\n    if(!previews[index])previews[index]=ko.observable(null);\n    return previews[index];\n};\nthis._loadVisiblePreviews=function(){\n    if(!_self._previewVisible||_self._previewRequestActive||!window.WSU_ORIGINAL)return;\n    var cards=(_self.spot()||[]).concat(_self.marker()||[]);\n    for(var index=0;index<cards.length;index++){\n        var item=cards[index];\n        if(!item.visible()||item.preview()||Date.now()<(item.previewRetryAfter||0))continue;\n        _self._previewRequestActive=true;\n        window.WSU_PREVIEW_URL(item.previewUrl,\"\",function(image){\n            if(image)item.preview(image);\n            else item.previewRetryAfter=Date.now()+30000;\n            _self._previewRequestActive=false;\n            setTimeout(_self._loadVisiblePreviews,0);\n        });\n        return;\n    }\n}"
+      ],
+      [
+        1872,
+        1872,
+        "_self._previewVisible=false;"
+      ],
+      [
+        2061,
+        2064,
+        "_se"
+      ],
+      [
+        2065,
+        2065,
+        "f"
+      ],
+      [
+        2066,
+        2079,
+        "_"
+      ],
+      [
+        2080,
+        2083,
+        ""
+      ],
+      [
+        2089,
+        2090,
+        "Fo"
+      ],
+      [
+        2091,
+        2092,
+        ""
+      ],
+      [
+        2093,
+        2094,
+        "\"g"
+      ],
+      [
+        2095,
+        2097,
+        "\""
+      ],
+      [
+        2098,
+        2108,
+        "i"
+      ],
+      [
+        2182,
+        2182,
+        "previewUrl\":Util.getRecommendSpotPreviewUrl(spot,240,190,20),\""
+      ],
+      [
+        2457,
+        2460,
+        "_se"
+      ],
+      [
+        2461,
+        2461,
+        "f"
+      ],
+      [
+        2462,
+        2475,
+        "_"
+      ],
+      [
+        2476,
+        2479,
+        ""
+      ],
+      [
+        2485,
+        2486,
+        "Fo"
+      ],
+      [
+        2487,
+        2488,
+        ""
+      ],
+      [
+        2489,
+        2492,
+        "\""
+      ],
+      [
+        2493,
+        2493,
+        "v\""
+      ],
+      [
+        2494,
+        2507,
+        "i"
+      ],
+      [
+        2606,
+        2606,
+        "previewUrl\":Util.getRecommendSpotPreviewUrl(spot,340,191+60,18),\""
+      ],
+      [
+        3070,
+        3070,
+        "else if(display===\"gp\"){_self._previewVisible=true;_self._loadVisiblePreviews()}"
+      ],
+      [
+        3172,
+        3172,
+        "_self._previewVisible=false;"
+      ],
+      [
+        3902,
+        3902,
+        "_self._loadVisiblePreviews()"
+      ]
+    ]
+  },
+  "js/gm/views/SearchViewModel.js": {
+    "input_sha256": "ed1498148aedc6c4a439cac7c11f295d31a7082772832f7ffebb20228cc5488b",
+    "output_sha256": "e201e6aa88de869954af59a66f6955d62682c30f5f933b984122a27bd749a9cf",
+    "edits": [
+      [
+        493,
+        540,
+        ""
+      ],
+      [
+        893,
+        893,
+        ";\nthis.searchNotice=ko.observable(\"\");\nthis._searchSubmission=0;this._keyboardWatch=0"
+      ],
+      [
+        2104,
+        2104,
+        "\n_self.searchNotice(\"\");"
+      ],
+      [
+        2339,
+        2339,
+        "if("
+      ],
+      [
+        2386,
+        2386,
+        ")_self._watchKeyboard()"
+      ],
+      [
+        3679,
+        3681,
+        "var location=d.g"
+      ],
+      [
+        3682,
+        3687,
+        ""
+      ],
+      [
+        3688,
+        3693,
+        "metry&&"
+      ],
+      [
+        3712,
+        3712,
+        ";\nif(!location||location"
+      ],
+      [
+        3716,
+        3728,
+        "==null||"
+      ],
+      [
+        3740,
+        3740,
+        "==null||!isFinite(location.lat)||!isFinite(location.lng)){\n    _self.searchNotice(\"This history entry has no valid location.\");\n    return;\n}\n++_self._searchSubmission;\n_self._goToSv(Number(location.lat),Number(location.lng)"
+      ],
+      [
+        3749,
+        3749,
+        "==null?100:d.radius"
+      ],
+      [
+        3876,
+        3876,
+        "++_self._searchSubmission;\n++_self._keyboardWatch;\n_self.searchNotice(\"\");\n"
+      ],
+      [
+        4397,
+        4397,
+        ";\n++_self._searchSubmission;\n++_self._keyboardWatch;\n_self.searchNotice(\"\")"
+      ],
+      [
+        6106,
+        6110,
+        "onCl"
+      ],
+      [
+        6111,
+        6117,
+        ""
+      ],
+      [
+        6118,
+        6122,
+        "kEdi"
+      ],
+      [
+        6133,
+        6137,
+        ""
+      ],
+      [
+        6139,
+        6139,
+        "\n    ++_sel"
+      ],
+      [
+        6140,
+        6140,
+        "._searchS"
+      ],
+      [
+        6141,
+        6144,
+        "bmiss"
+      ],
+      [
+        6147,
+        6234,
+        ""
+      ],
+      [
+        6235,
+        6251,
+        "\n    ++"
+      ],
+      [
+        6258,
+        6260,
+        ""
+      ],
+      [
+        6261,
+        6261,
+        "ey"
+      ],
+      [
+        6262,
+        6262,
+        "oar"
+      ],
+      [
+        6263,
+        6264,
+        "Wa"
+      ],
+      [
+        6265,
+        6285,
+        "ch"
+      ],
+      [
+        6286,
+        6286,
+        "\n    "
+      ],
+      [
+        6293,
+        6295,
+        ""
+      ],
+      [
+        6296,
+        6298,
+        ""
+      ],
+      [
+        6302,
+        6303,
+        "Ut"
+      ],
+      [
+        6304,
+        6304,
+        "l.dis"
+      ],
+      [
+        6305,
+        6305,
+        "iss(nwf.input.Softwar"
+      ],
+      [
+        6306,
+        6307,
+        "Keyboard."
+      ],
+      [
+        6308,
+        6316,
+        "ISMISS_CANCEL"
+      ],
+      [
+        6318,
+        6318,
+        "\n    "
+      ],
+      [
+        6324,
+        6324,
+        "_di"
+      ],
+      [
+        6325,
+        6325,
+        "missTim"
+      ],
+      [
+        6326,
+        6327,
+        ""
+      ],
+      [
+        6328,
+        6330,
+        ".stop"
+      ],
+      [
+        6332,
+        6364,
+        ""
+      ],
+      [
+        6365,
+        6365,
+        "\n    setTimeout("
+      ],
+      [
+        6371,
+        6373,
+        "se"
+      ],
+      [
+        6374,
+        6449,
+        ""
+      ],
+      [
+        6450,
+        6466,
+        "c"
+      ],
+      [
+        6467,
+        6470,
+        ","
+      ],
+      [
+        6472,
+        6523,
+        ""
+      ],
+      [
+        6524,
+        6777,
+        "\n"
+      ],
+      [
+        6779,
+        6779,
+        "\nthis.cancelSearch=function(){\n    ++_self._searchSubmission;\n    ++_self._keyboardWatch;\n    _self._dismissTimer.stop();\n    _self._swkbdUtil.dismiss(nwf.input.SoftwareKeyboard.DISMISS_CANCEL);\n    _self.requestHideView();\n};\nthis.onClickSubmit=function(){\n    ++_self._keyboardWatch;\n    _self._submitSearch(_self.searchStr());\n};\nthis._watchKeyboard=function(){\n    if(!window.WSU_ORIGINAL||!window.WSU_ORIGINAL.keyboard)return;\n    var watch=++_self._keyboardWatch, deadline=Date.now()+90000, sawOpen=false;\n    function poll(){\n        if(watch!==_self._keyboardWatch||Date.now()>=deadline)return;\n        window.WSU_ORIGINAL.keyboard(function(text){\n            if(watch!==_self._keyboardWatch)return;\n            if(typeof text!==\"string\")sawOpen=true;\n            if(sawOpen&&typeof text===\"string\"){\n                ++_self._keyboardWatch;\n                _self._swkbdUtil.dismiss(nwf.input.SoftwareKeyboard.DISMISS_CANCEL);\n                _self.editing(false);\n                _self._submitSearch(text,true);\n            }else setTimeout(poll,400);\n        });\n    }\n    setTimeout(poll,600);\n};\nthis._submitSearch=function(fallbackText, exact){\n    var submission=++_self._searchSubmission;\n    function submit(text){\n        if(submission!==_self._searchSubmission)return;\n        if(typeof text!==\"string\")text=fallbackText;\n        text=String(text||\"\").replace(/^\\s+|\\s+$/g,\"\");\n        _self.searchStr(text);\n        if(!text){\n            _self.searchNotice(\"Enter an address or coordinates to search.\");\n            return;\n        }\n        if(text.length>Config.Map.MAX_SEARCH_TEXT_LENGTH){\n            _self.searchNotice(\"This search is too long.\");\n            return;\n        }\n        _self.searchNotice(\"Searching…\");\n        _self._searchModel.submit(text,function(results){\n            if(submission!==_self._searchSubmission)return;\n            if(!results.length){\n                _self.searchNotice(\"No places found. Try another search.\");\n                return;\n            }\n            _self.searchNotice(\"\");\n            _self.onClickSearchItem({data:results[0],index:0},null);\n        });\n    }\n    if(!exact&&window.WSU_ORIGINAL&&window.WSU_ORIGINAL.keyboard)window.WSU_ORIGINAL.keyboard(submit);\n    else submit(fallbackText);\n};\n"
+      ],
+      [
+        7847,
+        7856,
+        "if"
+      ],
+      [
+        7857,
+        7885,
+        ""
+      ],
+      [
+        7887,
+        7887,
+        "i"
+      ],
+      [
+        7888,
+        7888,
+        "Dismiss)re"
+      ],
+      [
+        7889,
+        7889,
+        "u"
+      ],
+      [
+        7890,
+        7891,
+        "n"
+      ],
+      [
+        8064,
+        8068,
+        "\n++"
+      ],
+      [
+        8075,
+        8076,
+        "k"
+      ],
+      [
+        8077,
+        8080,
+        ""
+      ],
+      [
+        8081,
+        8083,
+        "bo"
+      ],
+      [
+        8085,
+        8100,
+        "dW"
+      ],
+      [
+        8104,
+        8138,
+        ""
+      ],
+      [
+        8139,
+        8159,
+        "\n"
+      ],
+      [
+        8165,
+        8166,
+        "editing(fal"
+      ],
+      [
+        8168,
+        8198,
+        ""
+      ],
+      [
+        8200,
+        8201,
+        "\n_self._submitSe"
+      ],
+      [
+        8203,
+        8204,
+        "ch(e.s"
+      ],
+      [
+        8205,
+        8206,
+        ""
+      ],
+      [
+        8207,
+        8217,
+        ")"
+      ],
+      [
+        8218,
+        8376,
+        "\n"
+      ],
+      [
+        8382,
+        8382,
+        "\n"
+      ],
+      [
+        8426,
+        8426,
+        "++_self._keyboardWatch;"
+      ],
+      [
+        8810,
+        8810,
+        "\n"
+      ]
+    ]
+  },
+  "js/gm/views/SvViewModel.js": {
+    "input_sha256": "1c7c92b7f3b0588ca5ee6160aef91edca19d42e0aea1fb3bcf1426b9d7580cdc",
+    "output_sha256": "080a3cb5a9657da9d7fd79fe11e9af7b2043bec5d0e072c6d1c6d3f68e7350d0",
+    "edits": [
+      [
+        7918,
+        7918,
+        "if(window.WSU_TRACE)window.WSU_TRACE.event(\"startup-sv\",[_self._model!=null]);"
+      ],
+      [
+        7982,
+        7982,
+        ";if(window.WSU_TRACE)window.WSU_TRACE.event(\"startup-position\",[data.panoId!=null,data.lat!=null,data.lng!=null])"
+      ],
+      [
+        17122,
+        17122,
+        "\nvar releasedCameraStick=gyroEnabled&&!_self._gyroEnabled;\n"
+      ],
+      [
+        18056,
+        18056,
+        "\n    "
+      ],
+      [
+        18060,
+        18062,
+        "motionThresho"
+      ],
+      [
+        18063,
+        18065,
+        "d"
+      ],
+      [
+        18072,
+        18072,
+        "\n    "
+      ],
+      [
+        18075,
+        18076,
+        "rele"
+      ],
+      [
+        18077,
+        18085,
+        ""
+      ],
+      [
+        18087,
+        18092,
+        "dC"
+      ],
+      [
+        18093,
+        18094,
+        "meraS"
+      ],
+      [
+        18095,
+        18124,
+        "ick"
+      ],
+      [
+        18125,
+        18204,
+        ""
+      ],
+      [
+        18205,
+        18205,
+        "\n        "
+      ],
+      [
+        18226,
+        18226,
+        "camera"
+      ],
+      [
+        18227,
+        18227,
+        ";\n    "
+      ],
+      [
+        18228,
+        18228,
+        "else if(Math.abs(_self._lastGyro.yaw-model.getGyroSensor().yaw)>motionThreshold||\n            Math.abs(_self._lastGyro.pitch-model.getGyroSensor().pitch)>motionThreshold){\n        _self._enterGyroMode();\n    }\n"
+      ],
+      [
+        18547,
+        18547,
+        "lookAt"
+      ],
+      [
+        18549,
+        18549,
+        "\n    "
+      ],
+      [
+        18572,
+        18572,
+        "\n    "
+      ],
+      [
+        18621,
+        18625,
+        "\n        var yaw="
+      ],
+      [
+        18626,
+        18631,
+        ""
+      ],
+      [
+        18636,
+        18637,
+        "?lookAt.yaw:"
+      ],
+      [
+        18658,
+        18659,
+        ";\n        var pitch=lookAt?lookAt.pitch:"
+      ],
+      [
+        18710,
+        18710,
+        ";\n        model.setLookAt(yaw,pitch"
+      ],
+      [
+        20832,
+        20832,
+        "\nvar wbcTraceInputAt=0, wbcTraceStepAt=0, wbcTraceGateAt=0, wbcTraceGateKey=\"\";\nfunction traceBoardGate(reason,panoId){\n    if(!window.WSU_TRACE||!_self._model)return;\n    var key=reason+\"/\"+(panoId||\"\");\n    var now=Date.now();\n    if(key===wbcTraceGateKey&&now<wbcTraceGateAt)return;\n    wbcTraceGateKey=key;\n    wbcTraceGateAt=now+1500;\n    _self._model.traceBalancePanorama(reason,panoId,[_self._xFlag]);\n}\n"
+      ],
+      [
+        20999,
+        20999,
+        "\n    traceBoardGate(\"input-blocked\",null);\n    "
+      ],
+      [
+        21005,
+        21005,
+        ";\n"
+      ],
+      [
+        23763,
+        23763,
+        "if(window.WSU_TRACE&&_self._jogWeight.clock_speed2>resetSpeedValue){\n    var stepTime=Date.now();\n    if(stepTime>=wbcTraceStepAt){\n        wbcTraceStepAt=stepTime+150;\n        window.WSU_TRACE.event(\"wbc-step\",[isLeft,_self._jogWeight.clock_speed2*1000,\n            _self._jogResult,_self._isCalibrateForTraining,rotateCounter,_self._xFlag]);\n    }\n}\n"
+      ],
+      [
+        24105,
+        24105,
+        "if(!bFound)traceBoardGate(\"wait-cache\",arrow.panoId);\n"
+      ],
+      [
+        24150,
+        24150,
+        "\n    if(window.WSU_TRACE){\n        wbcTraceGateKey=\"\";\n        _self._model.traceBalancePanorama(\"move-accepted\",arrow.panoId);\n    }\n    "
+      ],
+      [
+        24440,
+        24440,
+        "\nelse if(bFound){traceBoardGate(\"wait-renderer\",arrow.panoId);"
+      ],
+      [
+        24441,
+        24441,
+        "\n"
+      ],
+      [
+        24442,
+        24442,
+        "else{traceBoardGate(\"wait-arrow\",null);}\n}else{traceBoardGate(\"wait-transition\",null);}\n"
+      ],
+      [
+        28034,
+        28034,
+        "var gyroTraceUntil=0, gyroTraceNext=0, lastGyroInput=0;\n"
+      ],
+      [
+        28079,
+        28079,
+        "\n    var model="
+      ],
+      [
+        28088,
+        28089,
+        "d"
+      ],
+      [
+        28090,
+        28094,
+        "l, t"
+      ],
+      [
+        28096,
+        28098,
+        "ce=window.W"
+      ],
+      [
+        28099,
+        28109,
+        "U_TRACE"
+      ],
+      [
+        28110,
+        28110,
+        "\n    var now=trace&&model&&!"
+      ],
+      [
+        28117,
+        28125,
+        "isT"
+      ],
+      [
+        28127,
+        28130,
+        "iningMode?Da"
+      ],
+      [
+        28131,
+        28134,
+        "e.now"
+      ],
+      [
+        28135,
+        28140,
+        ""
+      ],
+      [
+        28141,
+        28141,
+        ":0"
+      ],
+      [
+        28142,
+        28142,
+        "\n    var wasZooming=_self._zooming;\n    var wasGyro=now&&model.getGyroMode();\n    _self._moveCameraByStick(left);\n    _self._zoomCameraByStick(right);\n    "
+      ],
+      [
+        28172,
+        28172,
+        ";\n    if(!now){lastGyroInput=0;return;}\n    var interval=lastGyroInput?now-lastGyroInput:0;\n    lastGyroInput=now;\n    if(_self._zooming||wasZooming)gyroTraceUntil=now+1400;\n    var gyro=model.getGyroMode();\n    var changed=wasZooming!==_self._zooming||wasGyro!==gyro;\n    var gap=interval>=120&&interval<2000;\n    if(!changed&&!gap&&(now>gyroTraceUntil||now<gyroTraceNext))return;\n    gyroTraceNext=now+250;\n    var input=model.getGyroSensor(), camera=model.getLookAt();\n    trace.event(\"gyro-input\",[_self._zooming,gyro,interval,\n        left.movementX*1000,left.movementY*1000,right.movementY*1000,\n        model.getFov()*100,input.yaw*10000,input.pitch*10000,\n        camera.yaw*10000,camera.pitch*10000]);\n"
+      ],
+      [
+        28328,
+        28328,
+        "\n    "
+      ],
+      [
+        28354,
+        28354,
+        "\n        var trace=window.WSU_TRACE;\n        if(trace){\n            var now=Date.now();\n            if(now>=wbcTraceInputAt){\n                wbcTraceInputAt=now+1000;\n                trace.event(\"wbc-input\",[fr+fl+rr+rl>=2,"
+      ],
+      [
+        28361,
+        28362,
+        "isCalib"
+      ],
+      [
+        28363,
+        28363,
+        "ateF"
+      ],
+      [
+        28364,
+        28369,
+        "rTrain"
+      ],
+      [
+        28372,
+        28376,
+        ",_self._xF"
+      ],
+      [
+        28378,
+        28383,
+        ""
+      ],
+      [
+        28384,
+        28397,
+        "]"
+      ],
+      [
+        28398,
+        28398,
+        ";\n            "
+      ],
+      [
+        28399,
+        28399,
+        "\n        }\n        _self._procJoggingByBalance(tgc,fr,fl,rr,rl);\n    }\n"
+      ],
+      [
+        30510,
+        30510,
+        "\n_self._model.traceBalancePanorama(\"pano-displayed\",e.panoId,[e.data.Links?e.data.Links.length:0,_self._xFlag]);\n"
+      ],
+      [
+        33020,
+        33020,
+        ";\n_self._model.traceBalancePanorama(\"move-unlocked\",panoId,[_self._xFlag]);\n"
+      ],
+      [
+        34094,
+        34094,
+        "\n    "
+      ],
+      [
+        34154,
+        34154,
+        ";\n    _self._model.traceBalancePanorama(\"cache-ready\",e.panoId);\n"
+      ],
+      [
+        34865,
+        34865,
+        "\n    _self._model.traceBalancePanorama(\"pano-error-\"+String(e.name).replace(/_/g,\"-\"),e.panoId,\n        [e.variation===SvModel.SUCCESS_NAME.CACHE,e.variation===SvModel.SUCCESS_NAME.QUALITY,_self._xFlag]);\n    if (e.variation === SvModel.SUCCESS_NAME.CACHE) {\n        if (_self._isTrainingMode) _self._cachedPanoList[_self._cachedPanoListIndex++] = e.panoId;\n        return;\n    }\n    if (e.variation === SvModel.SUCCESS_NAME.QUALITY) return;\n\n    if (_self._isSetXFlag(_self._enumXFlag.SV_MOVING) && _self._model.restoreDisplayedPanorama()) {\n        _self._isPressingButton.a = false;\n        _self._isPressingButton.b = false;\n        _self._removeXFlag(_self._enumXFlag.SV_MOVING | _self._enumXFlag.TELOP);\n        _self._removeUiFlag(_self._enumUiFlag.TELOP | _self._enumUiFlag.JUMPING);\n        _self._dispatchJumpingEvent(false);\n        _self._model.setTelopFlag(false);\n        return;\n    }\n    "
+      ],
+      [
+        35022,
+        35150,
+        ""
+      ],
+      [
+        35201,
+        35232,
+        ""
+      ],
+      [
+        41409,
+        41409,
+        "\nif(_self._isTrainingMode&&window.WSU_TRACE)window.WSU_TRACE.event(\"wbc-start\",[1]);"
+      ]
+    ]
+  },
+  "views/bookmark-tv.html": {
+    "input_sha256": "415e85c5dc01f0fe5103dd6bd683bfdccd31fc8a364cf85b8e6fadf40306a6aa",
+    "output_sha256": "92c194e774410a7349c18ee066dd0d7259a1a599a45ad767ac1dac5d657d7218",
+    "edits": [
+      [
+        1014,
+        1014,
+        ", style: {width: vertical ? '141px' : '', height: vertical ? '310px' : ''}"
+      ],
+      [
+        1569,
+        1569,
+        "()"
+      ]
+    ]
+  },
+  "views/map-tv.html": {
+    "input_sha256": "2254b4d5d46442488cac1f453bef50cee33b4fe6c418b5469735247922d3d936",
+    "output_sha256": "48d98f59f7dfc191389971a9ae84afd24c9e91476d088e0ad8a624fd6f14c49f",
+    "edits": [
+      [
+        1556,
+        1556,
+        ", visible: country && country.trim()"
+      ],
+      [
+        1634,
+        1634,
+        ", visible: ((region || '')+' '+(description || '')).trim()"
+      ]
+    ]
+  },
+  "views/pause-menu-gp.html": {
+    "input_sha256": "1f6bc1e27f86b20d8fc02b87b7e0ac59614b55dce6bf044d7afe5f91fe058a39",
+    "output_sha256": "a1fd0eef37a5d8a1174e884da805746cf3196d6ff594ed3bf930ba07c22cf122",
+    "edits": [
+      [
+        2973,
+        2973,
+        "\t\t\t<span style=\"position:absolute;right:4px;top:380px;padding:2px 4px;background:#fff;color:#345;font-size:12px;\" data-bind=\"text: mapCredit, visible: mapCredit\"></span>\n"
+      ]
+    ]
+  },
+  "views/search-gp.html": {
+    "input_sha256": "2a8aaed9e65fbf6d04e5e668ef78f92ef9838e5d4ad6641c7fa7b4756cf4565e",
+    "output_sha256": "5609140d16f25bd4e18bda24ceef12984fba34d81fecf4173b2b7f69ff0bee6b",
+    "edits": [
+      [
+        157,
+        157,
+        "\t<button type=\"button\" aria-label=\"Search\" data-bind=\"click: onClickSubmit\"\n\t\tstyle=\"position:absolute;top:18px;left:33px;width:46px;height:44px;border:0;background:transparent;padding:0\"></button>\n"
+      ],
+      [
+        291,
+        291,
+        ", click: onClickEdit"
+      ],
+      [
+        405,
+        405,
+        "\n<button type=\"button\" data-bind=\"clickEx: {click: cancelSearch, button: ['B']}\"\n\tstyle=\"position:absolute;right:19px;top:76px;z-index:2;background:white;color:#243c41;padding:7px 12px;border:1px solid #00a58c;border-radius:6px;font-size:16px\">Cancel</button>"
+      ],
+      [
+        1575,
+        1575,
+        "<div data-bind=\"visible: searchNotice, text: searchNotice\" style=\"display:none;position:absolute;top:78px;left:28px;padding:8px 14px;background:white;color:#243c41;z-index:1\"></div>\n"
+      ],
+      [
+        2020,
+        2020,
+        "<div style=\"position:absolute;bottom:7px;right:10px;color:#243c41;background:#fff;padding:3px 8px;font:14px sans-serif;pointer-events:none\">Place lookup: Photon · © OpenStreetMap contributors</div>\n"
+      ]
+    ]
+  },
+  "views/sv-tv.html": {
+    "input_sha256": "950f15d9601e9be6514afa7fad073f14e93450dfb1598170addbb11e0ce955bf",
+    "output_sha256": "bdd70e3e0faffaa70438e5b35d2e96e34f8bd5a9c246a4a9e33c641cef5c191f",
+    "edits": [
+      [
+        1256,
+        1256,
+        ", visible: country && country.trim()"
+      ],
+      [
+        1334,
+        1334,
+        ", visible: ((region || '')+' '+(description || '')).trim()"
+      ]
+    ]
+  }
+}

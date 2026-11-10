@@ -1,0 +1,6 @@
+__pycache__/
+*.o
+*.d
+*.elf
+*.wps
+dist/

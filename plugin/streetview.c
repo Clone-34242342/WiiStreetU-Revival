@@ -1,0 +1,660 @@
+#include <ctype.h>
+#include <content_redirection/redirection.h>
+#include <coreinit/mutex.h>
+#include <coreinit/semaphore.h>
+#include <coreinit/time.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <coreinit/debug.h>
+#include <coreinit/thread.h>
+#include "wii-street-u-title.h"
+#include <curl/curl.h>
+#include <math.h>
+#include <stdatomic.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <wups.h>
+#include <wups/config/WUPSConfigItemBoolean.h>
+#include <wups/config_api.h>
+#include <wups/storage.h>
+
+/* Keep the installed probe's name so Wiiload replaces it in the current session. */
+WUPS_PLUGIN_NAME("Wii Street U HTTPS Probe");
+WUPS_PLUGIN_DESCRIPTION("Supplies live Street View, maps, search and weather to Wii Street U.");
+WUPS_PLUGIN_VERSION("v0.4.7");
+WUPS_PLUGIN_LICENSE("GPL");
+WUPS_USE_STORAGE("wii_street_u_direct");
+
+enum { MAX_DOWNLOAD = 1024 * 1024 };
+static OSThread serviceThread[2];
+static _Alignas(32) uint8_t serviceStack[2][96 * 1024];
+static atomic_bool stopping;
+static bool threadStarted[2];
+static bool curlReady;
+static atomic_bool detailedLogging = true;
+static atomic_bool autoEnterStreetView = false;
+static const char loggingKey[] = "detailed_logging";
+static const char autoEnterKey[] = "auto_enter_street_view";
+
+static bool WSULoggingEnabled(void) {
+    return atomic_load_explicit(&detailedLogging, memory_order_relaxed);
+}
+
+static void saveSetting(const char *key, bool enabled) {
+    WUPSStorageError status = WUPSStorageAPI_StoreBool(NULL, key, enabled);
+    if (status == WUPS_STORAGE_ERROR_SUCCESS)
+        status = WUPSStorageAPI_SaveStorage(false);
+    if (status != WUPS_STORAGE_ERROR_SUCCESS)
+        OSReport("[WSU Direct] Could not save setting %s (%d)\n", key, (int)status);
+}
+
+static void loggingChanged(ConfigItemBoolean *item, bool enabled) {
+    (void)item;
+    atomic_store_explicit(&detailedLogging, enabled, memory_order_relaxed);
+    saveSetting(loggingKey, enabled);
+}
+
+static void autoEnterChanged(ConfigItemBoolean *item, bool enabled) {
+    (void)item;
+    atomic_store_explicit(&autoEnterStreetView, enabled, memory_order_relaxed);
+    saveSetting(autoEnterKey, enabled);
+}
+
+static WUPSConfigAPICallbackStatus configOpened(WUPSConfigCategoryHandle root) {
+    WUPSConfigAPIStatus status = WUPSConfigItemBoolean_AddToCategoryEx(
+        root, loggingKey, "Detailed logging", true, WSULoggingEnabled(), loggingChanged, "On", "Off");
+    if (status == WUPSCONFIG_API_RESULT_SUCCESS)
+        status = WUPSConfigItemBoolean_AddToCategoryEx(
+            root, autoEnterKey, "Auto-enter Street View", false,
+            atomic_load_explicit(&autoEnterStreetView, memory_order_relaxed),
+            autoEnterChanged, "On", "Off");
+    return status == WUPSCONFIG_API_RESULT_SUCCESS
+        ? WUPSCONFIG_API_CALLBACK_RESULT_SUCCESS : WUPSCONFIG_API_CALLBACK_RESULT_ERROR;
+}
+
+static void configClosed(void) {}
+
+static void loadSetting(const char *key, atomic_bool *setting) {
+    bool enabled;
+    WUPSStorageError storage = WUPSStorageAPI_GetBool(NULL, key, &enabled);
+    if (storage == WUPS_STORAGE_ERROR_SUCCESS)
+        atomic_store_explicit(setting, enabled, memory_order_relaxed);
+    else if (storage != WUPS_STORAGE_ERROR_NOT_FOUND)
+        OSReport("[WSU Direct] Could not read setting %s (%d)\n", key, (int)storage);
+}
+
+INITIALIZE_PLUGIN() {
+    loadSetting(loggingKey, &detailedLogging);
+    loadSetting(autoEnterKey, &autoEnterStreetView);
+    WUPSConfigAPIOptionsV1 options = {.name = "Wii Street U HTTPS Probe"};
+    if (WUPSConfigAPI_Init(options, configOpened, configClosed) != WUPSCONFIG_API_RESULT_SUCCESS)
+        OSReport("[WSU Direct] Could not register plugin settings\n");
+}
+
+struct Download {
+    unsigned char *data;
+    size_t length;
+    size_t capacity;
+};
+
+static size_t receiveBody(char *bytes, size_t size, size_t count, void *context) {
+    struct Download *body = context;
+    size_t length = size * count;
+    if (length > MAX_DOWNLOAD - body->length)
+        return 0;
+    if (body->length + length > body->capacity) {
+        size_t capacity = body->capacity ? body->capacity * 2 : 4096;
+        if (capacity < body->length + length)
+            capacity = body->length + length;
+        unsigned char *data = realloc(body->data, capacity);
+        if (!data)
+            return 0;
+        body->data = data;
+        body->capacity = capacity;
+    }
+    memcpy(body->data + body->length, bytes, length);
+    body->length += length;
+    return length;
+}
+
+static bool fetch(const char *url, const char *post, struct Download *body) {
+    CURL *curl = curl_easy_init();
+    if (!curl)
+        return false;
+    struct curl_slist *headers = NULL;
+    if (post) {
+        headers = curl_slist_append(NULL, "Content-Type: application/json+protobuf");
+        if (!headers) {
+            curl_easy_cleanup(curl);
+            return false;
+        }
+        curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
+        curl_easy_setopt(curl, CURLOPT_POSTFIELDS, post);
+    }
+    curl_easy_setopt(curl, CURLOPT_URL, url);
+    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT_MS, 2300L);
+    curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, 5000L);
+    curl_easy_setopt(curl, CURLOPT_ACCEPT_ENCODING, "");
+    curl_easy_setopt(curl, CURLOPT_USERAGENT, "WiiStreetURevival/0.4");
+    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, receiveBody);
+    curl_easy_setopt(curl, CURLOPT_WRITEDATA, body);
+    CURLcode status = curl_easy_perform(curl);
+    long http = 0;
+    curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &http);
+    curl_easy_cleanup(curl);
+    curl_slist_free_all(headers);
+    if (status != CURLE_OK || http != 200) {
+        OSReport("[WSU Direct] Provider request failed: curl=%d HTTP=%ld\n", (int) status, http);
+        return false;
+    }
+    return body->length != 0;
+}
+
+static bool validId(const char *id) {
+    size_t length = strlen(id);
+    return length > 0 && length <= 96 &&
+           strspn(id, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-") == length;
+}
+
+static bool coordinate(const char *value, double limit, double *out) {
+    char *end;
+    *out = strtod(value, &end);
+    return end != value && *end == '\0' && isfinite(*out) && fabs(*out) <= limit;
+}
+
+static bool fetchMetadata(const char *args, struct Download *body) {
+    if (strncmp(args, "id/", 3) == 0 && validId(args + 3)) {
+        char url[640];
+        snprintf(url, sizeof(url),
+                 "https://www.google.com/maps/photometa/v1?authuser=0&hl=en&gl=en&pb="
+                 "!1m4!1smaps_sv.tactile!11m2!2m1!1b1!2m2!1sen!2sen!3m3!1m2!1e2!2s%s"
+                 "!4m54!1e1!1e2!1e3!1e4!1e5!1e6!1e8!1e12!2m1!1e1!4m1!1i48!5m0!6m0!9m36"
+                 "!1m3!1e2!2b1!3e2!1m3!1e2!2b0!3e3!1m3!1e3!2b1!3e2!1m3!1e3!2b0!3e3"
+                 "!1m3!1e8!2b0!3e3!1m3!1e1!2b0!3e3!1m3!1e4!2b0!3e3!1m3!1e10!2b1!3e2"
+                 "!1m3!1e10!2b0!3e3!11m2!3m1!4b1", args + 3);
+        return fetch(url, NULL, body);
+    }
+    char lat[24], lng[24];
+    double latitude, longitude;
+    int end = 0;
+    unsigned radius = 150;
+    if (sscanf(args, "coords/%23[0-9.-]/%23[0-9.-]%n", lat, lng, &end) != 2 ||
+        !coordinate(lat, 90, &latitude) || !coordinate(lng, 180, &longitude))
+        return false;
+    if (args[end]) {
+        int length = 0;
+        if (sscanf(args + end, "/%u%n", &radius, &length) != 1 ||
+            args[end + length] || radius < 1 || radius > 1000000)
+            return false;
+    }
+    char post[300];
+    snprintf(post, sizeof(post),
+             "[[\"apiv3\",null,null,null,\"US\"],[[null,null,%.6f,%.6f],%u],"
+             "[null,[\"en\",\"en\"],null,null,null,null,null,null,[2],null,[[[2,true,2]]]],"
+             "[[1,2,3,4,6,8,12],null,null,null,[],[]]]", latitude, longitude, radius);
+    return fetch("https://maps.googleapis.com/$rpc/google.internal.maps.mapsjs.v1."
+                 "MapsJsInternalService/SingleImageSearch", post, body);
+}
+
+static bool fetchTile(const char *args, struct Download *body) {
+    char id[97];
+    unsigned level, x, y;
+    int end = 0;
+    if (sscanf(args, "%96[^/]/%u/%u/%u%n", id, &level, &x, &y, &end) != 4 ||
+        args[end] || !validId(id) || level > 5 || x > 25 || y > 12)
+        return false;
+    char url[280];
+    snprintf(url, sizeof(url), "https://streetviewpixels-pa.googleapis.com/v1/tile?"
+             "cb_client=maps_sv.tactile&panoid=%s&zoom=%u&x=%u&y=%u", id, level, x, y);
+    return fetch(url, NULL, body) && body->length >= 3 && memcmp(body->data, "\xff\xd8\xff", 3) == 0;
+}
+
+static bool fetchThumbnail(const char *args, struct Download *body) {
+    char id[97];
+    unsigned width, height;
+    int yaw, pitch, end = 0;
+    if (sscanf(args, "%96[^/]/%u/%u/%d/%d%n", id, &width, &height, &yaw, &pitch, &end) != 5 ||
+        args[end] || !validId(id) || width < 16 || width > 340 || height < 16 || height > 251 ||
+        yaw < -360 || yaw > 360 || pitch < -90 || pitch > 90)
+        return false;
+    char url[340];
+    snprintf(url, sizeof(url), "https://streetviewpixels-pa.googleapis.com/v1/thumbnail?"
+             "cb_client=maps_sv.tactile&w=%u&h=%u&pitch=%d&panoid=%s&yaw=%d", width, height, pitch, id, yaw);
+    return fetch(url, NULL, body) && body->length >= 3 && memcmp(body->data, "\xff\xd8\xff", 3) == 0;
+}
+
+static void reportTile(const char *args, const struct Download *body, OSTime elapsed, bool ok) {
+    const char *position = strchr(args, '/');
+    if (!position || strspn(position, "/0123456789") != strlen(position))
+        position = "/unknown";
+    unsigned width = 0, height = 0;
+    for (size_t i = 2; ok && i + 3 < body->length;) {
+        if (body->data[i++] != 0xff) break;
+        while (i < body->length && body->data[i] == 0xff) ++i;
+        if (i + 2 >= body->length) break;
+        unsigned marker = body->data[i++];
+        size_t length = ((unsigned)body->data[i] << 8) | body->data[i + 1];
+        if (length < 2 || length > body->length - i) break;
+        if (marker >= 0xc0 && marker <= 0xcf && marker != 0xc4 &&
+            marker != 0xc8 && marker != 0xcc && length >= 7) {
+            height = ((unsigned)body->data[i + 3] << 8) | body->data[i + 4];
+            width = ((unsigned)body->data[i + 5] << 8) | body->data[i + 6];
+            break;
+        }
+        if (marker == 0xda) break;
+        i += length;
+    }
+    OSReport("[WSU Trace] tile z/x/y=%s ok=%d bytes=%u jpeg=%ux%u elapsed=%ums\n",
+             position + 1, (int)ok, (unsigned)body->length, width, height,
+             (unsigned)OSTicksToMilliseconds(elapsed));
+}
+
+static bool fetchSearch(const char *args, struct Download *body) {
+    size_t len = strlen(args);
+    if (!len || len > 186 || len % 2 || strspn(args, "0123456789abcdef") != len)
+        return false;
+    char url[380] = "https://photon.komoot.io/api/?limit=5&q=";
+    char *out = url + strlen(url);
+    for (size_t i = 0; i < len; i += 2) {
+        *out++ = '%';
+        *out++ = args[i];
+        *out++ = args[i+1];
+    }
+    *out = '\0';
+    return fetch(url, NULL, body);
+}
+
+static bool fetchLocalData(const char *args, struct Download *body, bool elevation) {
+    char lat[24], lng[24], url[370];
+    int end = 0;
+    double x, y;
+    if (sscanf(args, "%23[^/]/%23[^/]%n", lat, lng, &end) != 2 ||
+        args[end] || !coordinate(lat, 90, &x) || !coordinate(lng, 180, &y))
+        return false;
+    if (elevation) {
+        snprintf(url, sizeof(url), "https://api.open-meteo.com/v1/elevation?latitude=%.3f&longitude=%.3f", x, y);
+        return fetch(url, NULL, body);
+    }
+    snprintf(url, sizeof(url), "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f"
+             "&current=temperature_2m,weather_code,relative_humidity_2m,wind_speed_10m"
+             "&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=5&timezone=auto", x, y);
+    return fetch(url, NULL, body);
+}
+
+static bool fetchMap(const char *args, struct Download *body) {
+    char provider, url[290];
+    unsigned z, x, y;
+    int end = 0;
+    if (sscanf(args, "%c/%u/%u/%u%n", &provider, &z, &x, &y, &end) != 4 ||
+        args[end] || z > 19 || x >= (1u << z) || y >= (1u << z))
+        return false;
+    if (provider == 'g' && z == 17) {
+        snprintf(url, sizeof(url), "https://www.google.com/maps/photometa/ac/v1?"
+                 "pb=!1m1!1smaps_sv.tactile!6m3!1i%u!2i%u!3i17!8b1", x, y);
+        return fetch(url, NULL, body) && body->length >= 5 &&
+               !memcmp(body->data, ")]}'", 4);
+    }
+    if (provider == 'o')
+        snprintf(url, sizeof(url), "https://tile.openstreetmap.org/%u/%u/%u.png", z, x, y);
+    else if (provider == 'e' && z <= 14)
+        snprintf(url, sizeof(url), "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/"
+                 "default/g/%u/%u/%u.jpg", z, y, x);
+    else if (provider == 'm')
+        snprintf(url, sizeof(url), "https://imagery.michigan.gov/server/rest/services/"
+                 "Michigan_imagery_public/MapServer/tile/%u/%u/%u?blankTile=false", z, y, x);
+    else if (provider == 'u' && z <= 16)
+        snprintf(url, sizeof(url), "https://basemap.nationalmap.gov/arcgis/rest/services/"
+                 "USGSImageryOnly/MapServer/tile/%u/%u/%u?blankTile=false", z, y, x);
+    else
+        return false;
+    return fetch(url, NULL, body) && body->length >= 8 &&
+           (!memcmp(body->data, "\xff\xd8\xff", 3) || !memcmp(body->data, "\x89PNG\r\n\x1a\n", 8));
+}
+
+static unsigned serviceLane(const char *route) {
+    return strcmp(route, "meta") && strcmp(route, "tile");
+}
+
+enum JobState { JOB_FREE, JOB_QUEUED, JOB_RUNNING, JOB_DONE };
+struct Job {
+    enum JobState state;
+    char callback[24];
+    char route[8];
+    char args[190];
+    unsigned pendingThrough;
+    char *response;
+    OSTime lastAccess;
+    bool delivered;
+};
+struct VirtualFile {
+    char *bytes;
+    size_t size;
+    size_t offset;
+};
+static struct Job jobs[16];
+static OSMutex jobLock;
+static OSSemaphore jobReady[2];
+static CRLayerHandle layer;
+static bool deviceAdded;
+
+static char *makeScript(const char *callback, const struct Download *body) {
+    static const char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    size_t encodedLength = 4 * ((body->length + 2) / 3);
+    char *script = malloc(strlen(callback) + encodedLength + 6);
+    if (!script)
+        return NULL;
+    char *out = script + sprintf(script, "%s(\"", callback);
+    for (size_t i = 0; i < body->length; i += 3) {
+        size_t remaining = body->length - i;
+        unsigned a = body->data[i];
+        unsigned b = remaining > 1 ? body->data[i + 1] : 0;
+        unsigned c = remaining > 2 ? body->data[i + 2] : 0;
+        *out++ = alphabet[a >> 2];
+        *out++ = alphabet[((a & 3) << 4) | (b >> 4)];
+        *out++ = remaining > 1 ? alphabet[((b & 15) << 2) | (c >> 6)] : '=';
+        *out++ = remaining > 2 ? alphabet[c & 63] : '=';
+    }
+    memcpy(out, "\");", 4);
+    return script;
+}
+
+static bool parsePath(const char *path, char *route, char *callback, char *args, unsigned *poll) {
+    const char *name = strrchr(path, '/');
+    name = name ? name + 1 : path;
+    int offset = 0;
+    if (sscanf(name, "%7[^.].%23[^.].%u.%n", route, callback, poll, &offset) != 3 ||
+        !offset || *poll > 99 || (serviceLane(route) && strcmp(route, "search") &&
+                                  strcmp(route, "weather") && strcmp(route, "elev") && strcmp(route, "map") &&
+                                  strcmp(route, "thumb")) ||
+        strncmp(callback, "wsud", 4) || !isdigit((unsigned char) callback[4]) ||
+        callback[4 + strspn(callback + 4, "0123456789")])
+        return false;
+    const char *parameters = name + offset;
+    size_t len = strlen(parameters);
+    if (len <= 3 || len >= 190 || strcmp(parameters + len - 3, ".js"))
+        return false;
+    memcpy(args, parameters, len - 3);
+    args[len - 3] = '\0';
+    for (char *c = args; *c; ++c) {
+        if (*c == '~') *c = '/';
+    }
+    return true;
+}
+
+/* WebKit reads this local file synchronously before a renderer call. Only
+   accept short numeric breadcrumbs, without URLs, image data or user input. */
+static int traceFile(const char *name, char **data, size_t *size) {
+    size_t length = strlen(name);
+    if (length < 14 || length > 160 || strcmp(name + length - 4, ".txt") ||
+        strspn(name + 6, "abcdefghijklmnopqrstuvwxyz0123456789.-") != length - 6)
+        return -ENOENT;
+    bool enabled = WSULoggingEnabled();
+    bool status = !strncmp(name, "trace.status.", 13);
+    const char *reply = enabled ? (status ? "on" : "ok") : "no";
+    *size = 2;
+    if (data) {
+        *data = strdup(reply);
+        if (!*data) return -ENOMEM;
+        if (enabled && !status)
+            OSReport("[WSU Trace] %.*s\n", (int)(length - 10), name + 6);
+    }
+    return 0;
+}
+
+static int getScript(const char *path, char **data, size_t *size) {
+    const char *name = strrchr(path, '/');
+    name = name ? name + 1 : path;
+    if (!strcmp(name, "settings.coverage.txt")) {
+        *size = 2;
+        if (data) {
+            *data = strdup("on");
+            if (!*data) return -ENOMEM;
+        }
+        return 0;
+    }
+    if (!strcmp(name, "settings.auto-enter.txt")) {
+        *size = 2;
+        if (data) {
+            *data = strdup(atomic_load_explicit(&autoEnterStreetView, memory_order_relaxed) ? "on" : "no");
+            if (!*data) return -ENOMEM;
+        }
+        return 0;
+    }
+    if (!strncmp(name, "trace.", 6))
+        return traceFile(name, data, size);
+    char route[8], callback[24], args[190];
+    unsigned poll;
+    if (!parsePath(path, route, callback, args, &poll))
+        return -ENOENT;
+    OSLockMutex(&jobLock);
+    struct Job *job = NULL;
+    struct Job *slot = NULL;
+    struct Job *reclaim = NULL;
+    OSTime now = OSGetTime();
+    for (size_t i = 0; i < sizeof(jobs) / sizeof(jobs[0]); ++i) {
+        struct Job *candidate = &jobs[i];
+        if (candidate->state != JOB_FREE && strcmp(candidate->callback, callback) == 0) {
+            job = candidate;
+            break;
+        }
+        if (candidate->state == JOB_FREE) {
+            slot = candidate;
+        } else if (candidate->state == JOB_DONE) {
+            OSTime age = now - candidate->lastAccess;
+            // Keep results briefly for repeated file opens. An unread result
+            // stays available past the browser's request deadline.
+            if ((age > (OSTime) OSSecondsToTicks(20) ||
+                 (candidate->delivered && age > (OSTime) OSSecondsToTicks(1))) &&
+                (!reclaim || candidate->lastAccess < reclaim->lastAccess))
+                reclaim = candidate;
+        }
+    }
+    if (!slot) slot = reclaim;
+    if (!job && slot) {
+        free(slot->response);
+        *slot = (struct Job) {.state = JOB_QUEUED};
+        strcpy(slot->callback, callback);
+        strcpy(slot->route, route);
+        strcpy(slot->args, args);
+        job = slot;
+        OSSignalSemaphore(&jobReady[serviceLane(route)]);
+    }
+    char status[48];
+    const char *script = status;
+    bool final = false;
+    if (!job) {
+        // The script client polls again when all slots are temporarily busy.
+        snprintf(status, sizeof(status), "%s(false);", callback);
+    } else {
+        job->lastAccess = now;
+        if (job->state != JOB_DONE || poll <= job->pendingThrough) {
+            if (poll > job->pendingThrough) job->pendingThrough = poll;
+            snprintf(status, sizeof(status), "%s(false);", callback);
+        } else {
+            final = true;
+            if (job->response)
+                script = job->response;
+            else
+                snprintf(status, sizeof(status), "%s(null);", callback);
+        }
+    }
+    *size = strlen(script);
+    if (data) {
+        *data = strdup(script);
+        if (final && *data) job->delivered = true;
+    }
+    OSUnlockMutex(&jobLock);
+    return data && !*data ? -ENOMEM : 0;
+}
+
+static int deviceOpen(void *context, void *file, const char *path, int flags, uint32_t mode) {
+    (void) context;
+    (void) mode;
+    if ((flags & O_ACCMODE) != O_RDONLY) return -EACCES;
+    struct VirtualFile *out = file;
+    out->offset = 0;
+    return getScript(path, &out->bytes, &out->size);
+}
+
+static int deviceClose(void *context, void *file) {
+    (void) context;
+    struct VirtualFile *in = file;
+    free(in->bytes);
+    return 0;
+}
+
+static ssize_t deviceRead(void *context, void *file, char *output, size_t length) {
+    (void) context;
+    struct VirtualFile *in = file;
+    if (in->offset >= in->size) return 0;
+    if (length > in->size - in->offset) length = in->size - in->offset;
+    memcpy(output, in->bytes + in->offset, length);
+    in->offset += length;
+    return (ssize_t) length;
+}
+
+static int64_t deviceSeek(void *context, void *file, int64_t position, int origin) {
+    (void) context;
+    struct VirtualFile *in = file;
+    if (origin == SEEK_CUR) position += in->offset;
+    else if (origin == SEEK_END) position += in->size;
+    else if (origin != SEEK_SET) return -EINVAL;
+    if (position < 0 || position > UINT32_MAX) return -EINVAL;
+    in->offset = (size_t) position;
+    return position;
+}
+
+static int deviceStat(void *context, const char *path, CR_Stat *stat) {
+    (void) context;
+    memset(stat, 0, sizeof(*stat));
+    if (!strcmp(path, "wsudata:/") || !strcmp(path, "wsudata:") || !strcmp(path, "/")) {
+        stat->mode = S_IFDIR | 0555;
+        return 0;
+    }
+    size_t length = 0;
+    int result = getScript(path, NULL, &length);
+    stat->mode = S_IFREG | 0444;
+    stat->size = length;
+    return result;
+}
+
+static int deviceFstat(void *context, void *file, CR_Stat *stat) {
+    (void) context;
+    struct VirtualFile *in = file;
+    memset(stat, 0, sizeof(*stat));
+    stat->mode = S_IFREG | 0444;
+    stat->size = in->size;
+    return 0;
+}
+
+static const ContentRedirectionDeviceABI device = {
+    .magic = CONTENT_REDIRECTION_DEVICE_MAGIC,
+    .version = CONTENT_REDIRECTION_DEVICE_VERSION,
+    .name = "wsudata",
+    .structSize = sizeof(struct VirtualFile),
+    .open = deviceOpen,
+    .close = deviceClose,
+    .read = deviceRead,
+    .seek = deviceSeek,
+    .fstat = deviceFstat,
+    .stat = deviceStat,
+};
+
+static int runService(int argc, const char **argv) {
+    (void) argv;
+    unsigned lane = (unsigned) argc;
+    while (!atomic_load(&stopping)) {
+        OSWaitSemaphore(&jobReady[lane]);
+        if (atomic_load(&stopping)) break;
+        OSLockMutex(&jobLock);
+        struct Job *job = NULL;
+        for (size_t i = 0; i < sizeof(jobs) / sizeof(jobs[0]); ++i) {
+            if (jobs[i].state == JOB_QUEUED && serviceLane(jobs[i].route) == lane &&
+                (!job || jobs[i].lastAccess < job->lastAccess))
+                job = &jobs[i];
+        }
+        if (job) job->state = JOB_RUNNING;
+        OSUnlockMutex(&jobLock);
+        if (!job) continue;
+        struct Download body = {0};
+        OSTime started = OSGetTime();
+        bool ok = curlReady && (!strcmp(job->route, "meta") ? fetchMetadata(job->args, &body) :
+                                !strcmp(job->route, "tile") ? fetchTile(job->args, &body) :
+                                !strcmp(job->route, "thumb") ? fetchThumbnail(job->args, &body) :
+                                !strcmp(job->route, "search") ? fetchSearch(job->args, &body) :
+                                !strcmp(job->route, "weather") ? fetchLocalData(job->args, &body, false) :
+                                !strcmp(job->route, "elev") ? fetchLocalData(job->args, &body, true) :
+                                fetchMap(job->args, &body));
+        char *response = ok ? makeScript(job->callback, &body) : NULL;
+        if (WSULoggingEnabled()) {
+            if (!strcmp(job->route, "tile")) reportTile(job->args, &body, OSGetTime() - started, ok);
+            OSReport("[WSU Direct] %s %s (%u bytes)\n", job->route,
+                     response ? "ready" : "unavailable", (unsigned) body.length);
+        }
+        free(body.data);
+        OSLockMutex(&jobLock);
+        job->response = response;
+        job->state = JOB_DONE;
+        OSUnlockMutex(&jobLock);
+    }
+    return 0;
+}
+
+ON_APPLICATION_START() {
+    if (!isWiiStreetUTitle()) return;
+    OSInitMutex(&jobLock);
+    for (int i = 0; i < 2; ++i) OSInitSemaphore(&jobReady[i], 0);
+    atomic_store(&stopping, false);
+    ContentRedirectionStatus status = ContentRedirection_InitLibrary();
+    int result = -1;
+    if (status == CONTENT_REDIRECTION_RESULT_SUCCESS) {
+        status = ContentRedirection_AddDeviceABI(&device, &result);
+        deviceAdded = status == CONTENT_REDIRECTION_RESULT_SUCCESS && result >= 0;
+    }
+    if (deviceAdded) {
+        status = ContentRedirection_AddFSLayerEx(&layer, "Wii Street U data",
+                "/vol/content/app/HexagonRe_for_1.0j/wsu-direct", "wsudata:/",
+                FS_LAYER_TYPE_EX_REPLACE_DIRECTORY);
+    }
+    if (!deviceAdded || status != CONTENT_REDIRECTION_RESULT_SUCCESS) {
+        OSReport("[WSU Direct] Virtual file setup failed (%d, %d)\n", (int) status, result);
+        return;
+    }
+    curlReady = curl_global_init(CURL_GLOBAL_DEFAULT) == CURLE_OK;
+    for (int i = 0; i < 2; ++i) {
+        threadStarted[i] = OSCreateThread(&serviceThread[i], runService, i, NULL,
+                                         serviceStack[i] + sizeof(serviceStack[i]), sizeof(serviceStack[i]),
+                                         20, OS_THREAD_ATTRIB_AFFINITY_ANY);
+        if (threadStarted[i]) OSResumeThread(&serviceThread[i]);
+    }
+    OSReport("[WSU Direct] v0.4.7 mounted, Street View=%d map services=%d detailed logging=%d\n",
+             (int) threadStarted[0], (int) threadStarted[1], (int)WSULoggingEnabled());
+}
+
+ON_APPLICATION_ENDS() {
+    if (layer) {
+        ContentRedirection_RemoveFSLayer(layer);
+        layer = 0;
+    }
+    if (deviceAdded) {
+        int result;
+        ContentRedirection_RemoveDeviceABI("wsudata:", &result);
+        deviceAdded = false;
+        ContentRedirection_DeInitLibrary();
+    }
+    atomic_store(&stopping, true);
+    for (int i = 0; i < 2; ++i) {
+        if (!threadStarted[i]) continue;
+        OSSignalSemaphore(&jobReady[i]);
+        OSJoinThread(&serviceThread[i], NULL);
+        threadStarted[i] = false;
+    }
+    if (curlReady) curl_global_cleanup();
+    curlReady = false;
+    for (size_t i = 0; i < sizeof(jobs) / sizeof(jobs[0]); ++i) free(jobs[i].response);
+    memset(jobs, 0, sizeof(jobs));
+}
