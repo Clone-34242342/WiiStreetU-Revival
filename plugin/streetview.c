@@ -664,8 +664,12 @@ static int runService(int argc, const char **argv) {
     return 0;
 }
 
+void WSUInstallNativeFixes(void);
+void WSURemoveNativeFixes(void);
+
 ON_APPLICATION_START() {
     if (!isWiiStreetUTitle()) return;
+    WSUInstallNativeFixes();
     OSInitMutex(&jobLock);
     for (int i = 0; i < 2; ++i) OSInitSemaphore(&jobReady[i], 0);
     atomic_store(&stopping, false);
@@ -696,6 +700,7 @@ ON_APPLICATION_START() {
 }
 
 ON_APPLICATION_ENDS() {
+    WSURemoveNativeFixes();
     if (layer) {
         ContentRedirection_RemoveFSLayer(layer);
         layer = 0;

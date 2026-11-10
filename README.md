@@ -56,3 +56,5 @@ The direct canvas Guide renderer and native static-map JPEG export are currently
 The v0.4.10 queue fix prioritizes movement metadata and initial panorama tiles over detail downloads. It is built and tested locally; verification on a freshly loaded Wii U plugin is pending.
 
 To cache the full provider metadata and the next road connections, run `build_location_metadata.py --cache /path/to/cache --output /path/to/metadata --include-neighbors`, then pass `--location-metadata /path/to/metadata` to the installer. Linked panorama images continue to load from Google unless separately cached.
+
+The native stick/gyro handoff fix passed live Cemu WASD tests and user verification. It uses the game’s one-shot alignment reset for instant realignments. The plugin also includes the sprite-reference initialization fix, so a separate sprite test plugin is unnecessary. Hardware testing of the new combined build is pending. `patch_native.py` can patch a separate local RPL copy for Cemu after checking code signatures and checksums.

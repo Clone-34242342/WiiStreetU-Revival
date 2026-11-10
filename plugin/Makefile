@@ -10,9 +10,15 @@ LDLIBS += -L$(WUPS_ROOT)/lib -L$(WUT_ROOT)/lib -L$(DEVKITPRO)/wums/lib -lwups -l
 
 all: $(TARGET).wps
 
-$(TARGET).elf: streetview.o save-repair.o
+$(TARGET).elf: streetview.o save-repair.o native-fixes.o
 	$(CXX) $(LDFLAGS) $^ $(LDLIBS) -o $@
 
 streetview.o save-repair.o: wii-street-u-title.h
+
+native-fixes.h: ../patch_native.py ../payload/native-fixes.json
+	python3 ../patch_native.py --c-table > $@.tmp
+	mv $@.tmp $@
+
+native-fixes.o: native-fixes.h wii-street-u-title.h
 
 .PHONY: all
