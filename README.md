@@ -44,7 +44,7 @@ The same plugin recognizes all three titles.
 
 ```sh
 docker build -t wii-street-u-sdk plugin
-docker run --rm -u "$(id -u):$(id -g)" -v "$PWD/plugin:/src" wii-street-u-sdk
+docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/src" wii-street-u-sdk
 ```
 
 The build writes `plugin/WiiStreetU-Direct.wps`. A regular devkitPPC environment with WUT, WUPS, WUMS, libcurlwrapper and libcontentredirection can also build it with `make -C plugin`.
