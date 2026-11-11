@@ -10,7 +10,7 @@ Pick a download. Standard and Archive each support North America, Europe, and Ja
 | --- | --- |
 | [Standard · 549 MiB](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/sd-packs-2026-11-11/Wii-Street-U-Revival-Standard-All-Regions.zip) | Underwater panoramas and offline previews for all 96 Nintendo recommendations. Most other panoramas load online. |
 | [Archive · 880 MiB](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/sd-packs-2026-11-11/Wii-Street-U-Revival-Archive-All-Regions.zip) | Everything in Standard plus a cached arrival panorama for all 96 recommendations and all 28 documented Traveler locations. Some use replacement captures or candidate encounter locations. |
-| [Classic Python setup · 169 KiB per region](https://github.com/Littlemac123/WiiStreetU-Revival/releases/tag/v0.4.8) | The original v0.4.8 patch ZIPs. Build the SD layout with Python and your own extracted game files. |
+| Classic Python setup · 169 KiB per region<br>[North America](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/sd-packs-2026-11-11/Wii-Street-U-Revival-v0.4.8-USA.zip) · [Europe](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/sd-packs-2026-11-11/Wii-Street-U-Revival-v0.4.8-EUR.zip) · [Japan](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/sd-packs-2026-11-11/Wii-Street-U-Revival-v0.4.8-JPN.zip) | The original v0.4.8 patch ZIPs. Build the SD layout with Python and your own extracted game files. |
 
 For Standard or Archive:
 
@@ -22,7 +22,7 @@ See [offline data updates](OFFLINE-DATA.md) to add imagery separately.
 
 ## Build from local dumps
 
-The regional source ZIPs contain the Aroma plugin, patch data, and setup script. Pick the [original 169 KiB packages](https://github.com/Littlemac123/WiiStreetU-Revival/releases/tag/v0.4.8) or the [newer v0.4.13 Python packages](https://github.com/Littlemac123/WiiStreetU-Revival/releases/tag/v0.4.13). Follow the instructions included with the ZIP you choose.
+The regional source ZIPs contain the Aroma plugin, patch data, and setup script. Pick the [original 169 KiB packages](https://github.com/Littlemac123/WiiStreetU-Revival/releases/tag/sd-packs-2026-11-11) or the [newer v0.4.13 Python packages](https://github.com/Littlemac123/WiiStreetU-Revival/releases/tag/v0.4.13). Follow the instructions included with the ZIP you choose.
 
 You need Aroma with SDCafiine, an extracted **v144** copy of Wii Street U for your region, and a clean extracted **North American v96** copy for the older client scripts. The v144 release fetched those scripts from Nintendo's retired CDN. The installer uses both dumps locally.
 
@@ -88,3 +88,7 @@ The v0.4.13 native sprite-initialization and camera-alignment patches were readb
 Developer check on Linux: `python3 tests/check_native_runtime.py`. This exercises the actual native installer with mocked loader/cache APIs; it does not establish hardware cache behavior.
 
 The movement-loading script limits tile requests to three, permits one background detail fetch, and retains the original 30-second tile timeout. Canceled queued work is removed and completed tiles are reused. Run `node tests/tile_request_queue.js` and `node tests/tile_loader_cancel.js /path/to/prepared/app/js/gm/data/TileLoader.js` for the loader checks. Hardware testing of this script update is pending.
+
+## Publishing updates
+
+Build and verify all three formats from the release being published. Attach the Standard and Archive SD ZIPs and the three regional Python setup ZIPs to the same GitHub release. Build the Python packages for North America, Europe, and Japan so the small packages stay useful for debugging and updates. Update the download links after the release assets are available.
