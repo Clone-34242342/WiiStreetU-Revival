@@ -68,3 +68,7 @@ The v0.4.10 queue fix prioritizes movement metadata and initial panorama tiles o
 To cache the full provider metadata and the next road connections, run `build_location_metadata.py --cache /path/to/cache --output /path/to/metadata --include-neighbors`, then pass `--location-metadata /path/to/metadata` to the installer. Linked panorama images continue to load from Google unless separately cached.
 
 The native stick/gyro handoff fix passed a live Cemu WASD test and user verification, but jitter was subsequently reported on Wii U with v0.4.10 loaded. The v0.4.11 installer also handles SphereView loaded before plugin startup and reports patch application; a fresh hardware retest is pending. It uses the game’s one-shot alignment reset for instant realignments. The plugin also includes the sprite-reference initialization fix, so a separate sprite test plugin is unnecessary. Hardware testing of the new combined build is pending. `patch_native.py` can patch a separate local RPL copy for Cemu after checking code signatures and checksums.
+
+The v0.4.12 hardware test captured a startup fault in the installer’s `DCInvalidateRange` on protected renderer text. v0.4.13 uses the kernel-copy/flush/instruction-invalidate sequence instead. Hardware retesting remains pending; the earlier Cemu tests did not reproduce this memory-protection fault.
+
+Developer check on Linux: `python3 tests/check_native_runtime.py`. This exercises the actual native installer with mocked loader/cache APIs; it does not establish hardware cache behavior.

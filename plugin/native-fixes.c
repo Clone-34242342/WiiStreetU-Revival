@@ -6,6 +6,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
+#include <wups.h>
 #include "wii-street-u-title.h"
 
 struct WsuNativePatch {
@@ -22,6 +23,20 @@ typedef void (*KernelCopyFn)(uint32_t destination, uint32_t source, uint32_t siz
 static KernelCopyFn kernelCopy;
 static OSDynLoad_Module kernelModule;
 static bool registered;
+static void patchExportedModule(OSDynLoad_Module sphere, void *load);
+
+DECL_FUNCTION(OSDynLoad_Error, OSDynLoad_FindExport, OSDynLoad_Module module,
+              OSDynLoad_ExportType type, const char *name, void **address) {
+    OSDynLoad_Error result = real_OSDynLoad_FindExport(module, type, name, address);
+    if (result == OS_DYNLOAD_OK && type == OS_DYNLOAD_EXPORT_FUNC && name &&
+        !strcmp(name, "jsextension_load") && address && *address && kernelCopy &&
+        isWiiStreetUTitle())
+        patchExportedModule(module, *address);
+    return result;
+}
+
+WUPS_MUST_REPLACE_FOR_PROCESS(OSDynLoad_FindExport, WUPS_LOADER_LIBRARY_COREINIT,
+                              OSDynLoad_FindExport, WUPS_FP_TARGET_PROCESS_GAME);
 
 static void applyNativeFixes(uint32_t textAddr, uint32_t textSize) {
     unsigned recognized = 0;
@@ -51,7 +66,9 @@ static void applyNativeFixes(uint32_t textAddr, uint32_t textSize) {
         }
         DCFlushRange(replacement, size);
         kernelCopy(dst, src, size);
-        DCInvalidateRange(target, size);
+        // dcbi faults against this read-only text mapping on real hardware.
+        // Match FunctionPatcherModule's kernel-copy + dcbf/icbi sequence.
+        DCFlushRange(target, size);
         ICInvalidateRange(target, size);
         OSReport("[WSU Native] %s: %s at text +0x%x\n", patch->name,
                  memcmp(target, patch->replacement, size) ? "Readback failed" : "Applied",
@@ -77,22 +94,22 @@ static void onModuleLoaded(OSDynLoad_Module module, void *context,
     applyNativeFixes(info->textAddr, info->textSize);
 }
 
-static void patchAlreadyLoadedModule(void) {
-    OSDynLoad_Module sphere;
-    if (OSDynLoad_IsModuleLoaded("jsextension_ext-sphereview", &sphere) != OS_DYNLOAD_OK) {
-        OSReport("[WSU Native] Waiting for SphereView load notification.\n");
+static void patchExportedModule(OSDynLoad_Module sphere, void *load) {
+    char moduleName[256] = {0};
+    int32_t length = sizeof(moduleName);
+    if (OSDynLoad_GetModuleName(sphere, moduleName, &length) != OS_DYNLOAD_OK)
         return;
-    }
-    void *load = NULL;
-    if (OSDynLoad_FindExport(sphere, OS_DYNLOAD_EXPORT_FUNC, "jsextension_load", &load) != OS_DYNLOAD_OK || !load) {
-        OSReport("[WSU Native] Loaded SphereView has no recognized entry export.\n");
+    moduleName[sizeof(moduleName) - 1] = 0;
+    const char *name = strrchr(moduleName, '/');
+    name = name ? name + 1 : moduleName;
+    if (strcmp(name, "jsextension_ext-sphereview") &&
+        strcmp(name, "jsextension_ext-sphereview.rpl"))
         return;
-    }
     /* Both verified v96/v144 binaries export jsextension_load at text +0x1838.
        The unload export independently identifies their exact text span. Do not
        acquire an absent module: loading it early could change initialization. */
     void *unload = NULL;
-    if (OSDynLoad_FindExport(sphere, OS_DYNLOAD_EXPORT_FUNC, "jsextension_unload", &unload) != OS_DYNLOAD_OK)
+    if (real_OSDynLoad_FindExport(sphere, OS_DYNLOAD_EXPORT_FUNC, "jsextension_unload", &unload) != OS_DYNLOAD_OK)
         return;
     uintptr_t entry = (uintptr_t)load;
     if (entry < 0x1838)
@@ -107,8 +124,26 @@ static void patchAlreadyLoadedModule(void) {
         OSReport("[WSU Native] Loaded SphereView export layout is unrecognized.\n");
         return;
     }
-    OSReport("[WSU Native] Checking already loaded SphereView.\n");
+    OSReport("[WSU Native] Checking SphereView before its exported entry executes.\n");
     applyNativeFixes(base, size);
+}
+
+static void patchAlreadyLoadedModule(void) {
+    OSDynLoad_Module sphere = NULL;
+    OSDynLoad_Error status = OSDynLoad_IsModuleLoaded("jsextension_ext-sphereview", &sphere);
+    // Success may still return a null handle when the module is absent.
+    if (status != OS_DYNLOAD_OK || !sphere) {
+        OSReport("[WSU Native] Waiting for SphereView entry lookup (status 0x%x, handle %p).\n",
+                 (unsigned)status, sphere);
+        return;
+    }
+    void *load = NULL;
+    status = real_OSDynLoad_FindExport(sphere, OS_DYNLOAD_EXPORT_FUNC, "jsextension_load", &load);
+    if (status == OS_DYNLOAD_OK && load)
+        patchExportedModule(sphere, load);
+    else
+        OSReport("[WSU Native] SphereView entry lookup deferred (status 0x%x, handle %p).\n",
+                 (unsigned)status, sphere);
 }
 
 void WSUInstallNativeFixes(void) {

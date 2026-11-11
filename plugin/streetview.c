@@ -25,7 +25,7 @@
 /* Keep the installed probe's name so Wiiload replaces it in the current session. */
 WUPS_PLUGIN_NAME("Wii Street U HTTPS Probe");
 WUPS_PLUGIN_DESCRIPTION("Supplies live Street View, maps, search and weather to Wii Street U.");
-WUPS_PLUGIN_VERSION("v0.4.11");
+WUPS_PLUGIN_VERSION("v0.4.13");
 WUPS_PLUGIN_LICENSE("GPL");
 WUPS_USE_STORAGE("wii_street_u_direct");
 
@@ -695,7 +695,7 @@ ON_APPLICATION_START() {
                                          20, OS_THREAD_ATTRIB_AFFINITY_ANY);
         if (threadStarted[i]) OSResumeThread(&serviceThread[i]);
     }
-    OSReport("[WSU Direct] v0.4.11 mounted, Street View=%d map services=%d detailed logging=%d\n",
+    OSReport("[WSU Direct] v0.4.13 mounted, Street View=%d map services=%d detailed logging=%d\n",
              (int) threadStarted[0], (int) threadStarted[1], (int)WSULoggingEnabled());
 }
 
