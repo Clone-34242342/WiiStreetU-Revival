@@ -4,23 +4,29 @@ Runs the recovered Wii Street U interface on Aroma and supplies live Street View
 
 ## Wii U setup
 
-Pick a download. Standard and Archive each support North America, Europe, and Japan.
+For a fresh installation, pick Standard or Archive. All SD ZIPs support North America, Europe, and Japan.
 
 | Download | Includes |
 | --- | --- |
 | [Standard · 549 MiB](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/sd-packs-2026-11-11/Wii-Street-U-Revival-Standard-All-Regions.zip) | Underwater panoramas and offline previews for all 96 Nintendo recommendations. Most other panoramas load online. |
 | [Archive · 880 MiB](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/sd-packs-2026-11-11/Wii-Street-U-Revival-Archive-All-Regions.zip) | Everything in Standard plus a cached arrival panorama for all 96 recommendations and all 28 documented Traveler locations. Some use replacement captures or candidate encounter locations. |
-| Classic Python setup · 169 KiB per region<br>[North America](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/sd-packs-2026-11-11/Wii-Street-U-Revival-v0.4.8-USA.zip) · [Europe](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/sd-packs-2026-11-11/Wii-Street-U-Revival-v0.4.8-EUR.zip) · [Japan](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/sd-packs-2026-11-11/Wii-Street-U-Revival-v0.4.8-JPN.zip) | The original v0.4.8 patch ZIPs. Build the SD layout with Python and your own extracted game files. |
+| [Update · 2.1 MiB](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/sd-packs-2026-11-11/Wii-Street-U-Revival-Update-All-Regions.zip) | Plugin and interface files for an existing Standard or Archive installation from this release. Reuses imagery and audio on the SD card. |
 
-For Standard or Archive:
+### Install Standard or Archive
 
 1. Have Wii Street U **v144**, Aroma, and SDCafiine installed.
 2. Extract the ZIP and copy its `wiiu` folder to the root of your SD card. Merge it with the existing `wiiu` folder if prompted.
 3. Launch Wii Street U and select **Wii Street U Revival** in SDCafiine.
 
+### Update an existing SD install
+
+Close Wii Street U. Extract the Update ZIP and merge its `wiiu` folder into the SD card root, allowing matching files to be replaced. Keep the existing imagery and audio folders. This Update requires a Standard or Archive install from this release. A fresh install already has the same runtime files.
+
 See [offline data updates](OFFLINE-DATA.md) to add imagery separately.
 
-## Build from local dumps
+## Python setup for debugging
+
+Classic Python ZIPs (169 KiB each) for [North America](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/sd-packs-2026-11-11/Wii-Street-U-Revival-v0.4.8-USA.zip) · [Europe](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/sd-packs-2026-11-11/Wii-Street-U-Revival-v0.4.8-EUR.zip) · [Japan](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/sd-packs-2026-11-11/Wii-Street-U-Revival-v0.4.8-JPN.zip).
 
 The regional source ZIPs contain the Aroma plugin, patch data, and setup script. Pick the [original 169 KiB packages](https://github.com/Littlemac123/WiiStreetU-Revival/releases/tag/sd-packs-2026-11-11) or the [newer v0.4.13 Python packages](https://github.com/Littlemac123/WiiStreetU-Revival/releases/tag/v0.4.13). Follow the instructions included with the ZIP you choose.
 
@@ -91,4 +97,4 @@ The movement-loading script limits tile requests to three, permits one backgroun
 
 ## Publishing updates
 
-Build and verify all three formats from the release being published. Attach the Standard and Archive SD ZIPs and the three regional Python setup ZIPs to the same GitHub release. Build the Python packages for North America, Europe, and Japan so the small packages stay useful for debugging and updates. Update the download links after the release assets are available.
+Build and verify all three formats from the release being published. Attach Standard, Archive, the regional Python setup ZIPs, and a small SD update ZIP to the same GitHub release. State which existing installations the update supports. Include every file changed since that baseline, including new artwork or audio when required. Build the Python packages for North America, Europe, and Japan so the small packages stay useful for debugging and updates. Update the download links after the release assets are available.
