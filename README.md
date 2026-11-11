@@ -72,3 +72,5 @@ The native stick/gyro handoff fix passed a live Cemu WASD test and user verifica
 The v0.4.12 hardware test captured a startup fault in the installer’s `DCInvalidateRange` on protected renderer text. v0.4.13 uses the kernel-copy/flush/instruction-invalidate sequence instead. Hardware retesting remains pending; the earlier Cemu tests did not reproduce this memory-protection fault.
 
 Developer check on Linux: `python3 tests/check_native_runtime.py`. This exercises the actual native installer with mocked loader/cache APIs; it does not establish hardware cache behavior.
+
+The movement-loading script limits tile requests to three, permits one background detail fetch, and retains the original 30-second tile timeout. Canceled queued work is removed and completed tiles are reused. Run `node tests/tile_request_queue.js` and `node tests/tile_loader_cancel.js /path/to/prepared/app/js/gm/data/TileLoader.js` for the loader checks. Hardware testing of this script update is pending.

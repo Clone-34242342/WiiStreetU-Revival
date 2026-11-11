@@ -149,7 +149,12 @@
         var name = "wsud" + (++nextRequest);
         var script, retry, attempt = 0;
         var completed = false;
-        var timer = setTimeout(function () { finish(null); }, 12000);
+        // Nintendo's original StreetView timeout is 30 seconds. A queued
+        // native HTTPS fetch must not be declared missing after 12 seconds.
+        var timer = setTimeout(function () {
+            trace("request-timeout", [route === "tile" ? 1 : 0, attempt]);
+            finish(null);
+        }, route === "tile" ? 30000 : 12000);
         function clearScript() {
             if (script && script.parentNode) script.parentNode.removeChild(script);
         }
@@ -177,6 +182,43 @@
         global[name] = finish;
         load();
     }
+
+    var tileRequests = [], activeTileRequests = 0, activeDetailRequests = 0;
+    function pumpTileRequests() {
+        while (activeTileRequests < 3) {
+            var selected = -1;
+            for (var i = 0; i < tileRequests.length; ++i) {
+                var candidate = tileRequests[i];
+                if (candidate.detail && activeDetailRequests >= 1) continue;
+                if (selected < 0 || (!candidate.detail && tileRequests[selected].detail)) selected = i;
+            }
+            if (selected < 0) return;
+            startTileRequest(tileRequests.splice(selected, 1)[0]);
+        }
+    }
+    function startTileRequest(job) {
+        job.started = true;
+        ++activeTileRequests;
+        if (job.detail) ++activeDetailRequests;
+        request("tile", job.key, function (value) {
+            --activeTileRequests;
+            if (job.detail) --activeDetailRequests;
+            job.callback(value);
+            pumpTileRequests();
+        });
+    }
+    function queueTileRequest(key, detail, callback) {
+        var job = {key: key, detail: detail, callback: callback, started: false};
+        tileRequests.push(job);
+        pumpTileRequests();
+        return function () {
+            if (job.started) return false;
+            var index = tileRequests.indexOf(job);
+            if (index >= 0) tileRequests.splice(index, 1);
+            return true;
+        };
+    }
+    trace("tile-queue-settings", [3, 1, 30000]);
 
     function parameter(url, name) {
         var field = new RegExp("[?&]" + name + "=([^&]+)").exec(url);
@@ -438,24 +480,31 @@
             setTimeout(function () { callback(cached); }, 0);
             return;
         }
-        if (pendingTiles[key]) {
-            pendingTiles[key].push(callback);
-            return;
+        var pending = pendingTiles[key];
+        var waiter = {callback: callback};
+        if (!pending) {
+            pending = pendingTiles[key] = {waiting: [], cancel: null};
         }
-        pendingTiles[key] = [callback];
-        request("tile", key, function (value) {
-            var waiting = pendingTiles[key];
-            delete pendingTiles[key];
+        pending.waiting.push(waiter);
+        if (!pending.cancel) pending.cancel = queueTileRequest(key, tile[1] > 2, function (value) {
+            var waiting = pending.waiting;
+            if (pendingTiles[key] === pending) delete pendingTiles[key];
             var image = value ? "data:image/jpeg;base64," + value : null;
             if (image) {
                 recentTiles[key] = image;
                 tileOrder.push(key);
                 if (tileOrder.length > 24) delete recentTiles[tileOrder.shift()];
             }
-            waiting.forEach(function (notify) {
-                setTimeout(function () { notify(image); }, 0);
+            waiting.forEach(function (entry) {
+                setTimeout(function () { if (entry.callback) entry.callback(image); }, 0);
             });
         });
+        return function () {
+            waiter.callback = null;
+            var remaining = pending.waiting.some(function (entry) { return entry.callback !== null; });
+            if (!remaining && pending.cancel && pending.cancel() && pendingTiles[key] === pending)
+                delete pendingTiles[key];
+        };
     };
 
     function decodeJson(value) {

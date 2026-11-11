@@ -347,12 +347,12 @@
   },
   "js/gm/data/TileLoader.js": {
     "input_sha256": "1e7af5aa99cb221745b28b227a703b6f90bfba64b00287e5b332bd2afbf32337",
-    "output_sha256": "52d255059e6ab0cf60edf6dc768bcba13a8ae33152f638b67ff0469b5ccf3b62",
+    "output_sha256": "8df6cb9ba6b0c8f609ed730100860a447c1a76ef3face30f1890f4d879099dd8",
     "edits": [
       [
         414,
         414,
-        "\nvar nextImageRequest = 0;\nvar generation = 0;\n"
+        "\nvar nextImageRequest = 0;\nvar generation = 0;\nvar pendingDownloads = {};\n"
       ],
       [
         2053,
@@ -426,13 +426,38 @@
       ],
       [
         2127,
-        2195,
+        2128,
+        ";\n    "
+      ],
+      [
+        2135,
+        2147,
+        ""
+      ],
+      [
+        2151,
+        2151,
+        "Tile"
+      ],
+      [
+        2152,
+        2152,
+        "tile, "
+      ],
+      [
+        2161,
+        2189,
+        " "
+      ],
+      [
+        2193,
+        2194,
         ""
       ],
       [
         2196,
         2196,
-        "\n    _self._loadTile(tile, tile.url, null);\n    "
+        "\n    "
       ],
       [
         2208,
@@ -496,8 +521,13 @@
       ],
       [
         2268,
+        2268,
+        ";\n    if (pendingDownloads[tile.loaderKey]) {\n        pendingDownloads[tile.loaderKey]();\n        delete pendingDownloads[tile.loaderKey];\n    "
+      ],
+      [
         2269,
-        ";\n    "
+        2269,
+        "\n    "
       ],
       [
         2300,
@@ -542,7 +572,7 @@
       [
         2332,
         2332,
-        "\n    generation++;\n    "
+        "\n    generation++;\n    Object.keys(pendingDownloads).forEach(function (key) { pendingDownloads[key](); });\n    pendingDownloads = {};\n    "
       ],
       [
         2362,
@@ -587,97 +617,67 @@
       [
         2402,
         2402,
-        "\n    _self.cancel("
+        "\n    _self.cancel(tile);\n    "
       ],
       [
-        2406,
-        2414,
-        ")"
+        2410,
+        2410,
+        " "
+      ],
+      [
+        2411,
+        2411,
+        " "
       ],
       [
         2415,
-        2416,
-        "\n    tile.url = url;\n    // Different tiles can have the same JPEG bytes. Track each decode "
+        2415,
+        "\n    // Different tiles can have the same JPEG bytes. Track each decode separately.\n    var key = \"tile-\" + (++nextImageRequest);\n    var requestGeneration = generation;\n    tile.loaderKey = key;\n    function decode(data) {\n        delete pendingDownloads[key];\n        if (tile.loaderKey !== key || requestGeneration !== generation) return;\n        if (!data) {\n            _self._dispatchErrorEvent(tile, url, tag);\n            return;\n        }\n        tile.url = data;\n        "
       ],
       [
-        2418,
-        2418,
-        "parate"
+        2439,
+        2442,
+        "data"
       ],
       [
-        2419,
-        2420,
-        "y"
+        2443,
+        2443,
+        " "
       ],
       [
-        2421,
-        2422,
-        "\n    var key = \"t"
-      ],
-      [
-        2423,
-        2423,
-        "le-\" + (++nextI"
-      ],
-      [
-        2427,
-        2428,
-        "Request);\n    var requestGeneration = generation;\n    tile.l"
-      ],
-      [
-        2433,
-        2435,
-        "Key = key;\n    functi"
-      ],
-      [
-        2436,
-        2436,
-        "n decode(d"
-      ],
-      [
-        2437,
-        2446,
-        "t"
-      ],
-      [
-        2447,
         2456,
-        ") "
+        2456,
+        "\n            "
       ],
       [
-        2457,
-        2457,
-        "\n        if ("
-      ],
-      [
-        2461,
         2462,
-        ".loaderKey !== key || requestGeneration !== generation) return;\n        if (!data) {\n            _self._dispatchErrorEvent("
+        2462,
+        " "
       ],
       [
         2467,
         2467,
-        " url, "
+        " "
       ],
       [
-        2470,
         2471,
-        ");\n            re"
+        2471,
+        " "
       ],
       [
-        2472,
         2474,
-        "urn;\n        "
+        2474,
+        ", key: key, generation: requestGeneration"
       ],
       [
         2475,
         2475,
-        "\n        tile.url = data;\n        _self._imageLoader.load(data, \"image/jpeg\",\n            {tile: tile, tag: tag, key: key, generation: requestGeneration}, key"
+        ", key"
       ],
       [
         2476,
         2476,
-        ";\n    }\n    if (url.indexOf(\"data:\") === 0) decode(url);\n    else WSU_ORIGINAL.image(url, decode);\n"
+        ";\n    }\n    if (url.indexOf(\"data:\") === 0) decode(url);\n    else {\n        var cancel = WSU_ORIGINAL.image(url, decode);\n        if (typeof cancel === \"function\") pendingDownloads[key] = cancel;\n    }\n"
       ],
       [
         2478,
