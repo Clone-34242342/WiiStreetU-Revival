@@ -58,8 +58,9 @@ def bearing(a, b):
 
 def metadata(pano_id, raw_output=None):
     # Match the metadata request used by the working Wii U and Cemu transports.
+    provider_type = 10 if pano_id.startswith(("AF1Q", "CIHM")) else 2
     response = get("https://www.google.com/maps/photometa/v1?authuser=0&hl=en&gl=en&pb="
-                   "!1m4!1smaps_sv.tactile!11m2!2m1!1b1!2m2!1sen!2sen!3m3!1m2!1e2!2s" + pano_id +
+                   "!1m4!1smaps_sv.tactile!11m2!2m1!1b1!2m2!1sen!2sen!3m3!1m2!1e" + str(provider_type) + "!2s" + pano_id +
                    "!4m54!1e1!1e2!1e3!1e4!1e5!1e6!1e8!1e12!2m1!1e1!4m1!1i48!5m0!6m0!9m36"
                    "!1m3!1e2!2b1!3e2!1m3!1e2!2b0!3e3!1m3!1e3!2b1!3e2!1m3!1e3!2b0!3e3"
                    "!1m3!1e8!2b0!3e3!1m3!1e1!2b0!3e3!1m3!1e4!2b0!3e3!1m3!1e10!2b1!3e2"
@@ -85,9 +86,15 @@ def metadata_nearby(lat, lng):
 def metadata_scene(pano, pano_id):
     sizes = field(pano, 2, 3, 0)
     point = coordinates(field(pano, 5, 0, 1, 0))
-    if field(pano, 1, 1) != pano_id or not sizes or None in point:
+    resolved = field(pano, 1, 1)
+    photo_size = field(pano, 2, 2) if field(pano, 1, 0) == 10 else None
+    photo = (isinstance(resolved, str) and ID.fullmatch(resolved) and
+             isinstance(photo_size, list) and len(photo_size) == 2 and
+             all(isinstance(n, int) and 0 < n <= 32768 for n in photo_size) and
+             photo_size[1] == 2 * photo_size[0])
+    if ((resolved != pano_id and not photo) or (not sizes and not photo) or None in point):
         raise ValueError("no panorama metadata")
-    height, width = sizes[min(5, len(sizes) - 1)][0]
+    height, width = photo_size if photo else sizes[min(5, len(sizes) - 1)][0]
     tw, th = field(pano, 2, 3, 1, default=[512, 512])
     if (tw, th) != (512, 512):
         raise ValueError("unsupported tile size")
@@ -107,7 +114,7 @@ def metadata_scene(pano, pano_id):
             yaw = bearing(point, destination)
         links.append({"panoId": target, "yawDeg": yaw % 360, "scene": 0, "description": ""})
     date = field(pano, 6, 7)
-    return {
+    scene = {
         "Location": {"panoId": pano_id, "lat": point[0], "lng": point[1],
                      "description": field(pano, 5, 0, 12, 0, 0, 0, 2, 0, default=""),
                      "region": "", "country": ""},
@@ -128,6 +135,14 @@ def metadata_scene(pano, pano_id):
             for neighbor in neighbors
             if isinstance(target := field(neighbor, 0, 1, default=""), str) and ID.fullmatch(target)},
     }
+    if photo:
+        owner = field(pano, 4, 1, 0, 0, 0)
+        if isinstance(owner, str) and owner:
+            scene["Data"]["copyright"] = "© " + owner
+        scene["sourcePhoto"] = {"id": resolved, "requestedId": pano_id,
+                                "url": "https://lh3.googleusercontent.com/p/" + resolved + "=s0",
+                                "width": width, "height": height}
+    return scene
 
 
 def jpeg(raw, size=None):
@@ -210,6 +225,25 @@ def capture(out, key, row, spot, wayback_pack, archive, google, google_denied):
             pano_id = scene["Location"]["panoId"]
             scene["Data"]["scene"] = spot["scene"]
             scene["Location"]["description"] = spot["name"].replace("\n", " / ")
+            if scene.get("sourcePhoto"):
+                # Old Google Street View IDs can now resolve to complete photo
+                # spheres instead of the former tile service. Preserve the
+                # provider's coordinates/links and derive only the local tiles.
+                from build_heron_reef import render_tiles
+                photo = scene["sourcePhoto"]
+                raw = get(photo["url"])
+                with Image.open(BytesIO(raw)) as image:
+                    image.load()
+                    if image.size != (photo["width"], photo["height"]):
+                        raise ValueError("resolved photo dimensions differ from provider metadata")
+                    render_tiles(image, folder, {"id": pano_id,
+                                 "view": spot["yawsv"], "pitch": spot["pitch"],
+                                 "heading": scene["Projection"]["pano_yaw_deg"]})
+                scene["Data"].update(image_width=4096, image_height=2048)
+                scene["cacheKey"] = key
+                return key, {"status": "google-photo", "panorama": pano_id,
+                             "resolved_photo": photo["id"], "source_url": photo["url"],
+                             "date": scene["Data"]["image_date"], "links": len(scene["Links"])}, scene
             params = {"cb_client": "maps_sv.tactile", "panoid": pano_id}
             thumbnail = get(PIXELS + "thumbnail", dict(params, w=240, h=190,
                                                         yaw=spot["yawsv"], pitch=spot["pitch"]))

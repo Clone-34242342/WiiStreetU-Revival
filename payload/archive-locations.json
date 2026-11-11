@@ -1068,11 +1068,15 @@
       "lat": 9.085247,
       "lng": 123.272411,
       "google_survey": {
-        "original": null,
+        "original": [
+          "LlWBCazw4YZXBkEB7WXVqw",
+          "2012-09"
+        ],
         "verified_period_alternative": null,
         "default": null
       },
-      "recovered_offline": false
+      "recovered_offline": false,
+      "recovery_note": "Original Nintendo panorama ID resolves through Google photometa to AF1QipNkGw_hogdJ0awG9-wEre5gQDIjUKnzyzGeS4e8; complete 13312x6656 photo sphere downloaded and reviewed."
     },
     "S051": {
       "name": "日本 · 石川 兼六園",
@@ -1831,10 +1835,14 @@
       "lng": -157.695598,
       "google_survey": {
         "original": null,
-        "verified_period_alternative": null,
+        "verified_period_alternative": [
+          "N294HKuMZDwmnXOTadDJHA",
+          "2012-09"
+        ],
         "default": null
       },
-      "recovered_offline": false
+      "recovered_offline": false,
+      "recovery_note": "Original ID remains unavailable. Full September 2012 Underwater Earth photo sphere recovered about 33 m south, at 21.26930373545888,-157.6955900606349. This is a nearby historical alternative, not a verified exact replacement."
     },
     "S027": {
       "name": "デンマーク · コペンハーゲン港",

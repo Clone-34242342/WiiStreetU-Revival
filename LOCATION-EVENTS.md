@@ -30,7 +30,7 @@ The separate survey dive includes 52 positions along roughly 820 metres of Catli
 
 ## Recommendation catalog
 
-The local offline cache currently covers 94 of Nintendo's 96 recommendations. Ninety-three were downloaded from Google, including 85 captures dated before September 2013. The recovered Heron turtle supplies the remaining cached location. Each of the 93 Google captures has complete level-2 and level-3 tiles and separate 240×190 GamePad and 340×251 TV previews. The reef pack also supplies both preview sizes. Apo Island (S049) and Hanauma Bay (S113) remain unresolved. The other documented traveler locations are still pending offline preservation.
+The local cache now supplies an arrival image for all 96 Nintendo recommendations: 95 Google panoramas plus the separately recovered original Heron turtle. This includes a nearby historical alternative for Hanauma Bay, not its verified exact original viewpoint. Eighty-seven of the 95 Google captures are dated before September 2013. All have level-2/3 tiles and separate 240×190 GamePad and 340×251 TV previews. Another 27 Google panoramas and the shared Heron turtle cover all 28 documented traveler arrival locations; encounter definitions and stamp unlocks remain separate restoration work. These are locally preserved surviving Google files, not recovered Internet Archive snapshots.
 
 These downloads came from surviving Google and survey sources. The checked Internet Archive snapshots have not yet yielded a complete panorama. A retry of 186 exact tile queries produced 40 empty index results and 146 connection timeouts. The timeouts leave those queries unresolved.
 
@@ -74,7 +74,7 @@ Google Earth Web also reported “No Street View data is available here” when 
 | S045 | London · United Kingdom | `CROWED_CAR` | 0 | `hb0rAiLQzIHf_PQfHvtunw` | Alternative · 2012-05 · `14bZhpovYB9zZ3yrwYLUhg` | 2012-05 |
 | S046 | Saint Basil's Cathedral, Moscow · Russia | `CHURCH` | 0 | `ZG55U4IG1dlPro_Kf_Eq-g` | Original · 2011-11 | 2014-09 |
 | S048 | Kotoku-in, Kanagawa · Japan | `SHIRNE` | 0 | `pcRdnpicolSC-zlEdu8gzA` | Original · 2010-09 | 2010-09 |
-| S049 | Apo Island · The Philippines | `IN_THE_SEA` | 1 | `LlWBCazw4YZXBkEB7WXVqw` | Unavailable | — |
+| S049 | Apo Island · The Philippines | `IN_THE_SEA` | 1 | `LlWBCazw4YZXBkEB7WXVqw` | Recovered via original ID; full 13312×6656 Google photo sphere | 2012-09 |
 | S050 | Prague Castle · Czech Republic | `CROWED` | 0 | `TzKlpa8Y_XGmyTLcu_a09w` | Original · 2009-10 | 2024-09 |
 | S051 | Kenroku-en, Ishikawa · Japan | `GRASS_WIND` | 0 | `4Y1ifaOBFNeDZSWUgYpXiQ` | Original · 2011-08 | 2016-04 |
 | S053 | Berlin · Germany | `CROWED` | 0 | `bksAwx7KAqzXSs82isEa3A` | Unavailable | 2022-07 |
@@ -122,7 +122,7 @@ Google Earth Web also reported “No Street View data is available here” when 
 | S105 | The Grand Canyon, Arizona · United States | `GRASS_WIND` | 0 | `RcFvKdK1t79uFxoLRNvy8A` | Original · 2012-10 | 2012-10 |
 | S108 | Google Data Center, North Carolina · United States | `CALL_BELL` | 1 | `oCJRD4a1rZIgwZXh3ay1tw` | Unavailable | 2012-07 |
 | S109 | Tallinn · Estonia | `CROWED` | 0 | `dFXoEoScIUZYSJtfF1-17A` | Original · 2011-07 | 2026-04 |
-| S113 | Hanauma Bay, Hawaii · United States | `IN_THE_SEA` | 1 | `_HKq3kJG3NNXV9ElI9J8Wg&cbp` | Unavailable | — |
+| S113 | Hanauma Bay, Hawaii · United States | `IN_THE_SEA` | 1 | `_HKq3kJG3NNXV9ElI9J8Wg&cbp` | Original unavailable; full historical alternative `N294HKuMZDwmnXOTadDJHA`, about 33 m south | 2012-09 |
 | S114 | Shinhotaka Ropeway, Gifu · Japan | `WIND` | 1 | `2kRMWk6wnIKm7C0VMpewDw` | Original · 2012-09 | 2012-09 |
 | S115 | Awa Dance Festival, Tokushima · Japan | `CROWED` | 0 | `hDjxaJe51_aJNnh-lREfMg` | Original · 2011-08 | 2011-08 |
 | S116 | Aconcagua · Argentina | `WIND` | 1 | `WiOO5sMwQg_uQr0ETre3KQ` | Original · 2013-02 | 2013-02 |
@@ -138,3 +138,7 @@ Google Earth Web also reported “No Street View data is available here” when 
 | S135 | Budapest · Hungary | `LAKE` | 0 | `pClM3NeKd9-zVNSqpRqeEw&cbp` | Alternative · 2012-03 · `bQW6MuL9XUm8yrFVmU7bag` | 2021-03 |
 | S136 | Yakushima, Kagoshima · Japan | `LEAF` | 0 | `Ka0HdNaIdFPOVjXspJNEIg` | Original · 2013-02 | 2013-02 |
 | S137 | Ryougoku Sumo Hall, Tokyo · Japan | `CROWED` | 0 | `_0HFOQNh9IrnGKPXLKvJ5A` | Original · 2012-12 | 2012-12 |
+
+### Original underwater ID migration
+
+The original Apo Island ID resolves in Google photometa to `AF1QipNkGw_hogdJ0awG9-wEre5gQDIjUKnzyzGeS4e8`. Google still serves its full 13312×6656 photo sphere, with a September 12, 2012 capture date. The cache builder now handles this photo response rather than rejecting its different identifier and absent old tile-size array. Hanauma’s nearby alternative resolves to `AF1QipMzht6GV_L13d1RbqvYAKpPJYlXZzfV5BEn8rXK`; the original Nintendo ID still returns no usable image. Both downloaded spheres were visually reviewed without the Heron transect’s triangular mask. This does not establish a clean copy of the separate Heron transect scenes.
