@@ -23,29 +23,23 @@ static KernelCopyFn kernelCopy;
 static OSDynLoad_Module kernelModule;
 static bool registered;
 
-static void onModuleLoaded(OSDynLoad_Module module, void *context,
-                           OSDynLoad_NotifyReason reason, OSDynLoad_NotifyData *info) {
-    (void)module;
-    (void)context;
-    if (reason != OS_DYNLOAD_NOTIFY_LOADED || !info || !info->name || !info->textAddr)
-        return;
-    const char *name = strrchr(info->name, '/');
-    name = name ? name + 1 : info->name;
-    if (strcmp(name, "jsextension_ext-sphereview") &&
-        strcmp(name, "jsextension_ext-sphereview.rpl"))
-        return;
-
+static void applyNativeFixes(uint32_t textAddr, uint32_t textSize) {
+    unsigned recognized = 0;
     for (size_t i = 0; i < sizeof(wsuNativePatches) / sizeof(wsuNativePatches[0]); ++i) {
         const struct WsuNativePatch *patch = &wsuNativePatches[i];
         const uint32_t size = patch->words * sizeof(uint32_t);
-        if (patch->offset > info->textSize || size > info->textSize - patch->offset)
+        if (patch->offset > textSize || size > textSize - patch->offset)
             continue;
-        uint32_t address = info->textAddr + patch->offset;
+        uint32_t address = textAddr + patch->offset;
         void *target = (void *)(uintptr_t)address;
-        if (!memcmp(target, patch->replacement, size))
+        if (!memcmp(target, patch->replacement, size)) {
+            ++recognized;
+            OSReport("[WSU Native] %s: Already applied at text +0x%x\n", patch->name, patch->offset);
             continue;
+        }
         if (memcmp(target, patch->original, size))
             continue;
+        ++recognized;
         _Alignas(64) uint32_t replacement[37];
         memcpy(replacement, patch->replacement, size);
         uint32_t dst = OSEffectiveToPhysical(address);
@@ -63,7 +57,58 @@ static void onModuleLoaded(OSDynLoad_Module module, void *context,
                  memcmp(target, patch->replacement, size) ? "Readback failed" : "Applied",
                  patch->offset);
     }
+    if (recognized != 2)
+        OSReport("[WSU Native] Recognized %u of 2 fixes at text 0x%x size 0x%x.\n",
+                 recognized, textAddr, textSize);
+}
 
+static void onModuleLoaded(OSDynLoad_Module module, void *context,
+                           OSDynLoad_NotifyReason reason, OSDynLoad_NotifyData *info) {
+    (void)module;
+    (void)context;
+    if (reason != OS_DYNLOAD_NOTIFY_LOADED || !info || !info->name || !info->textAddr)
+        return;
+    const char *name = strrchr(info->name, '/');
+    name = name ? name + 1 : info->name;
+    if (strcmp(name, "jsextension_ext-sphereview") &&
+        strcmp(name, "jsextension_ext-sphereview.rpl"))
+        return;
+    OSReport("[WSU Native] SphereView load notification: %s\n", name);
+    applyNativeFixes(info->textAddr, info->textSize);
+}
+
+static void patchAlreadyLoadedModule(void) {
+    OSDynLoad_Module sphere;
+    if (OSDynLoad_IsModuleLoaded("jsextension_ext-sphereview", &sphere) != OS_DYNLOAD_OK) {
+        OSReport("[WSU Native] Waiting for SphereView load notification.\n");
+        return;
+    }
+    void *load = NULL;
+    if (OSDynLoad_FindExport(sphere, OS_DYNLOAD_EXPORT_FUNC, "jsextension_load", &load) != OS_DYNLOAD_OK || !load) {
+        OSReport("[WSU Native] Loaded SphereView has no recognized entry export.\n");
+        return;
+    }
+    /* Both verified v96/v144 binaries export jsextension_load at text +0x1838.
+       The unload export independently identifies their exact text span. Do not
+       acquire an absent module: loading it early could change initialization. */
+    void *unload = NULL;
+    if (OSDynLoad_FindExport(sphere, OS_DYNLOAD_EXPORT_FUNC, "jsextension_unload", &unload) != OS_DYNLOAD_OK)
+        return;
+    uintptr_t entry = (uintptr_t)load;
+    if (entry < 0x1838)
+        return;
+    uint32_t base = (uint32_t)(entry - 0x1838);
+    uint32_t size;
+    if ((uintptr_t)unload == (uintptr_t)base + 0x19b8)
+        size = 0x1f214;
+    else if ((uintptr_t)unload == (uintptr_t)base + 0x1994)
+        size = 0x1f97c;
+    else {
+        OSReport("[WSU Native] Loaded SphereView export layout is unrecognized.\n");
+        return;
+    }
+    OSReport("[WSU Native] Checking already loaded SphereView.\n");
+    applyNativeFixes(base, size);
 }
 
 void WSUInstallNativeFixes(void) {
@@ -80,6 +125,7 @@ void WSUInstallNativeFixes(void) {
     registered = OSDynLoad_AddNotifyCallback(onModuleLoaded, NULL) == OS_DYNLOAD_OK;
     if (!registered)
         OSReport("[WSU Native] Could not subscribe to module loads.\n");
+    patchAlreadyLoadedModule();
 }
 
 void WSURemoveNativeFixes(void) {
