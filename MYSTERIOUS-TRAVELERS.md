@@ -4,11 +4,11 @@ Two player guides record the same 28 numbered destinations. A player in the arch
 
 ## Locations and panorama evidence
 
-The coordinates are the player-reported search targets. The panorama column records the closest period candidate found in Google's metadata or identified in a period source. Its distance is from the reported target. Every candidate marked with a date returned a nonblack Google JPEG at zoom 1, tile (0,0), on November 10, 2026. This establishes imagery availability. Nintendo's exact panorama attachment, sprite variant and orientation still need evidence for individual encounters. The panorama ID for #1 is separately confirmed by Nintendo's original recommendation data and Google's 2012 announcement. Google returned a solid black tile and thumbnail for it.
+The coordinates are the player-reported search targets. The panorama column records the closest period candidate found in Google's metadata or identified in a period source. Its distance is from the reported target. Every candidate marked with a date returned a nonblack Google JPEG at zoom 1, tile (0,0), on November 10, 2026. This establishes imagery availability. Nintendo's exact panorama attachment, sprite variant and orientation still need evidence for individual encounters. The panorama ID for #1 is separately confirmed by Nintendo's original recommendation data and Google's 2012 announcement. Its old tile endpoint returned black placeholders, but the complete original turtle photo sphere has since been recovered through Google Arts & Culture. The offline cache preserves this image; its traveler encounter definition is still missing.
 
 | Secret | Location | Search latitude, longitude | Candidate panorama ID | Date / offset |
 | --- | --- | --- | --- | --- |
-| 1 | Heron Island, Great Barrier Reef, Australia | `-23.442896, 151.906584` | `CWskcsTEZBNXaD8gG-zATA` | Original ID / black placeholder |
+| 1 | Heron Island, Great Barrier Reef, Australia | `-23.442896, 151.906584` | `CWskcsTEZBNXaD8gG-zATA` | Original ID / recovered full 2012 turtle panorama |
 | 2 | Nintendo headquarters area, Kyoto, Japan | `34.969327, 135.757025` | `xWGAfuKTXJXCiUc7076wZg` | 2010-02 / 1.1 m |
 | 3 | Half Moon Island, Livingston Island area, Antarctica | `-62.595740, -59.901784` | `wh0K3pUCdcbN3F9yFSx8aw` | 2010-01 / 0.0 m |
 | 4 | Times Square, New York, United States | `40.758609, -73.985070` | `q4u43g5DOOy9iu8twF8o_w` | 2011-08 / 4.9 m |

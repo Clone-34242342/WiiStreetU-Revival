@@ -30,6 +30,16 @@ Add `--recommendation-cache /path/to/cache` to the installer to load cached prev
 
 `build_recommend_cache.py` accepts a tiled `--wayback-pack` with capture dates and an Archive.org replay URL per scene. It selects verified imagery from before September 18, 2013 first. The `--google-fallback` option is for imagery you are authorized to store offline. Use `--resume` to retain complete scenes and retry missing locations. The generated report records which scenes could be included. Add `--include-travelers` to cache arrival imagery at the 28 documented traveler positions as well. This does not restore their missing encounter definitions or add recommendation cards.
 
+### Full and smaller local data bundles
+
+From the current source checkout, run:
+
+```sh
+python3 build_offline_bundle.py --reef /path/to/heron-reef --cache /path/to/cache --metadata /path/to/metadata --output ./offline-bundles
+```
+
+The full bundle retains all preserved arrivals. The essential bundle keeps the reef pack, Apo Island and the historical Hanauma alternative, plus GamePad/TV previews for the other recommendations. Use the current source installer for its preview-only TV support. Add `--essential-scene Sxxx` to retain another known unavailable location. These bundles are created locally and contain surviving Google/survey files; they are not complete Internet Archive recoveries.
+
 | Region | Title ID |
 | --- | --- |
 | Japan | `000500001012D300` |

@@ -226,6 +226,11 @@ def install_recommendation_cache(app, pack):
             "src": f"recommendation-cache/previews/{key}.jpg",
             "positions": [[spot["lat"], spot["lng"]], [spot["latsv"], spot["lngsv"]]],
         }
+        if cache["previews"][key].get("tv"):
+            television = pack / "previews" / f"{key}-tv.jpg"
+            if not television.is_file():
+                raise ValueError(f"Missing cached television preview {key}.")
+            previews[spot["panoidsv"].split("&")[0]]["tv"] = f"recommendation-cache/previews/{key}-tv.jpg"
     if not entries and not previews:
         return
     local = app / "recommendation-cache"
@@ -234,6 +239,8 @@ def install_recommendation_cache(app, pack):
     for key in cache.get("previews", {}):
         (local / "previews").mkdir(parents=True, exist_ok=True)
         shutil.copyfile(pack / "previews" / f"{key}.jpg", local / "previews" / f"{key}.jpg")
+        if cache["previews"][key].get("tv"):
+            shutil.copyfile(pack / "previews" / f"{key}-tv.jpg", local / "previews" / f"{key}-tv.jpg")
     (local / "scenes.js").write_text(
         "window.WSU_RECOMMENDATION_CACHE = " + json.dumps(entries, separators=(",", ":")) + ";\n" +
         "window.WSU_RECOMMENDATION_PREVIEWS = " + json.dumps(previews, separators=(",", ":")) + ";\n",
