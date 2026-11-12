@@ -10,6 +10,7 @@ import re
 import shutil
 from tempfile import TemporaryDirectory
 from xml.etree import ElementTree
+from zipfile import BadZipFile, ZipFile
 
 
 ROOT = Path(__file__).resolve().parent
@@ -26,7 +27,20 @@ REGIONAL_ART = (
     "img/init/001-00_bg_tv_01.png",
     "img/init/001-00_logo_gamePad_01.png",
     "img/init/001-00_logo_tv_01.png",
+    "img/common/drc_btn_map_back.png",
+    "img/common/drc_btn_rootSearch_4.png",
+    "img/common/drc_btn_rootMenu_1.png",
+    "img/pause/pause_sprite.png",
     "img/title/tv_logo_title_01.png",
+    "img/title/tv_img_title_01.png",
+    "img/title/tv_btn_title_01.png",
+    "img/title/drc_btn_title_01.png",
+    "img/title/drc_btn_title_02.png",
+    "img/title/drc_btn_title_06.png",
+    "img/title/drc_btn_title_03.png",
+    "img/title/drc_btn_title_04.png",
+    "img/title/drc_bg_title_01.png",
+    "img/slideshow/drc_btn_slideshow_1.png",
     "img/sprite/chara/10_sky_camera.png",
     "img/sprite/stamp/10_sky_camera_stamp.png",
 )
@@ -91,6 +105,38 @@ def insert_once(path, anchor, replacement):
     path.write_bytes(content.replace(anchor, replacement))
 
 
+def install_map_tap(app):
+    drag = app / "js/gm/util/MapDragLayer.js"
+    insert_once(drag, b"var downX=0;var downY=0;", b"var downX=0,downY=0,startX=0,startY=0,tap=true;")
+    insert_once(drag, b"downX=e.clientX;downY=e.clientY;downFlag=true;_self._dispatchDragStartEvent",
+                b"startX=downX=e.clientX;startY=downY=e.clientY;downFlag=true;tap=true;_self._dispatchDragStartEvent")
+    insert_once(drag, b"var x=e.clientX-downX;var y=e.clientY-downY;",
+                b"var x=e.clientX-downX;var y=e.clientY-downY;"
+                b"if(Math.abs(e.clientX-startX)>8||Math.abs(e.clientY-startY)>8)tap=false;"
+                b"if(tap)return;")
+    insert_once(drag, b"_self._dispatchDragEndEvent(0,0)",
+                b"_self._dispatchDragEndEvent(e.clientX,e.clientY,tap&&"
+                b"Math.abs(e.clientX-startX)<=8&&Math.abs(e.clientY-startY)<=8)")
+    insert_once(drag, b'this._dispatchDragEndEvent=function(x,y){var event={type:"dragend",target:_self,x:x,y:y}',
+                b'this._dispatchDragEndEvent=function(x,y,tap){var event={type:"dragend",target:_self,x:x,y:y,tap:tap}')
+    view = app / "js/gm/views/MapViewModel.js"
+    anchor = b"_self._removeMoveFlag(_self._enumMoveFlag.DRAG)};this.createMap="
+    insert_once(view, anchor, b"""_self._removeMoveFlag(_self._enumMoveFlag.DRAG);
+    if(!e.tap||_self._xFlag!==0||(_self._isTrainingMode&&!_self._isMirrorMode))return;
+    var model=_self._maps.gp, map=model.getMap(), rect=map.getDiv().getBoundingClientRect();
+    var point=new google.maps.Point(e.x-rect.left,e.y-rect.top);
+    if(point.x<0||point.y<0||point.x>=rect.width||point.y>=rect.height)return;
+    var center=map.projection().fromContainerPixelToLatLng(point);
+    // Search twice the usual pixel radius when the player taps a point.
+    _self._previewZoomLevel=Math.max(2,model.getZoom()-1);
+    if(window.WSU_TRACE)window.WSU_TRACE.event("map-tap",[point.x,point.y,model.getZoom(),_self._previewZoomLevel]);
+    _self._scrollTime=Math.max(1,_self._scrollTime);
+    _self._isMoved=true;
+    if(model.getCenter().equals(center))model.loadPlaceData(_self._previewZoomLevel);
+    else model.setCenter(center);
+};this.createMap=""")
+
+
 def install_traveler_hooks(app):
     street_view = app / "js/gm/views/SvViewModel.js"
     for anchor, addition in (
@@ -104,7 +150,623 @@ def install_traveler_hooks(app):
         insert_once(street_view, anchor, anchor + addition)
     pause_menu = app / "js/gm/views/PauseMenuViewModel.js"
     anchor = b"this._onShow=function(display){"
-    insert_once(pause_menu, anchor, anchor + b'if(display==="gp")WSU_TRAVELERS.showStamp(_self.getElement(display));')
+    insert_once(pause_menu, anchor, anchor + b'if(display==="gp")WSU_TRAVELERS.mountRecords(_self.getElement(display));')
+
+
+def install_slideshow(app, regional_app, title_id):
+    views = app / "views"
+    originals = regional_app / "views"
+    # Retain the recovered v144 button markup and clock on the v96 renderer.
+    source = (originals / "slide-show-gp.html").read_text(encoding="utf-8")
+    go = re.search(r'<div id="slide-show-jump-button".*?wrapper"></div>\s*</div>', source, re.S)
+    back = re.search(r'<img id="slide-show-back-button"[^>]+/>', source)
+    if not go or not back:
+        raise ValueError("Could not recover the original slideshow controls.")
+    japanese = REGIONS[title_id] == "Japan"
+    title = "スライドショー" if japanese else "Slideshow"
+    enter = "ここに行く" if japanese else "Go here"
+    controls = re.sub(r'data-bind="[^"]+"',
+                      "data-bind=\"sound: 'decide', clickEx: {click: enterSlideshow}\"",
+                      go.group(), count=1)
+    controls = re.sub(r'<span class="message".*?</span>', f"<span>{enter}</span>", controls)
+    controls += re.sub(r'data-bind="[^"]+"',
+                       "data-bind=\"sound: 'cancel', clickEx: {click: leaveSlideshow}\"",
+                       back.group().replace("anim-button dn", "anim-button"), count=1)
+    slide_place = ('<p class="sv-place ellipsis wsu-slideshow-place">'
+                   '<span class="sv-place-country"></span><span class="sv-place-region"></span></p>')
+    for display in ("gp", "tv"):
+        original = (originals / f"slide-show-{display}.html").read_text(encoding="utf-8")
+        clock = re.search(r'<div id="slide-show-now-time".*?</div>', original, re.S)
+        if not clock:
+            raise ValueError("Could not recover the original slideshow clock.")
+        markup = '<div id="slide-show-now-time" class="wsu-slideshow-clock"></div>'
+        if display == "gp":
+            markup += controls
+        else:
+            markup += slide_place
+        with (views / f"sv-{display}.html").open("a", encoding="utf-8") as view:
+            view.write(f'\n<div class="wsu-slideshow-controls">{markup}</div>\n')
+    with (views / "map-tv.html").open("a", encoding="utf-8") as view:
+        view.write('\n<div class="wsu-slideshow-controls"><div class="wsu-slideshow-clock"></div>'
+                   + slide_place + '</div>\n')
+    calibration = views / "calibration-drc-gp.html"
+    stock_calibration = calibration.read_text(encoding="utf-8")
+    original_title = (originals / "title-gp.html").read_text(encoding="utf-8")
+    modes = (("wbc", "02", "Wii Balance Board", "startBalanceBoard"),
+             ("drc", "01", "Wii U GamePad", "startGamePad"),
+             ("slide-show", "06", title, "startSlideshow"))
+    mode_markup = []
+    for mode, art, label, action in modes:
+        if f'id="title-mode-{mode}"' not in original_title:
+            raise ValueError("Could not recover the original title mode order.")
+        original_mode = re.search(rf'<div id="title-mode-{mode}".*?(?=\n\t\t</div>)',
+                                  original_title, re.S).group() + "\n\t\t</div>"
+        original_mode = re.sub(r'data-bind="[^"]*"', '', original_mode)
+        original_mode = re.sub(r'data-msg-id="[^"]*"', '', original_mode)
+        original_mode = original_mode.replace('class="title-mode-item"',
+            f'class="title-mode-item" data-bind="click: function(){{selectTitleMode({len(mode_markup)});}}"')
+        original_mode = re.sub(r'(<div class="title-mode-title message"[^>]*>).*?</div>',
+                               rf'\g<1>{label}</div>', original_mode, flags=re.S)
+        caption = (("体を動かして歩く", "GamePadで見わたす", "世界の景色をのんびり眺める") if japanese else
+                   ("Walk with the Wii Balance Board", "Look around with the Wii U GamePad", "Slideshow"))[len(mode_markup)]
+        original_mode = re.sub(r'(<div class="title-mode-caption[^>]*>).*?</div>',
+                               rf'\g<1>{caption}</div>', original_mode, flags=re.S)
+        original_mode = original_mode.replace(' message', '')
+        mode_markup.append(original_mode)
+    anchor = b'<img class="calibration-image-main" src="./img/init/drc_img_topmenu_1.png" />'
+    insert_once(calibration, anchor, ('<div id="title-mode-container"><div id="title-mode-list">' +
+                "".join(mode_markup) + '</div></div>').encode())
+    source = calibration.read_text(encoding="utf-8")
+    source = re.sub(r'<div class="calibration-message-frame">.*?</div>', '', source, flags=re.S)
+    for id_, action in (("config", "clickEx: {click: contents.CalibrationDrcGpConfigButton}"),
+                        ("help", "show: {id: '#help-menu-view', display: 'gp'}")):
+        button = re.search(rf'<div id="title-{id_}-button".*?(?=\n</div>)', original_title, re.S).group() + '\n</div>'
+        button = re.sub(r'data-bind="[^"]*"', f'data-bind="{action}"', button, count=1)
+        source = re.sub(rf'<img id="button-init-menu-{id_}"[^>]+/>', lambda _: button, source)
+    calibration.write_text('<!-- ko if: originalMenus -->' + stock_calibration + '<!-- /ko -->\n' +
+                           '<!-- ko ifnot: originalMenus -->' + source + '<!-- /ko -->\n',
+                           encoding="utf-8")
+    tv_calibration = views / "calibration-drc-tv.html"
+    tv_stock = tv_calibration.read_text(encoding="utf-8")
+    tv_title = (originals / "title-tv.html").read_text(encoding="utf-8")
+    tv_calibration.write_text('<!-- ko if: originalMenus -->' + tv_stock + '<!-- /ko -->\n' +
+                              '<!-- ko ifnot: originalMenus --><div class="wsu-retail-title-tv">' +
+                              tv_title + '</div><!-- /ko -->\n',
+                              encoding="utf-8")
+
+    view = app / "js/gm/views/SvViewModel.js"
+    insert_once(view, b"JUMPING:1024};", b"JUMPING:1024,SLIDESHOW:2048};")
+    for anchor, addition in (
+        ('this._onHide=function(display){', 'WSU_SLIDESHOW.hidden(_self,display);'),
+        ('this._onSvSuccessUpdate=function(e){', 'WSU_SLIDESHOW.displayed(_self);'),
+        ('if (e.variation === SvModel.SUCCESS_NAME.QUALITY) return;',
+         'WSU_SLIDESHOW.failed(_self);'),
+        ('this._onControllerTouchUp=function(x,y){', 'if(WSU_SLIDESHOW.active())return;'),
+        ('this._onControllerStick=function(left,right){', 'if(WSU_SLIDESHOW.active())return;'),
+        ('this.onControllerGyro=function(yaw,pitch,roll){', 'if(WSU_SLIDESHOW.active())return;'),
+        ('this._showFirstGuide=function(){', 'if(WSU_SLIDESHOW.active())return;'),
+    ):
+        insert_once(view, anchor.encode(), (anchor + addition).encode())
+    anchor = b'else{_self._showFirstGuide()}};this._onHide=function(display){'
+    insert_once(view, anchor, b'else{_self._showFirstGuide()}WSU_SLIDESHOW.show(_self,display);};'
+                b'this._onHide=function(display){')
+    anchor = b'this._onControllerDown=function(button){'
+    # This check runs before Nintendo’s button bindings can open other screens.
+    insert_once(view, anchor,
+                b'var normalControllerDown=_self.onControllerDown;'
+                b'this.enterSlideshow=function(){WSU_SLIDESHOW.enter(_self);};'
+                b'this.leaveSlideshow=function(){WSU_SLIDESHOW.back(_self);};'
+                b'this.onControllerDown=function(button){if(!WSU_SLIDESHOW.active())'
+                b'return normalControllerDown(button);'
+                b'if(button===ControllerButton.GAMEPAD_A)_self.enterSlideshow();'
+                b'if(button===ControllerButton.GAMEPAD_B)_self.leaveSlideshow();'
+                b'if(button===ControllerButton.GAMEPAD_X)_self.toggleDisplay();};' + anchor)
+    menu = app / "js/gm/views/CalibrationDrcViewModel.js"
+    anchor = b'this.init=function(){'
+    insert_once(menu, anchor, b'this.startGamePad=function(){_self._onControllerDown(ControllerButton.GAMEPAD_A);};'
+                b'this.startBalanceBoard=function(){_self._onControllerDown(ControllerButton.GAMEPAD_X);};'
+                b'this.startSlideshow=function(){if(leaving)return;'
+                b'leaving=true;cancelAutoEnter();_self._dispatchStopBgmEvent(200);'
+                b'CacheData.getInstance().saveJSON(Config.SaveData.Key.SV_TRAINING,{enable:false});'
+                b'WSU_SLIDESHOW.begin(_self);};' + anchor)
+    insert_once(menu, b'this.init=function(){',
+                b'this.originalMenus=window.WSU_ORIGINAL.originalMenus;'
+                b'var titleMode=1;this.selectTitleMode=function(index){'
+                b'if(index===titleMode){[ _self.startBalanceBoard,_self.startGamePad,_self.startSlideshow ][index]();return;}'
+                b'titleMode=index;_self.updateTitleMode();};'
+                b'this.updateTitleMode=function(){var root=_self.getElement("gp");if(!root)return;'
+                b'var list=root.querySelector("#title-mode-list");if(list)list.style.left=(266-titleMode*322)+"px";'
+                b'var modes=root.querySelectorAll(".title-mode-item");for(var i=0;i<modes.length;i++)'
+                b'modes[i].classList[i===titleMode?"add":"remove"]("title-mode-selected");};'
+                b'var showTitle=_self._onShow;this._onShow=function(display){showTitle(display);'
+                b'if(display==="gp"&&!_self.originalMenus)_self.updateTitleMode();};'
+                b'var titleDown=_self.onControllerDown;this.onControllerDown=function(button){'
+                b'if(_self.originalMenus)return titleDown(button);'
+                b'if(button===ControllerButton.GAMEPAD_LEFT){titleMode=Math.max(0,titleMode-1);_self.updateTitleMode();return;}'
+                b'if(button===ControllerButton.GAMEPAD_RIGHT){titleMode=Math.min(2,titleMode+1);_self.updateTitleMode();return;}'
+                b'if(button===ControllerButton.GAMEPAD_A&&titleMode!==1){'
+                b'[_self.startBalanceBoard,_self.startGamePad,_self.startSlideshow][titleMode]();return;}'
+                b'return titleDown(button);};this.init=function(){')
+    shutil.copyfile(ROOT / "payload/slideshow.js", app / "slideshow.js")
+    renderer = app / "js/gm/io/Renderer.js"
+    anchor = b'yaw=lookAt.yaw;pitch=lookAt.pitch;roll=lookAt.roll;'
+    insert_once(renderer, anchor, anchor +
+                b'if(WSU_SLIDESHOW.active()){var slideYaw=WSU_SLIDESHOW.cameraYaw();'
+                b'if(slideYaw!==null)yaw=slideYaw;pitch=0;roll=0;}')
+    shutil.copyfile(ROOT / "payload/slideshow.css", app / "slideshow.css")
+    spots = json.loads((app / "js/gm/resource/Recommend.json").read_text(encoding="utf-8"))["spot"]
+    spots = [spot for spot in spots if spot.get("panoidsv")]
+    (app / "slideshow-spots.js").write_text(
+        "window.WSU_SLIDESHOW_SPOTS = " + json.dumps(spots, separators=(",", ":")) + ";\n",
+        encoding="utf-8")
+    stylesheet = b'<link rel="stylesheet" href="slideshow.css">'
+    insert_once(app / "index-gp.html", b"</head>", stylesheet + b"</head>")
+    anchor = b'<script src="streetview-direct.js"></script>'
+    insert_once(app / "index.html", anchor,
+                stylesheet +
+                b'<script src="slideshow-spots.js"></script>'
+                b'<script src="slideshow.js"></script>' + anchor)
+
+
+def install_panorama_detail_settings(app):
+    renderer = app / "js/gm/io/Renderer.js"
+    for arguments in (b'yaw,0.05,0,_self._fov,0', b'yaw,pitch,0,_self._fov,arrowAlpha'):
+        anchor = b'_self._render(_self._tvCanvas,' + arguments + b',roadAlpha)'
+        insert_once(renderer, anchor, b'_self._render(_self._tvCanvas,' + arguments +
+                    b',window.WSU_ORIGINAL.tvStreetViewCoverage?roadAlpha:0)')
+
+    precache = app / "js/gm/util/SvPrecache.js"
+    insert_once(precache, b'this.loadSphere=function(data){',
+                b'this.loadSphere=function(data,zoomLevel){')
+    insert_once(precache, b'_self._sphereLoader.load(sphere, Config.StreetView.FIRST_LOAD_TILE_ZOOMLEVEL)',
+                b'_self._sphereLoader.load(sphere,typeof zoomLevel==="number"?zoomLevel:Config.StreetView.FIRST_LOAD_TILE_ZOOMLEVEL)')
+
+    model = app / "js/gm/models/SvModel.js"
+    anchor = b'this.gotoPanorama=function(panoId,latLng,radius,tag,level){'
+    insert_once(model, anchor, anchor + b'''var moveType=gm.models.SvModel.MOVE_TYPE;
+window.WSU_ORIGINAL.refiningPanorama=null;
+window.WSU_ORIGINAL.walkingDestination=
+    tag===moveType.ARROW||tag===moveType.ARROW1||tag===moveType.ARROW2?panoId:null;''')
+    anchor = b'this._downloadPanoramaDataByJSON=function(data,zoomLevel,isFirst,isCache){'
+    insert_once(model, anchor, b'''var customArrival=null, initialShownLevel=2;
+var highDetailPending=false, refinementCeiling=5;
+function offlinePanorama(data){
+    var reef=window.WSU_OFFLINE_REEF;
+    return data.cacheKey || (reef && reef.scenes[data.Location.panoId]);
+}
+function supportedDetail(data, level){
+    if(offlinePanorama(data))return Math.min(3,Math.max(2,level));
+    var info=data.Data;
+    var width=Math.ceil(info.image_width/info.tile_width);
+    var height=Math.ceil(info.image_height/info.tile_height);
+    var top=1, w=width, h=height;
+    while(w>1&&h>1){w=Math.ceil(w/2);h=Math.ceil(h/2);top++;}
+    level=Math.min(level,top,typeof info.max_tile_zoom==="number"?info.max_tile_zoom:5);
+    // The native image cache has 170 entries. Reserve space for the view
+    // already on screen and for nearby destinations.
+    while(level>3){
+        var divisor=Math.pow(2,top-level);
+        if(Math.ceil(width/divisor)*Math.ceil(height/divisor)<=128)break;
+        level--;
+    }
+    return level;
+}
+function arrivalZoom(data, level){
+    customArrival=null;
+    highDetailPending=false;
+    refinementCeiling=5;
+    window.WSU_ORIGINAL.refiningPanorama=null;
+    var id=data.Location.panoId;
+    if(window.WSU_ORIGINAL.walkingDestination)window.WSU_ORIGINAL.walkingDestination=id;
+    if(level!==Config.StreetView.FIRST_LOAD_TILE_ZOOMLEVEL || offlinePanorama(data))return level;
+    var requested=supportedDetail(data,window.WSU_ORIGINAL.initialPanoramaDetail);
+    if(requested>3&&_self._displayedTileList&&_self._displayedTileList.zoomLevel>3)return level;
+    if(requested===level)return level;
+    var sphere=_self._svPrecache.getSphere(id);
+    var usual=sphere&&sphere.tileLists[level];
+    if(requested<level&&usual&&usual.isLoaded)return level;
+    if(sphere&&sphere.isLoading)_self._svPrecache.cancel(sphere);
+    if(requested>3){
+        releaseWarmPanorama();
+        highDetailPending=true;
+    }
+    customArrival={id:id,level:requested};
+    _self.traceBalancePanorama("initial-detail-start",id,[requested]);
+    return requested;
+}
+''' + anchor)
+    anchor = b'_self._processingPanoId=e.data.Location.panoId;_self._moveTagName=tag;'
+    insert_once(model, anchor, anchor + b'level=arrivalZoom(e.data,level);')
+    anchor = b'case _self.DOWNLOAD_TYPE.QUALITY:_self._moveTagName=tag;'
+    insert_once(model, anchor, b'''case _self.DOWNLOAD_TYPE.QUALITY:
+if(window.WSU_ORIGINAL.refiningPanorama!==e.data.Location.panoId)break;
+_self._moveTagName=tag;''')
+    anchor = b'if (e.sphere.panoId !== _self._processingPanoId) {'
+    insert_once(model, anchor, b'''if(customArrival&&e.sphere.panoId===customArrival.id&&
+        e.sphere.panoId===_self._processingPanoId&&e.tileList.zoomLevel===customArrival.level){
+    customArrival=null;
+    highDetailPending=false;
+    _self.traceBalancePanorama("initial-detail-fallback",e.sphere.panoId,[2]);
+    _self._svPrecache.cancel(e.sphere);
+    _self._svPrecache.loadSphere(e.sphere.data,Config.StreetView.FIRST_LOAD_TILE_ZOOMLEVEL);
+    return;
+}
+var shown=_self._displayedTileList;
+var id=e.sphere.panoId;
+if(shown&&shown.panoId===id&&id===_self._processingPanoId&&
+        window.WSU_ORIGINAL.refiningPanorama===id&&
+        _self._moveTagName===gm.models.SvModel.MOVE_TYPE.QUALITY){
+    highDetailPending=false;
+    refinementCeiling=Math.min(refinementCeiling,e.tileList.zoomLevel-1);
+    var target=Math.min(refinementCeiling,supportedDetail(e.sphere.data,window.WSU_ORIGINAL.sharpenPanoramaDetail));
+    if(target>shown.zoomLevel){
+        highDetailPending=target>3;
+        _self.traceBalancePanorama("detail-fallback",id,[e.tileList.zoomLevel,target]);
+        _self._svPrecache.loadMoreTileList(e.sphere,target);
+    }else window.WSU_ORIGINAL.refiningPanorama=null;
+    return;
+}
+''' + anchor)
+    anchor = b'_self._dispatchErrorEvent(gm.models.SvModel.ERROR_NAME.NOT_FOUND_IMAGE,type)'
+    insert_once(model, anchor, b'''if(type===gm.models.SvModel.SUCCESS_NAME.UPDATE)
+    window.WSU_ORIGINAL.walkingDestination=null;
+''' + anchor)
+    anchor = b'_self._setPanoramaParameter(data,length,sphere,tileList.zoomLevel);'
+    insert_once(model, anchor, anchor + b'''
+initialShownLevel=tileList.zoomLevel;
+window.WSU_ORIGINAL.walkingDestination=null;
+if(customArrival&&customArrival.id===data.Location.panoId&&customArrival.level===tileList.zoomLevel){
+    customArrival=null;
+    _self.traceBalancePanorama("initial-detail-displayed",data.Location.panoId,[tileList.zoomLevel]);
+}
+''')
+    insert_once(model, b'this.loadHiQualityPanorama=function(){',
+                b'this.loadHiQualityPanorama=function(settingsChanged){')
+    anchor = b'_self._downloadMetaData(_self._currentPanoId,null,100,tag,Config.StreetView.SECOND_LOAD_TILE_ZOOMLEVEL)'
+    insert_once(model, anchor, b'''var shown=_self._displayedTileList;
+if(!shown||shown.panoId!==_self._currentPanoId||shown.panoId!==_self._processingPanoId||shown.parent.isLoading)return false;
+var target=Math.max(initialShownLevel,Math.min(refinementCeiling,
+    supportedDetail(shown.parent.data,window.WSU_ORIGINAL.sharpenPanoramaDetail)));
+if(target>shown.zoomLevel||(settingsChanged&&target<shown.zoomLevel)){
+    if(window.WSU_ORIGINAL.gradualSharpening&&target>shown.zoomLevel)
+        target=shown.zoomLevel+1;
+    if(target>3){
+        releaseWarmPanorama();
+        highDetailPending=true;
+    }
+    window.WSU_ORIGINAL.refiningPanorama=shown.panoId;
+    _self._downloadMetaData(_self._currentPanoId,null,100,tag,target);
+}
+return true''')
+    anchor = b'renderer.enableSphere(3,false);renderer.enableSphere(zoomLevel,true)'
+    insert_once(model, anchor, b'''renderer.enableSphere(3,false);
+var previous=_self._displayedTileList;
+if(previous&&previous.zoomLevel>3)renderer.enableSphere(previous.zoomLevel,false);
+renderer.enableSphere(zoomLevel,true);
+if(previous&&previous.zoomLevel>3&&previous.zoomLevel!==zoomLevel)renderer.releaseTileList(previous);
+highDetailPending=false''')
+    insert_once(model, b'function prepareNextPanorama(arrow){',
+                b'''function prepareNextPanorama(arrow){
+    if(highDetailPending||(_self._displayedTileList&&_self._displayedTileList.zoomLevel>3))return;''')
+    anchor = b'_self._displayedTileList = tileList;\n_self._dispatchSuccessEvent(gm.models.SvModel.SUCCESS_NAME.QUALITY'
+    insert_once(model, anchor, b'''_self._displayedTileList = tileList;
+window.WSU_ORIGINAL.refiningPanorama=null;
+_self._dispatchSuccessEvent(gm.models.SvModel.SUCCESS_NAME.QUALITY''')
+
+    view = app / "js/gm/views/SvViewModel.js"
+    anchor = (b'var bFound=false;var listLength=_self._cachedPanoList.length;'
+              b'for(var i=0;i<listLength;i++){if(arrow.panoId===_self._cachedPanoList[i]){bFound=true;break}}'
+              b'if(!bFound)traceBoardGate("wait-cache",arrow.panoId);\n'
+              b'if(bFound&&_self._model.gotoFrontPanorama()){')
+    insert_once(view, anchor, b'var listLength=_self._cachedPanoList.length;\n'
+                b'if(_self._model.gotoFrontPanorama()){')
+    insert_once(view, b'else if(bFound){traceBoardGate("wait-renderer",arrow.panoId);}',
+                b'else{traceBoardGate("wait-renderer",arrow.panoId);}')
+    anchor = b'case SvModel.SUCCESS_NAME.REFRESH:_self._onSvSuccessRefresh(e);break;'
+    insert_once(view, anchor, anchor + b'''case SvModel.SUCCESS_NAME.QUALITY:
+        if(window.WSU_ORIGINAL.gradualSharpening)_self._lv3Timer.start();
+        break;''')
+    anchor = b'this.toggleDisplay=function(){'
+    insert_once(view, anchor, b'''var panoramaSettingsTimer=null, sharpenChanged=false, tvMapForced=false;
+function applyTvMapPreference(){
+    var map=window.document.getElementById("tv-div-map");
+    if(!window.WSU_ORIGINAL.tvMapAndSatellite&&
+            (!_self.isDisplaySv()||(map&&map.offsetWidth&&map.offsetHeight))){
+        tvMapForced=true;
+        _self.isDisplaySv(true);
+        _self.requestReplaceView(null,null,"#sv-view","tv");
+    }else if(window.WSU_ORIGINAL.tvMapAndSatellite&&tvMapForced){
+        tvMapForced=false;
+        _self.isDisplaySv(false);
+        _self.requestReplaceView(null,null,"#map-view","tv");
+    }
+}
+function watchPanoramaSettings(){
+    var previous=window.WSU_ORIGINAL.sharpenPanoramaDetail;
+    var gradual=window.WSU_ORIGINAL.gradualSharpening;
+    window.WSU_ORIGINAL.refreshPanoramaSettings(function(){
+        sharpenChanged=sharpenChanged||previous!==window.WSU_ORIGINAL.sharpenPanoramaDetail||
+            gradual!==window.WSU_ORIGINAL.gradualSharpening;
+        if(window.WSU_REFRESH_TV_MAPS)window.WSU_REFRESH_TV_MAPS();
+    });
+    applyTvMapPreference();
+    if(sharpenChanged&&_self._model&&!_self._isSetXFlag(_self._enumXFlag.SV_MOVING)&&
+            _self._model.loadHiQualityPanorama(true))sharpenChanged=false;
+}
+''' + anchor + b'if(!window.WSU_ORIGINAL.tvMapAndSatellite)return;')
+    anchor = b'this._onShow=function(display){'
+    insert_once(view, anchor, anchor + b'''if(display==="gp"&&panoramaSettingsTimer===null){
+    panoramaSettingsTimer=setInterval(watchPanoramaSettings,1500);
+    setTimeout(function(){if(panoramaSettingsTimer!==null)applyTvMapPreference();},0);
+}
+''')
+    anchor = b'this._onHide=function(display){'
+    insert_once(view, anchor, anchor + b'''if(display==="gp"){
+    clearInterval(panoramaSettingsTimer);
+    panoramaSettingsTimer=null;
+    sharpenChanged=false;
+}
+''')
+
+
+def use_installed_sound_bank(app):
+    player = app / "js/gm/io/SoundPlayer.js"
+    insert_once(player, b'_self._soundPlugin.initializeSound(6*1024*1024,"/vol/content/assets/sound/hexagon_sound.bfsar")',
+                b'_self._soundPlugin.initializeSound(8*1024*1024,"/vol/content/app/assets/sound/Hexagon_Sound.bfsar")')
+    sound = app / "js/gm/util/SoundHandler.js"
+    insert_once(sound, b'this.playBgm=function(id){',
+                b'this.playBgm=function(id){if(id==="main"){'
+                b'if(window.WSU_SLIDESHOW&&WSU_SLIDESHOW.active())id="slideshow";'
+                b'else if(window.WSU_ROUTE_PLAYBACK&&WSU_ROUTE_PLAYBACK.active())id=WSU_ROUTE_PLAYBACK.music();}' )
+    insert_once(sound, b'switch(id){case"init":',
+                b'switch(id){case"route-settings":_self._bgmSoundId=_self._soundPlayer.playSound("STRM_BGM_ROUTE_SETTINGS",1,2);break;'
+                b'case"route":_self._bgmSoundId=_self._soundPlayer.playSound("STRM_BGM_ROUTE",1,2);break;'
+                b'case"slideshow":_self._bgmSoundId=_self._soundPlayer.playSound("STRM_BGM_SIDESHOW",1,2);break;case"init":')
+    source = sound.read_bytes().replace(b'_self._bgmId=id;_self.stopBgm(1000);',
+                                       b'_self.stopBgm(1000);_self._bgmId=id;')
+    source = source.replace(b'this.stopBgm=function(fade){',
+                            b'this.stopBgm=function(fade){_self._bgmId=null;')
+    sound.write_bytes(source)
+
+
+def original_route_markup(regional_app, name, japanese):
+    source = (regional_app / 'views/route' / name).read_text(encoding='utf-8')
+    labels = {
+        100: 'Add a waypoint', 104: 'Enter a starting point', 105: 'Enter a destination',
+        106: 'Avoid highways', 107: 'Avoid toll roads', 108: 'Search for a place',
+        109: 'Choose this location', 110: 'Enter a waypoint', 116: 'History',
+        118: 'Use this route', 119: 'Loading Street View along the route…',
+        122: 'Start', 123: 'Destination', 125: 'Route distance', 126: 'Start Route View',
+        135: 'Search', 140: 'Watch from the beginning', 141: 'Save route',
+        142: 'Post to Miiverse', 143: 'Exit Route View', 144: 'Play the route again',
+        145: 'Return to search results', 146: 'Return to menu', 48: 'Image date',
+        52: 'Elevation', 53: 'm', 42: 'Terms of Use', 43: 'Report a Problem'
+    }
+    def localize(match):
+        head, number, tail, body, tag = match.groups()
+        comment = re.search(r'<!--\s*(.*?)\s*-->', body, re.S)
+        value = comment.group(1) if japanese and comment else labels.get(int(number), '')
+        return head + tail + '>' + value + '</' + tag + '>'
+    source = re.sub(r'(<(?:span|h1|div|li)\b[^>]*?)\sdata-msg-id="hexagon_message\.(\d+)"([^>]*?)>(.*?)</(span|h1|div|li)>',
+                    localize, source, flags=re.S)
+    source = re.sub(r'<!--.*?-->', '', source, flags=re.S)
+    source = source.replace('data-bind=', 'data-source-bind=')
+    source = re.sub(r'\bmessage\b', '', source)
+    return source
+
+
+def install_route(app, regional_app, title_id):
+    views = app / 'views'
+    japanese = REGIONS[title_id] == 'Japan'
+    shutil.copytree(regional_app / 'img/route', app / 'img/route', dirs_exist_ok=True)
+    original_pause = (regional_app / 'views/pause-menu-gp.html').read_text(encoding='utf-8')
+    pause_view = views / 'pause-menu-gp.html'
+    old_pause = pause_view.read_text(encoding='utf-8')
+    original_pause = original_pause.replace('clas="abs-tl"', 'class="abs-tl"')
+    original_pause = original_pause.replace('hexagon_message.108', 'hexagon_message.36')
+    for id_, label in ((102, 'ルートビュー' if japanese else 'Route View'),
+                       (700, '記録' if japanese else 'Records')):
+        original_pause = re.sub(rf'<span class="message" data-msg-id="hexagon_message\.{id_}">.*?</span>',
+                                f'<span>{label}</span>', original_pause)
+    original_pause = original_pause.replace('data-bind="sound: \'open-spot-list\', replace: {id: \'#play-menu-view\'}"',
+                                            'aria-disabled="true"')
+    pause_view.write_text('<!-- ko if: originalMenus -->' + old_pause + '<!-- /ko -->\n' +
+                          '<!-- ko ifnot: originalMenus --><div class="wsu-late-pause">' +
+                          original_pause + '</div><!-- /ko -->', encoding='utf-8')
+    search = original_route_markup(regional_app, 'search-route-gp.html', japanese)
+    picker = original_route_markup(regional_app, 'map-search-route-gp.html', japanese)
+    loading = '読み込み中…' if japanese else 'Loading…'
+    with pause_view.open('a', encoding='utf-8') as output:
+        output.write('<div class="wsu-route-form">' + search +
+                     '<div class="wsu-route-results"><div class="wsu-route-result-list"></div>'
+                     '<img class="wsu-route-results-back" src="img/common/drc_btn_map_back.png"></div>'
+                     '<div class="wsu-route-picker">' + picker + '</div>'
+                     '<div class="wsu-route-message"></div></div>')
+    route_source = original_route_markup(regional_app, 'sv-route-gp.html', japanese)
+    controls = re.search(r'<div id="route-menu-button".*?<div id="route-pause-button"[^>]*></div>',
+                         route_source, re.S).group()
+    summary = re.search(r'<div class="route-start".*?(?=\n\s*<div class="route-play-button-area")',
+                        route_source, re.S).group()
+    play = re.search(r'<div class="route-play-button-area".*?(?=\n\s*<img id="route-back-button")',
+                     route_source, re.S).group()
+    route_menu = original_route_markup(regional_app, 'pause-route-menu-gp.html', japanese)
+    with (views / 'sv-gp.html').open('a', encoding='utf-8') as output:
+        output.write('<div class="wsu-route-controls">' + controls + '</div>' +
+                     '<div class="wsu-route-summary">' + summary + play + '</div>' +
+                     '<div class="wsu-route-menu">' + route_menu + '</div>')
+    tv_source = original_route_markup(regional_app, 'map-route-tv.html', japanese)
+    tv_summary = re.search(r'<div class="route-start".*?(?=\n\s*<div class="route-title)',
+                           tv_source, re.S).group()
+    with (views / 'map-tv.html').open('a', encoding='utf-8') as output:
+        output.write('<div class="wsu-route-summary wsu-route-summary-tv">' + tv_summary + '</div>')
+
+    menu = app / "js/gm/views/PauseMenuViewModel.js"
+    insert_once(menu, b'"gm/data/CacheData"],function(',
+                b'"gm/data/CacheData","gm/util/SwkbdUtil"],function(')
+    insert_once(menu, b'SvUtil,SaveData,CacheData){', b'SvUtil,SaveData,CacheData,SwkbdUtil){')
+    anchor = b'this._onShow=function(display){'
+    insert_once(menu, anchor,
+                b'var ordinaryMenuButton=_self.onControllerDown;this.routeSettings=Config.StreetView;'
+                b'this.originalMenus=window.WSU_ORIGINAL.originalMenus;'
+                b'this.buttonDisabled=false;this.isInvisibleCountry=ko.computed(function(){return !_self.country();});'
+                b'this.onControllerDown=function(button){if(!WSU_ROUTE_SEARCH.button(button))ordinaryMenuButton(button);};'
+                b'this._onControllerStick=function(left){WSU_ROUTE_SEARCH.stick(left);};'
+                b'this.onClickRoute=function(){_self.routeOrigin=CacheData.getInstance().loadJSON(Config.SaveData.Key.SV_PLACE,{});'
+                b'WSU_ROUTE_SEARCH.show(_self,SwkbdUtil.getInstance(),SaveData.getInstance());};'
+                b'this.routeStart=function(spot,yaw){'
+                b'CacheData.getInstance().saveJSON(Config.SaveData.Key.SV_TRAINING,{enable:false});'
+                b'_self._goToSv2({panoId:spot.panoId,lat:spot.lat,lng:spot.lng,yaw:yaw,'
+                b'name:"",scene:0,maptype:0,zoom:17},20);};' + anchor +
+                b'if(display==="gp")setTimeout(function(){WSU_ROUTE_SEARCH.reopen(_self);},0);')
+    source = menu.read_bytes()
+    anchor = b'this._onHide=function(display){'
+    if anchor in source:
+        insert_once(menu, anchor, anchor + b'if(display==="gp")WSU_ROUTE_SEARCH.hide();')
+    else:
+        insert_once(menu, b'this._onShow=function(display){',
+                    b'this._onHide=function(display){if(display==="gp")WSU_ROUTE_SEARCH.hide();};'
+                    b'this._onShow=function(display){')
+
+    model = app / "js/gm/models/SvModel.js"
+    anchor = b'this.gotoPanorama=function(panoId,latLng,radius,tag,level){'
+    insert_once(model, anchor,
+                b'this.setRouteHeading=function(yaw){_self._headingYaw=yaw;};' + anchor)
+    street = app / "js/gm/views/SvViewModel.js"
+    insert_once(street, b'SLIDESHOW:2048};', b'SLIDESHOW:2048,ROUTE:4096};')
+    anchor = b'this.goToByPanoIdAndLatLng=function(panoId,latLng,radius){'
+    insert_once(street, anchor,
+                b'this.goToRoutePanorama=function(spot,yaw){_self._model.setRouteHeading(yaw);'
+                b'_self.goToByPanoIdAndLatLng(spot.panoId,new google.maps.LatLng(spot.lat,spot.lng),'
+                b'Config.StreetView.ROUTE_MODE_SEARCH_RADIUS);};'
+                b'this.prefetchRoutePanorama=function(spot){_self._model.cachePanorama('
+                b'spot.panoId,new google.maps.LatLng(spot.lat,spot.lng),'
+                b'Config.StreetView.ROUTE_MODE_SEARCH_RADIUS);};' + anchor)
+    for anchor, addition in (
+        (b'WSU_SLIDESHOW.show(_self,display);', b'WSU_ROUTE_PLAYBACK.show(_self,display);'),
+        (b'WSU_SLIDESHOW.hidden(_self,display);', b'WSU_ROUTE_PLAYBACK.hidden(_self,display);'),
+        (b'WSU_SLIDESHOW.displayed(_self);', b'WSU_ROUTE_PLAYBACK.displayed(_self);'),
+        (b'WSU_SLIDESHOW.failed(_self);', b'WSU_ROUTE_PLAYBACK.failed(_self);'),
+        (b'this._onSvSuccessCache=function(e){', b'WSU_ROUTE_PLAYBACK.cached(_self,e.panoId);'),
+        (b'this._cachePanorama=function(data){', b'if(WSU_ROUTE_PLAYBACK.active())return;'),
+    ):
+        insert_once(street, anchor, anchor + addition)
+    for anchor in (b'this._onControllerTouchUp=function(x,y){', b'this._showFirstGuide=function(){'):
+        insert_once(street, anchor, anchor + b'if(WSU_ROUTE_PLAYBACK.active())return;')
+    anchor = b'this.onControllerDown=function(button){if(!WSU_SLIDESHOW.active())'
+    insert_once(street, anchor,
+                b'this.toggleRoute=WSU_ROUTE_PLAYBACK.toggle;this.stopRoute=WSU_ROUTE_PLAYBACK.stop;\n'
+                b'this.onControllerDown=function(button){if(WSU_ROUTE_PLAYBACK.active()){'
+                b'if(button===ControllerButton.GAMEPAD_A)_self.toggleRoute();'
+                b'if(button===ControllerButton.GAMEPAD_Y)WSU_ROUTE_PLAYBACK.menu();'
+                b'if(button===ControllerButton.GAMEPAD_X)WSU_ROUTE_PLAYBACK.display();'
+                b'if(button===ControllerButton.GAMEPAD_B)WSU_ROUTE_PLAYBACK.back();return;}'
+                b'if(!WSU_SLIDESHOW.active())')
+
+    for name in ("route-search.js", "route-playback.js", "route-map.js", "route.css"):
+        shutil.copyfile(ROOT / "payload" / name, app / name)
+    stylesheet = b'<link rel="stylesheet" href="route.css">'
+    insert_once(app / "index-gp.html", b"</head>", stylesheet + b"</head>")
+    anchor = b'<script src="streetview-direct.js"></script>'
+    insert_once(app / "index.html", anchor,
+                stylesheet + b'<script src="route-map.js"></script><script src="route-search.js"></script>'
+                b'<script src="route-playback.js"></script>' + anchor)
+
+
+def install_favorite_viewpoint(app):
+    views = app / "js/gm/views"
+    bookmark = views / "BookmarkViewModel.js"
+    anchor = b'"yaw":d.yawsv,"name":d.name'
+    insert_once(bookmark, anchor,
+                b'"yaw":d.yawsv,"favoriteLook":{"panoId":d.panoidsv,'
+                b'"yaw":d.yaw,"pitch":d.pitch,"fov":d.fov},"name":d.name')
+    street = views / "SvViewModel.js"
+    anchor = b'this.goToBySaveData=function(){'
+    insert_once(street, anchor, b'var pendingFavoriteLook=null;\n' + anchor)
+    anchor = b'var spot=CacheData.getInstance().getSpot("sv");'
+    insert_once(street, anchor,
+                anchor + b'\npendingFavoriteLook=spot&&spot.favoriteLook||null;\n')
+    anchor = b'if(_self._alignYawDegValue==-2000){'
+    insert_once(street, anchor,
+                b'''var favoriteLook=pendingFavoriteLook;
+pendingFavoriteLook=null;
+var favoriteFov=null;
+if(favoriteLook&&favoriteLook.panoId===panoId){
+    var favoriteYaw=typeof favoriteLook.yaw==="number"&&isFinite(favoriteLook.yaw)?
+        ((favoriteLook.yaw%360+360)%360)/360:null;
+    var favoritePitch=typeof favoriteLook.pitch==="number"&&isFinite(favoriteLook.pitch)?
+        -Math.max(-72,Math.min(72,favoriteLook.pitch))/360:null;
+    if(favoriteYaw!==null||favoritePitch!==null){
+        _self._model.realignGyroFixed(favoriteYaw,favoritePitch,null,1,false);
+        _self._alignYawDegValue=-1000;
+    }
+    if(typeof favoriteLook.fov==="number"&&isFinite(favoriteLook.fov)){
+        favoriteFov=Math.max(Config.StreetView.FOV_MIN,Math.min(Config.StreetView.FOV_MAX,favoriteLook.fov));
+    }
+}
+''' + anchor)
+    anchor = b'setTimeout(function(){_self._model.resetFov()},(Config.StreetView.TRANSITION_TIMER*animScale)+Config.StreetView.HOLD_OPAQUETIME)'
+    insert_once(street, anchor,
+                b'''setTimeout(function(){
+    if(!_self._model||_self._model.getCurrentPanoId()!==panoId)return;
+    if(favoriteFov!==null)_self._model.setFov(favoriteFov);
+    else _self._model.resetFov();
+},(Config.StreetView.TRANSITION_TIMER*animScale)+Config.StreetView.HOLD_OPAQUETIME)''')
+    anchor = b'if (e.variation === SvModel.SUCCESS_NAME.QUALITY) return;'
+    insert_once(street, anchor, anchor + b'\npendingFavoriteLook=null;\n')
+
+
+def install_favorite_thumbnail(app):
+    js = app / "js/gm"
+    camera = js / "views/CameraMenuViewModel.js"
+    anchor = b'this.onBookmark=function(data,e){'
+    insert_once(camera, anchor, b'''function captureFavoriteThumbnail(source){
+    if(!source||!source.width||!source.height)return null;
+    try{
+        var canvas=source.ownerDocument.createElement("canvas");
+        canvas.width=144;
+        canvas.height=Math.max(1,Math.round(canvas.width*source.height/source.width));
+        if(canvas.height>144){
+            canvas.width=Math.max(1,Math.round(144*source.width/source.height));
+            canvas.height=144;
+        }
+        var context=canvas.getContext("2d");
+        context.drawImage(source,0,0,canvas.width,canvas.height);
+        var pixels=context.getImageData(0,0,canvas.width,canvas.height).data;
+        var populated=false;
+        for(var i=0;i<pixels.length;i+=4){
+            if(pixels[i+3]&&(pixels[i]+pixels[i+1]+pixels[i+2])>24){populated=true;break;}
+        }
+        if(!populated)return null;
+        var jpeg=canvas.toDataURL("image/jpeg",0.55);
+        return jpeg.length<=9000&&jpeg.indexOf("data:image/jpeg;base64,")===0?jpeg:null;
+    }catch(error){return null;}
+}
+''' + anchor)
+    insert_once(camera, b'_self._model.saveBookmark();',
+                b'_self._model.saveBookmark(captureFavoriteThumbnail(_self._cameraPreview.getCanvas()));')
+    model = js / "models/CameraMenuModel.js"
+    insert_once(model, b'this.saveBookmark=function(){', b'this.saveBookmark=function(thumbnail){')
+    insert_once(model, b'look.fov,feeling,countryCode,regionCode);',
+                b'look.fov,feeling,countryCode,regionCode,thumbnail);')
+    save = js / "data/SaveData.js"
+    insert_once(save, b'fov,feeling,country,region){Debug.log("SaveData.appendBookmark: ");',
+                b'fov,feeling,country,region,thumbnail){Debug.log("SaveData.appendBookmark: ");')
+    anchor = b'_self.save("bookmark",JSON.stringify(data));var index=0;'
+    insert_once(save, anchor,
+                b'if(typeof thumbnail==="string"&&thumbnail.length<=9000&&'
+                b'/^data:image\\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(thumbnail)){'
+                b'saveData.thumbnail=thumbnail;try{_self.save("bookmark",JSON.stringify(data));}'
+                b'catch(error){delete saveData.thumbnail;_self.save("bookmark",JSON.stringify(data));}'
+                b'}else{_self.save("bookmark",JSON.stringify(data));}var index=0;')
+    util = js / "util/Util.js"
+    anchor = b'roll:bookmark.roll,scene:bookmark.scene'
+    insert_once(util, anchor, b'roll:bookmark.roll,thumbnail:bookmark.thumbnail,scene:bookmark.scene')
+    bookmark = js / "views/BookmarkViewModel.js"
+    insert_once(bookmark, b'            if(image)card.preview(image);',
+                b'''            var saved=card.spot.thumbnail;
+            if(!image&&typeof saved==="string"&&saved.length<=9000&&
+                /^data:image\\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(saved))image=saved;
+            if(image)card.preview(image);''')
 
 
 def install_offline_reef(app, pack, title_id):
@@ -295,7 +957,6 @@ def prepare(stock, regional, plugin, output, offline_reef=None, recommendation_c
         overlay = sd / "sdcafiine" / title_id / "Wii Street U Revival" / "content"
         app = overlay / "app/HexagonRe_for_1.0j"
         shutil.copytree(stock_app, app)
-        shutil.copytree(stock / "content/assets/sound", overlay / "assets/sound")
         for name, data in changes.items():
             (app / name).write_bytes(data)
         for name in REGIONAL_ART:
@@ -303,9 +964,16 @@ def prepare(stock, regional, plugin, output, offline_reef=None, recommendation_c
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(regional_app / name, destination)
         shutil.copytree(regional_app / "img/translate", app / "img/translate", dirs_exist_ok=True)
-        for name in ("maps-compat.js", "streetview-direct.js", "travelers.js"):
+        for name in ("maps-compat.js", "streetview-direct.js", "travelers.js", "weather-places.js"):
             shutil.copyfile(ROOT / "payload" / name, app / name)
         write_event_catalog(app)
+        if REGIONS[title_id] == "Japan":
+            with (app / "weather-places.js").open("a", encoding="utf-8") as places:
+                places.write("window.WSU_WEATHER_JAPANESE = true;\n")
+        weather_anchor = b'<script src="streetview-direct.js"></script>'
+        insert_once(app / "index.html", weather_anchor,
+                    b'<script src="weather-places.js"></script>' + weather_anchor)
+        install_map_tap(app)
         install_traveler_hooks(app)
         if offline_reef is not None:
             install_offline_reef(app, offline_reef, title_id)
@@ -313,6 +981,12 @@ def prepare(stock, regional, plugin, output, offline_reef=None, recommendation_c
             install_recommendation_cache(app, recommendation_cache)
         if location_metadata is not None:
             install_location_metadata(app, location_metadata)
+        install_slideshow(app, regional_app, title_id)
+        install_route(app, regional_app, title_id)
+        install_panorama_detail_settings(app)
+        use_installed_sound_bank(app)
+        install_favorite_viewpoint(app)
+        install_favorite_thumbnail(app)
         plugins = sd / "environments/aroma/plugins"
         plugins.mkdir(parents=True)
         shutil.copyfile(plugin, plugins / "WiiStreetU-Direct.wps")
@@ -328,12 +1002,33 @@ def main():
     parser.add_argument("--offline-reef", type=Path, help="Prepared optional Heron Reef panorama pack")
     parser.add_argument("--recommendation-cache", type=Path, help="Prepared local recommendation cache")
     parser.add_argument("--location-metadata", type=Path, help="Prepared arrival and immediate-neighbor metadata cache")
+    parser.add_argument("--data-pack", type=Path, help="Standard or Archive imagery-only ZIP from build_offline_bundle.py")
     parser.add_argument("--output", type=Path, required=True, help="New directory for the generated SD card layout")
     args = parser.parse_args()
+    if args.data_pack and (args.offline_reef or args.recommendation_cache or args.location_metadata):
+        parser.error("--data-pack already supplies all three cache folders")
     try:
-        title_id = prepare(args.stock_v96, args.title, args.plugin, args.output,
-                           args.offline_reef, args.recommendation_cache, args.location_metadata)
-    except (KeyError, OSError, ValueError, ElementTree.ParseError) as error:
+        if args.data_pack:
+            with TemporaryDirectory(prefix="street-u-data-") as temporary:
+                root = Path(temporary)
+                folders = ("offline-reef", "recommendation-cache", "location-metadata")
+                with ZipFile(args.data_pack) as archive:
+                    for item in archive.infolist():
+                        parts = item.filename.split("/")
+                        if parts[0] not in folders or item.is_dir():
+                            continue
+                        if len(parts) < 2 or any(part in ("", ".", "..") or "\\" in part for part in parts):
+                            raise ValueError(f"Invalid data pack path: {item.filename}")
+                        path = root.joinpath(*parts)
+                        path.parent.mkdir(parents=True, exist_ok=True)
+                        with archive.open(item) as source, path.open("xb") as target:
+                            shutil.copyfileobj(source, target)
+                title_id = prepare(args.stock_v96, args.title, args.plugin, args.output,
+                                   *(root / folder for folder in folders))
+        else:
+            title_id = prepare(args.stock_v96, args.title, args.plugin, args.output,
+                               args.offline_reef, args.recommendation_cache, args.location_metadata)
+    except (BadZipFile, KeyError, OSError, ValueError, ElementTree.ParseError) as error:
         parser.exit(1, f"{error}\n")
     print(f"Prepared {REGIONS[title_id]} ({title_id}) in {args.output}.")
 

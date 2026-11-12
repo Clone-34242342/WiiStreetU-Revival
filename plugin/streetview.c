@@ -19,13 +19,14 @@
 #include <string.h>
 #include <wups.h>
 #include <wups/config/WUPSConfigItemBoolean.h>
+#include <wups/config/WUPSConfigItemMultipleValues.h>
 #include <wups/config_api.h>
 #include <wups/storage.h>
 
 /* Keep the installed probe's name so Wiiload replaces it in the current session. */
 WUPS_PLUGIN_NAME("Wii Street U HTTPS Probe");
 WUPS_PLUGIN_DESCRIPTION("Supplies live Street View, maps, search and weather to Wii Street U.");
-WUPS_PLUGIN_VERSION("v0.4.13");
+WUPS_PLUGIN_VERSION("v0.4.15");
 WUPS_PLUGIN_LICENSE("GPL");
 WUPS_USE_STORAGE("wii_street_u_direct");
 
@@ -39,10 +40,22 @@ static atomic_bool detailedLogging = true;
 static atomic_bool autoEnterStreetView = false;
 static atomic_bool historicalEvents = true;
 static atomic_bool preferPreV96 = false;
+static atomic_bool originalMenus = true;
+static atomic_int initialPanoramaDetail = 2;
+static atomic_int sharpenPanoramaDetail = 3;
+static atomic_bool gradualSharpening = false;
+static atomic_bool tvStreetViewCoverage = true;
+static atomic_bool tvMapAndSatellite = true;
 static const char loggingKey[] = "detailed_logging";
 static const char autoEnterKey[] = "auto_enter_street_view";
 static const char historicalEventsKey[] = "historical_event_imagery";
 static const char preferPreV96Key[] = "prefer_pre_v96_google_imagery";
+static const char originalMenusKey[] = "original_menus";
+static const char initialPanoramaDetailKey[] = "initial_panorama_detail";
+static const char sharpenPanoramaDetailKey[] = "sharpen_panorama_detail";
+static const char gradualSharpeningKey[] = "gradual_sharpening";
+static const char tvStreetViewCoverageKey[] = "tv_street_view_coverage";
+static const char tvMapAndSatelliteKey[] = "tv_map_and_satellite";
 
 static bool WSULoggingEnabled(void) {
     return atomic_load_explicit(&detailedLogging, memory_order_relaxed);
@@ -80,9 +93,81 @@ static void preferPreV96Changed(ConfigItemBoolean *item, bool enabled) {
     saveSetting(preferPreV96Key, enabled);
 }
 
+static void originalMenusChanged(ConfigItemBoolean *item, bool enabled) {
+    (void)item;
+    atomic_store_explicit(&originalMenus, enabled, memory_order_relaxed);
+    saveSetting(originalMenusKey, enabled);
+}
+
+static void storeDetail(const char *key, atomic_int *setting, uint32_t level) {
+    if (level > 5) return;
+    atomic_store_explicit(setting, (int)level, memory_order_relaxed);
+    if (WUPSStorageAPI_StoreInt(NULL, key, (int32_t)level) == WUPS_STORAGE_ERROR_SUCCESS)
+        WUPSStorageAPI_SaveStorage(false);
+}
+
+static void initialPanoramaDetailChanged(ConfigItemMultipleValues *item, uint32_t level) {
+    (void)item;
+    storeDetail(initialPanoramaDetailKey, &initialPanoramaDetail, level);
+}
+
+static void sharpenPanoramaDetailChanged(ConfigItemMultipleValues *item, uint32_t level) {
+    (void)item;
+    storeDetail(sharpenPanoramaDetailKey, &sharpenPanoramaDetail, level);
+}
+
+static void tvStreetViewCoverageChanged(ConfigItemBoolean *item, bool enabled) {
+    (void)item;
+    atomic_store_explicit(&tvStreetViewCoverage, enabled, memory_order_relaxed);
+    saveSetting(tvStreetViewCoverageKey, enabled);
+}
+
+static void gradualSharpeningChanged(ConfigItemBoolean *item, bool enabled) {
+    (void)item;
+    atomic_store_explicit(&gradualSharpening, enabled, memory_order_relaxed);
+    saveSetting(gradualSharpeningKey, enabled);
+}
+
+static void tvMapAndSatelliteChanged(ConfigItemBoolean *item, bool enabled) {
+    (void)item;
+    atomic_store_explicit(&tvMapAndSatellite, enabled, memory_order_relaxed);
+    saveSetting(tvMapAndSatelliteKey, enabled);
+}
+
 static WUPSConfigAPICallbackStatus configOpened(WUPSConfigCategoryHandle root) {
-    WUPSConfigAPIStatus status = WUPSConfigItemBoolean_AddToCategoryEx(
-        root, loggingKey, "Detailed logging", true, WSULoggingEnabled(), loggingChanged, "On", "Off");
+    static ConfigItemMultipleValuesPair initialLevels[] = {
+        {0, "0"}, {1, "1"}, {2, "2 (default)"}, {3, "3"}, {4, "4"}, {5, "5"}
+    };
+    static ConfigItemMultipleValuesPair sharpenLevels[] = {
+        {0, "0"}, {1, "1"}, {2, "2"}, {3, "3 (default)"}, {4, "4"}, {5, "5"}
+    };
+    WUPSConfigAPIStatus status = WUPSConfigItemMultipleValues_AddToCategory(
+        root, initialPanoramaDetailKey, "Initial Panorama Detail", 2,
+        atomic_load_explicit(&initialPanoramaDetail, memory_order_relaxed),
+        initialLevels, 6, initialPanoramaDetailChanged);
+    if (status == WUPSCONFIG_API_RESULT_SUCCESS)
+        status = WUPSConfigItemMultipleValues_AddToCategory(
+            root, sharpenPanoramaDetailKey, "Sharpen Panorama To", 3,
+            atomic_load_explicit(&sharpenPanoramaDetail, memory_order_relaxed),
+            sharpenLevels, 6, sharpenPanoramaDetailChanged);
+    if (status == WUPSCONFIG_API_RESULT_SUCCESS)
+        status = WUPSConfigItemBoolean_AddToCategoryEx(
+            root, gradualSharpeningKey, "Gradual Sharpening", false,
+            atomic_load_explicit(&gradualSharpening, memory_order_relaxed),
+            gradualSharpeningChanged, "On", "Off");
+    if (status == WUPSCONFIG_API_RESULT_SUCCESS)
+        status = WUPSConfigItemBoolean_AddToCategoryEx(
+            root, tvStreetViewCoverageKey, "TV Street View Coverage", true,
+            atomic_load_explicit(&tvStreetViewCoverage, memory_order_relaxed),
+            tvStreetViewCoverageChanged, "On", "Off");
+    if (status == WUPSCONFIG_API_RESULT_SUCCESS)
+        status = WUPSConfigItemBoolean_AddToCategoryEx(
+            root, tvMapAndSatelliteKey, "TV Map and Satellite", true,
+            atomic_load_explicit(&tvMapAndSatellite, memory_order_relaxed),
+            tvMapAndSatelliteChanged, "On", "Off");
+    if (status == WUPSCONFIG_API_RESULT_SUCCESS)
+        status = WUPSConfigItemBoolean_AddToCategoryEx(
+            root, loggingKey, "Detailed logging", true, WSULoggingEnabled(), loggingChanged, "On", "Off");
     if (status == WUPSCONFIG_API_RESULT_SUCCESS)
         status = WUPSConfigItemBoolean_AddToCategoryEx(
             root, autoEnterKey, "Auto-enter Street View", false,
@@ -98,6 +183,11 @@ static WUPSConfigAPICallbackStatus configOpened(WUPSConfigCategoryHandle root) {
             root, preferPreV96Key, "Prefer pre-v96 Google imagery", false,
             atomic_load_explicit(&preferPreV96, memory_order_relaxed),
             preferPreV96Changed, "On", "Off");
+    if (status == WUPSCONFIG_API_RESULT_SUCCESS)
+        status = WUPSConfigItemBoolean_AddToCategoryEx(
+            root, originalMenusKey, "Original Game Asset Menus", true,
+            atomic_load_explicit(&originalMenus, memory_order_relaxed),
+            originalMenusChanged, "True", "False");
     return status == WUPSCONFIG_API_RESULT_SUCCESS
         ? WUPSCONFIG_API_CALLBACK_RESULT_SUCCESS : WUPSCONFIG_API_CALLBACK_RESULT_ERROR;
 }
@@ -113,11 +203,24 @@ static void loadSetting(const char *key, atomic_bool *setting) {
         OSReport("[WSU Direct] Could not read setting %s (%d)\n", key, (int)storage);
 }
 
+static void loadDetail(const char *key, atomic_int *setting) {
+    int32_t value;
+    if (WUPSStorageAPI_GetInt(NULL, key, &value) == WUPS_STORAGE_ERROR_SUCCESS &&
+        value >= 0 && value <= 5)
+        atomic_store_explicit(setting, value, memory_order_relaxed);
+}
+
 INITIALIZE_PLUGIN() {
     loadSetting(loggingKey, &detailedLogging);
     loadSetting(autoEnterKey, &autoEnterStreetView);
     loadSetting(historicalEventsKey, &historicalEvents);
     loadSetting(preferPreV96Key, &preferPreV96);
+    loadSetting(originalMenusKey, &originalMenus);
+    loadDetail(initialPanoramaDetailKey, &initialPanoramaDetail);
+    loadDetail(sharpenPanoramaDetailKey, &sharpenPanoramaDetail);
+    loadSetting(gradualSharpeningKey, &gradualSharpening);
+    loadSetting(tvStreetViewCoverageKey, &tvStreetViewCoverage);
+    loadSetting(tvMapAndSatelliteKey, &tvMapAndSatellite);
     WUPSConfigAPIOptionsV1 options = {.name = "Wii Street U HTTPS Probe"};
     if (WUPSConfigAPI_Init(options, configOpened, configClosed) != WUPSCONFIG_API_RESULT_SUCCESS)
         OSReport("[WSU Direct] Could not register plugin settings\n");
@@ -127,6 +230,7 @@ struct Download {
     unsigned char *data;
     size_t length;
     size_t capacity;
+    long httpStatus;
 };
 
 static size_t receiveBody(char *bytes, size_t size, size_t count, void *context) {
@@ -167,16 +271,19 @@ static bool fetch(const char *url, const char *post, struct Download *body) {
     curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT_MS, 2300L);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, 5000L);
     curl_easy_setopt(curl, CURLOPT_ACCEPT_ENCODING, "");
-    curl_easy_setopt(curl, CURLOPT_USERAGENT, "WiiStreetURevival/0.4");
+    const char *agent = strncmp(url, "https://mts.googleapis.com/vt?", sizeof("https://mts.googleapis.com/vt?") - 1) == 0
+        ? "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36"
+        : "WiiStreetU-Revival/0.4.15 (+https://github.com/Littlemac123/WiiStreetU-Revival)";
+    curl_easy_setopt(curl, CURLOPT_USERAGENT, agent);
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, receiveBody);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, body);
     CURLcode status = curl_easy_perform(curl);
-    long http = 0;
-    curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &http);
+    body->httpStatus = 0;
+    curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &body->httpStatus);
     curl_easy_cleanup(curl);
     curl_slist_free_all(headers);
-    if (status != CURLE_OK || http != 200) {
-        OSReport("[WSU Direct] Provider request failed: curl=%d HTTP=%ld\n", (int) status, http);
+    if (status != CURLE_OK || body->httpStatus != 200) {
+        OSReport("[WSU Direct] Provider request failed: curl=%d HTTP=%ld\n", (int) status, body->httpStatus);
         return false;
     }
     return body->length != 0;
@@ -233,7 +340,7 @@ static bool fetchTile(const char *args, struct Download *body) {
     unsigned level, x, y;
     int end = 0;
     if (sscanf(args, "%96[^/]/%u/%u/%u%n", id, &level, &x, &y, &end) != 4 ||
-        args[end] || !validId(id) || level > 5 || x > 25 || y > 12)
+        args[end] || !validId(id) || level > 5 || x > 31 || y > 15)
         return false;
     char url[280];
     snprintf(url, sizeof(url), "https://streetviewpixels-pa.googleapis.com/v1/tile?"
@@ -296,6 +403,36 @@ static bool fetchSearch(const char *args, struct Download *body) {
     return fetch(url, NULL, body);
 }
 
+static bool fetchDirections(const char *args, struct Download *body) {
+    if ((args[0] != 'c' && args[0] != 'f') || args[1] != '/')
+        return false;
+    char url[384];
+    int length = snprintf(url, sizeof(url),
+        "https://routing.openstreetmap.de/routed-%s/route/v1/driving/",
+        args[0] == 'c' ? "car" : "foot");
+    args += 2;
+    unsigned count = 0;
+    do {
+        char lat[24], lng[24];
+        double latitude, longitude;
+        int end = 0;
+        if (sscanf(args, "%23[^/,],%23[^/]%n", lat, lng, &end) != 2 ||
+            !end || !coordinate(lat, 90, &latitude) || !coordinate(lng, 180, &longitude))
+            return false;
+        length += snprintf(url + length, sizeof(url) - (size_t)length,
+            "%s%.6f,%.6f", count ? ";" : "", longitude, latitude);
+        ++count;
+        args += end;
+        if (!*args) break;
+        if (*args++ != '/' || count == 5) return false;
+    } while (*args);
+    if (*args || count < 2 || args[-1] == '/') return false;
+    static const char options[] = "?overview=full&geometries=geojson&steps=false&generate_hints=false&alternatives=true";
+    if ((size_t)length + sizeof(options) > sizeof(url)) return false;
+    memcpy(url + length, options, sizeof(options));
+    return fetch(url, NULL, body);
+}
+
 static bool fetchLocalData(const char *args, struct Download *body, bool elevation) {
     char lat[24], lng[24], url[370];
     int end = 0;
@@ -314,13 +451,30 @@ static bool fetchLocalData(const char *args, struct Download *body, bool elevati
 }
 
 static bool fetchMap(const char *args, struct Download *body) {
-    char provider, url[290];
+    char provider, url[400];
     unsigned z, x, y;
     int end = 0;
     if (sscanf(args, "%c/%u/%u/%u%n", &provider, &z, &x, &y, &end) != 4 ||
         args[end] || z > 19 || x >= (1u << z) || y >= (1u << z))
         return false;
-    if (provider == 'g' && z == 17) {
+    if (provider == 'g' && z <= 17) {
+        // Map requests run on the service lane, so only one can update this timer.
+        static OSTime rasterRetry;
+        // Google coverage PNGs include both connected roads and photo spheres.
+        snprintf(url, sizeof(url),
+                 "https://mts.googleapis.com/vt?pb=!1m4!1m3!1i%u!2i%u!3i%u"
+                 "!2m8!1e2!2ssvv!4m2!1scc!2s*211m3*211e2*212b1*213e2*211m3*211e3*212b1*213e2"
+                 "*211m3*211e10*212b1*213e2*212b1*214b1!4m2!1ssvl!2s*211b1*212b1"
+                 "!3m11!2sen!3sUS!12m4!1e68!2m2!1sset!2sRoadmap!12m3!1e37!2m1!1ssmartmaps!5m1!5f1", z, x, y);
+        if (OSGetTime() >= rasterRetry) {
+            if (fetch(url, NULL, body) && body->length >= 8 &&
+                !memcmp(body->data, "\x89PNG\r\n\x1a\n", 8))
+                return true;
+            if (body->httpStatus == 403 || body->httpStatus == 429)
+                rasterRetry = OSGetTime() + OSMillisecondsToTicks(60000);
+        }
+        if (z != 17) return false;
+        body->length = 0;
         snprintf(url, sizeof(url), "https://www.google.com/maps/photometa/ac/v1?"
                  "pb=!1m1!1smaps_sv.tactile!6m3!1i%u!2i%u!3i17!8b1", x, y);
         return fetch(url, NULL, body) && body->length >= 5 &&
@@ -343,8 +497,12 @@ static bool fetchMap(const char *args, struct Download *body) {
            (!memcmp(body->data, "\xff\xd8\xff", 3) || !memcmp(body->data, "\x89PNG\r\n\x1a\n", 8));
 }
 
+static bool isTileRoute(const char *route) {
+    return !strcmp(route, "tile") || !strcmp(route, "step");
+}
+
 static unsigned serviceLane(const char *route) {
-    return strcmp(route, "meta") && strcmp(route, "tile");
+    return strcmp(route, "meta") && !isTileRoute(route);
 }
 
 enum JobState { JOB_FREE, JOB_QUEUED, JOB_RUNNING, JOB_DONE };
@@ -360,14 +518,15 @@ struct Job {
     bool delivered;
 };
 static unsigned jobPriority(const struct Job *job) {
-    if (!strcmp(job->route, "meta")) return 0;
+    if (!strcmp(job->route, "step")) return 0;
+    if (!strcmp(job->route, "meta")) return 1;
     if (!strcmp(job->route, "tile")) {
         const char *level = strchr(job->args, '/');
         unsigned zoom = 99;
-        if (level && sscanf(level + 1, "%u", &zoom) == 1 && zoom <= 2) return 1;
-        return 2;
+        if (level && sscanf(level + 1, "%u", &zoom) == 1 && zoom <= 2) return 2;
+        return 3;
     }
-    return 3;
+    return 4;
 }
 static bool jobBefore(const struct Job *left, const struct Job *right) {
     return !right || jobPriority(left) < jobPriority(right) ||
@@ -412,7 +571,7 @@ static bool parsePath(const char *path, char *route, char *callback, char *args,
     if (sscanf(name, "%7[^.].%23[^.].%u.%n", route, callback, poll, &offset) != 3 ||
         !offset || *poll > 99 || (serviceLane(route) && strcmp(route, "search") &&
                                   strcmp(route, "weather") && strcmp(route, "elev") && strcmp(route, "map") &&
-                                  strcmp(route, "thumb")) ||
+                                  strcmp(route, "thumb") && strcmp(route, "route")) ||
         strncmp(callback, "wsud", 4) || !isdigit((unsigned char) callback[4]) ||
         callback[4 + strspn(callback + 4, "0123456789")])
         return false;
@@ -451,7 +610,7 @@ static int traceFile(const char *name, char **data, size_t *size) {
 static int getScript(const char *path, char **data, size_t *size) {
     const char *name = strrchr(path, '/');
     name = name ? name + 1 : path;
-    if (!strcmp(name, "settings.coverage.txt")) {
+    if (!strcmp(name, "settings.coverage.txt") || !strcmp(name, "settings.step-priority.txt")) {
         *size = 2;
         if (data) {
             *data = strdup("on");
@@ -466,6 +625,25 @@ static int getScript(const char *path, char **data, size_t *size) {
         setting = &historicalEvents;
     else if (!strcmp(name, "settings.pre-v96-google.txt"))
         setting = &preferPreV96;
+    else if (!strcmp(name, "settings.original-menus.txt"))
+        setting = &originalMenus;
+    if (!strncmp(name, "settings.panorama-detail.", 25) &&
+        strlen(name) > 29 && strlen(name) < 48 &&
+        strspn(name + 25, "0123456789") == strlen(name) - 29 &&
+        !strcmp(name + strlen(name) - 4, ".txt")) {
+        *size = 5;
+        if (data) {
+            char value[] = {
+                (char)('0' + atomic_load_explicit(&initialPanoramaDetail, memory_order_relaxed)),
+                (char)('0' + atomic_load_explicit(&sharpenPanoramaDetail, memory_order_relaxed)),
+                atomic_load_explicit(&tvStreetViewCoverage, memory_order_relaxed) ? '1' : '0',
+                atomic_load_explicit(&tvMapAndSatellite, memory_order_relaxed) ? '1' : '0',
+                atomic_load_explicit(&gradualSharpening, memory_order_relaxed) ? '1' : '0', 0};
+            *data = strdup(value);
+            if (!*data) return -ENOMEM;
+        }
+        return 0;
+    }
     if (setting) {
         *size = 2;
         if (data) {
@@ -509,7 +687,7 @@ static int getScript(const char *path, char **data, size_t *size) {
     }
     if (!slot) slot = reclaim;
     // Keep admission space for movement metadata even during large tile loads.
-    if (!job && strcmp(route, "meta") && available <= 2) slot = NULL;
+    if (!job && strcmp(route, "meta") && strcmp(route, "step") && available <= 2) slot = NULL;
     if (!job && slot) {
         free(slot->response);
         *slot = (struct Job) {.state = JOB_QUEUED, .queuedAt = now};
@@ -639,9 +817,10 @@ static int runService(int argc, const char **argv) {
         struct Download body = {0};
         OSTime started = OSGetTime();
         bool ok = curlReady && (!strcmp(job->route, "meta") ? fetchMetadata(job->args, &body) :
-                                !strcmp(job->route, "tile") ? fetchTile(job->args, &body) :
+                                isTileRoute(job->route) ? fetchTile(job->args, &body) :
                                 !strcmp(job->route, "thumb") ? fetchThumbnail(job->args, &body) :
                                 !strcmp(job->route, "search") ? fetchSearch(job->args, &body) :
+                                !strcmp(job->route, "route") ? fetchDirections(job->args, &body) :
                                 !strcmp(job->route, "weather") ? fetchLocalData(job->args, &body, false) :
                                 !strcmp(job->route, "elev") ? fetchLocalData(job->args, &body, true) :
                                 fetchMap(job->args, &body));
@@ -651,7 +830,7 @@ static int runService(int argc, const char **argv) {
                      job->route, jobPriority(job),
                      (unsigned)OSTicksToMilliseconds(started - job->queuedAt),
                      (unsigned)OSTicksToMilliseconds(OSGetTime() - started), (int)ok);
-            if (!strcmp(job->route, "tile")) reportTile(job->args, &body, OSGetTime() - started, ok);
+            if (isTileRoute(job->route)) reportTile(job->args, &body, OSGetTime() - started, ok);
             OSReport("[WSU Direct] %s %s (%u bytes)\n", job->route,
                      response ? "ready" : "unavailable", (unsigned) body.length);
         }
@@ -695,7 +874,7 @@ ON_APPLICATION_START() {
                                          20, OS_THREAD_ATTRIB_AFFINITY_ANY);
         if (threadStarted[i]) OSResumeThread(&serviceThread[i]);
     }
-    OSReport("[WSU Direct] v0.4.13 mounted, Street View=%d map services=%d detailed logging=%d\n",
+    OSReport("[WSU Direct] v0.4.14 mounted, Street View=%d map services=%d detailed logging=%d\n",
              (int) threadStarted[0], (int) threadStarted[1], (int)WSULoggingEnabled());
 }
 

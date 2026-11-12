@@ -91,7 +91,7 @@
         pane.appendChild(credit);
         o._mapCredit=credit;
         o._mapCredit.style.display="none";
-        setInterval(function(){
+        o._updateTimer=setInterval(function(){
             if(!div.parentNode||!div.offsetWidth||!div.offsetHeight)return;
             if(o._weatherLayer)o._weatherLayer.refresh();
             o.redraw();
@@ -100,6 +100,11 @@
         setTimeout(function(){trigger(o,"tilesloaded");},0);
         o._scheduleIdle();
     }
+    Map.prototype.dispose=function(){
+        clearInterval(this._updateTimer);
+        clearTimeout(this._idleTimer);
+        this._listeners={};
+    };
     Map.prototype.getDiv=function(){return this.div;};
     Map.prototype.getCenter=function(){return this._center;};
     Map.prototype._scheduleIdle=function(){
@@ -110,6 +115,7 @@
         map._idleTimer=setTimeout(function(){trigger(map,"idle");},180);
     };
     Map.prototype.setCenter=function(p){
+        if(global.WSU_ROUTE_MAP&&global.WSU_ROUTE_MAP.retainCenter(this))return;
         if(this._center.equals(p))return;
         this._center=p;
         this.redraw();
@@ -140,10 +146,28 @@
         this.redraw();
         trigger(this,"maptypeid_changed");
     };
+    function televisionMapHost(map){
+        for(var node=map.div;node&&node.nodeType===1;node=node.parentNode){
+            if(/^tv-div-map/.test(node.id))return node;
+        }
+        return null;
+    }
+    function tvMapEnabled(map){
+        return global.WSU_ORIGINAL.tvMapAndSatellite!==false || !televisionMapHost(map);
+    }
+    function tvGuideEnabled(map){
+        return global.WSU_ORIGINAL.tvStreetViewCoverage!==false || !televisionMapHost(map);
+    }
+    global.WSU_REFRESH_TV_MAPS=function(){
+        var nodes=global.document.querySelectorAll("[id^='tv-div-map']");
+        for(var i=0;i<nodes.length;i++){
+            if(nodes[i]._wsuMap)nodes[i]._wsuMap.redraw();
+        }
+    };
     Map.prototype._drawTileGrid=function(kind,z,l,t,w,h){
         var map=this, doc=map.div.ownerDocument, guide=kind==="guide", satellite=kind==="satellite";
         var layerKey="_"+kind+"Layer", tilesKey="_"+kind+"Tiles", tagKey="_"+kind+"Tag";
-        var sourceZoom=guide?17:z, size=256*Math.pow(2,z-sourceZoom);
+        var sourceZoom=guide&&z>=16?17:z, size=256*Math.pow(2,z-sourceZoom);
         var croppedRaster=satellite||kind==="road"&&z>19;
         var x=Math.floor(l/size), y=Math.floor(t/size);
         var right=Math.ceil((l+w)/size), bottom=Math.ceil((t+h)/size);
@@ -168,13 +192,18 @@
         for(var row=Math.max(0,y);row<Math.min(count,bottom);row++){
             for(var col=x;col<right;col++){
                 var key=[sourceZoom,col,row].join("/");
-                var tile=visible[key]=old[key]||(guide?createCoverageTile(doc):doc.createElement(croppedRaster?"div":"img"));
+                var tile=visible[key]=old[key]||doc.createElement(guide||croppedRaster?"div":"img");
                 tile.style.cssText="position:absolute;overflow:"+(guide?"visible":"hidden")+";width:"+size+"px;height:"+size+"px;left:"+((col-x)*size)+"px;top:"+((row-y)*size)+"px;";
                 if(guide)tile.style.visibility=tile._coverageVisible?"visible":"hidden";
+                if(tile._coverageCanvas){
+                    var padding=coveragePadding*size/256;
+                    tile._coverageCanvas.style.marginLeft=tile._coverageCanvas.style.marginTop=-padding+"px";
+                    tile._coverageCanvas.style.width=tile._coverageCanvas.style.height=(size+2*padding)+"px";
+                }
                 if(!old[key]){
                     surface.appendChild(tile);
                 }
-                if(guide&&tile._gridData&&tile._gridSize!==size)paintCoverage(tile,tile._gridData,size);
+                if(guide&&tile._coverageVector&&tile._gridSize!==size)paintCoverage(tile._coverageVector,tile._gridData,size);
                 tile._gridSize=size;
                 var dx=col+.5-centerX, dy=row+.5-centerY;
                 tile._gridDistance=dx*dx+dy*dy;
@@ -206,7 +235,7 @@
         function loadTile(key,tile,col,row){
             function wanted(){
                 var active=guide?map._guideVisible:satellite?map._usesSatelliteTiles():map._mapType==="roadmap";
-                return active&&map[tilesKey][key]===tile;
+                return active&&tvMapEnabled(map)&&(!guide||tvGuideEnabled(map))&&map[tilesKey][key]===tile;
             }
             function stillWanted(){
                 if(wanted())return true;
@@ -222,8 +251,27 @@
                 if(data){
                     tile._gridData=data;
                     if(guide){
-                        paintCoverage(tile,data,tile._gridSize);
-                        if(data.length)map._showGuideCredit();
+                        if(!data.length)return;
+                        tile._coverageVisible=true;
+                        tile.style.visibility="visible";
+                        if(typeof data==="string"){
+                            var overlay=doc.createElement("img");
+                            overlay.style.cssText="display:block;width:100%;height:100%;";
+                            overlay.src=data;
+                            tile.appendChild(overlay);
+                        }else{
+                            var vector=tile._coverageVector=createCoverageTile(doc);
+                            vector.style.cssText="display:block;width:100%;height:100%;overflow:visible;";
+                            if(vector._coverageContext){
+                                tile._coverageCanvas=vector;
+                                var padding=coveragePadding*tile._gridSize/256;
+                                vector.style.marginLeft=vector.style.marginTop=-padding+"px";
+                                vector.style.width=vector.style.height=(tile._gridSize+2*padding)+"px";
+                            }
+                            tile.appendChild(vector);
+                            paintCoverage(vector,data,tile._gridSize);
+                        }
+                        map._showGuideCredit();
                     }else if(croppedRaster){
                         var image=doc.createElement("img"), pixels=256*data.scale;
                         image.style.cssText="position:absolute;width:"+pixels+"px;height:"+pixels+"px;max-width:none;left:"+(-256*data.x)+"px;top:"+(-256*data.y)+"px;";
@@ -247,7 +295,9 @@
     Map.prototype._usesSatelliteTiles=function(){
         return !!(global.WSU_ORIGINAL.satelliteTile&&(this._mapType==="satellite"||this._mapType==="hybrid"));
     };
-    var reportedGuideFallback=false;
+    // Coverage responses can contain links that cross into a neighboring tile.
+    // Keep those ends visible even when the neighbor does not repeat the link.
+    var coveragePadding=32, reportedGuideFallback=false;
     function createCoverageTile(doc){
         var ns="http://www.w3.org/2000/svg";
         var svg=doc.createElementNS(ns,"svg"), path=doc.createElementNS(ns,"path");
@@ -260,7 +310,7 @@
             // transformed span elements stall this version of WebKit's layout.
             // Draw directly: encoding a PNG with toDataURL crashes its encoder.
             var canvas=doc.createElement("canvas"), context=null;
-            try{context=global.WSU_ORIGINAL.directCoverageCanvas&&canvas.getContext&&canvas.getContext("2d");}catch(error){}
+            try{context=canvas.getContext&&canvas.getContext("2d");}catch(error){}
             if(context){canvas._coverageContext=context;return canvas;}
             var fallback=doc.createElement("div");
             fallback._coverageSegments=[];
@@ -276,16 +326,17 @@
         var context=tile._coverageContext;
         if(context){
             var pixels=Math.min(512,Math.max(128,Math.round(size)));
-            tile.width=pixels;tile.height=pixels;
             var factor=pixels/256;
+            var padding=coveragePadding*factor;
+            tile.width=pixels+2*padding;tile.height=pixels+2*padding;
             context.strokeStyle="#24a5f7";
             context.lineWidth=3*pixels/size;
             context.lineCap="round";
             context.beginPath();
             for(var c=0;c<lines.length;c++){
                 var part=lines[c];
-                context.moveTo(part[0]*factor,part[1]*factor);
-                context.lineTo(part[2]*factor,part[3]*factor);
+                context.moveTo(part[0]*factor+padding,part[1]*factor+padding);
+                context.lineTo(part[2]*factor+padding,part[3]*factor+padding);
             }
             context.stroke();
             tile._coverageVisible=true;
@@ -295,23 +346,33 @@
         var path=tile._coveragePath;
         if(!path){
             var scale=size/256, segments=tile._coverageSegments;
+            var paintVersion=(tile._coveragePaintVersion||0)+1;
+            tile._coveragePaintVersion=paintVersion;
             while(segments.length>lines.length)tile.removeChild(segments.pop());
-            for(var j=0;j<lines.length;j++){
-                var line=lines[j], segment=segments[j];
-                if(!segment){
-                    segment=tile.ownerDocument.createElement("span");
-                    segment.style.cssText="position:absolute;display:block;height:3px;background:#24a5f7;border-radius:2px;pointer-events:none;-webkit-transform-origin:0 50%;transform-origin:0 50%;";
-                    tile.appendChild(segment);
-                    segments.push(segment);
+            // Yield between batches so a dense coverage tile cannot monopolize
+            // the Wii U browser while the player is moving the map.
+            function paintBatch(start){
+                if(tile._coveragePaintVersion!==paintVersion||!tile.parentNode)return;
+                var end=Math.min(start+24,lines.length);
+                for(var j=start;j<end;j++){
+                    var line=lines[j], segment=segments[j];
+                    if(!segment){
+                        segment=tile.ownerDocument.createElement("span");
+                        segment.style.cssText="position:absolute;display:block;height:3px;background:#24a5f7;border-radius:2px;pointer-events:none;-webkit-transform-origin:0 50%;transform-origin:0 50%;";
+                        tile.appendChild(segment);
+                        segments.push(segment);
+                    }
+                    var dx=(line[2]-line[0])*scale, dy=(line[3]-line[1])*scale;
+                    segment.style.left=(line[0]*scale)+"px";
+                    segment.style.top=(line[1]*scale-1.5)+"px";
+                    segment.style.width=Math.sqrt(dx*dx+dy*dy)+"px";
+                    var rotation="rotate("+Math.atan2(dy,dx)+"rad)";
+                    segment.style.webkitTransform=rotation;
+                    segment.style.transform=rotation;
                 }
-                var dx=(line[2]-line[0])*scale, dy=(line[3]-line[1])*scale;
-                segment.style.left=(line[0]*scale)+"px";
-                segment.style.top=(line[1]*scale-1.5)+"px";
-                segment.style.width=Math.sqrt(dx*dx+dy*dy)+"px";
-                var rotation="rotate("+Math.atan2(dy,dx)+"rad)";
-                segment.style.webkitTransform=rotation;
-                segment.style.transform=rotation;
+                if(end<lines.length)setTimeout(function(){paintBatch(end);},16);
             }
+            paintBatch(0);
             tile._coverageVisible=true;
             tile.style.visibility="visible";
             return;
@@ -341,7 +402,9 @@
         this._guideCredit.style.display="block";
     };
     Map.prototype._updateGuide=function(z,l,t,w,h){
-        this._guideVisible=!!(this._coverageLayer&&global.WSU_ORIGINAL.guideTile&&z>=16);
+        this._guideVisible=!!(this._coverageLayer&&global.WSU_ORIGINAL.guideTile&&tvGuideEnabled(this)&&
+            !(global.WSU_SLIDESHOW&&global.WSU_SLIDESHOW.active())&&
+            !(global.WSU_ROUTE_MAP&&global.WSU_ROUTE_MAP.retainCenter(this)));
         if(this._guideVisible){
             this._drawTileGrid("guide",z,l,t,w,h);
             if(this._guideCredit)this._guideCredit.style.display="block";
@@ -353,12 +416,23 @@
     };
     Map.prototype.redraw=function(){
         if(!global.WSU_ORIGINAL||!this.div.offsetWidth||!this.div.offsetHeight)return;
+        var television=televisionMapHost(this);
+        if(television)television._wsuMap=this;
+        if(!tvMapEnabled(this)){
+            this.pane.style.display="none";
+            this._guideVisible=false;
+            this._guideTag=this._roadTag=this._satelliteTag=this._mapTag=null;
+            return;
+        }
+        this.pane.style.display="";
         var o=this, z=Math.max(0,Math.min(21,Math.round(o._zoom))), n=Math.pow(2,z);
         var lon=(o._center.lng()+540)%360-180, lat=Math.max(-85.051,Math.min(85.051,o._center.lat()));
         if(!isFinite(lat)||!isFinite(lon))return;
         var w=o.div.clientWidth,h=o.div.clientHeight, rad=lat*Math.PI/180;
         var worldX=(lon+180)*n*256/360, worldY=(1-Math.log(Math.tan(rad)+1/Math.cos(rad))/Math.PI)*n*128;
         var l=worldX-w/2,t=worldY-h/2;
+        if(o._weatherLayer)o._weatherLayer.positionMarker();
+        if(global.WSU_ROUTE_MAP)global.WSU_ROUTE_MAP.draw(o);
         var satellite=o._usesSatelliteTiles();
         if(o._satelliteLayer&&!satellite)o._satelliteLayer.style.display="none";
         if(o._mapType==="roadmap"&&global.WSU_ORIGINAL.roadTile){
@@ -393,6 +467,7 @@
         o._mapLoading=true;
         global.WSU_ORIGINAL.map(z,x,y,nx,ny,layer,function(src,attribution){
             o._mapLoading=false;
+            if(!tvMapEnabled(o))return;
             if(o._usesSatelliteTiles()||o._mapType==="roadmap"&&global.WSU_ORIGINAL.roadTile)return;
             if(!src){o._mapRetry=Date.now()+3000;return;}
             o._mapTag=tag;o._mapZ=z;o._mapX=x;o._mapY=y;
@@ -434,6 +509,7 @@
     function WeatherLayer(){
         this._map=null;
         this.unit=0;
+        this.markers=[];
     }
     function weatherCondition(code){
         if(typeof code!=="number")return ["",""];
@@ -524,91 +600,141 @@
         this.unit=options.temperatureUnits;
         this.render();
     };
+    // Nintendo describes a regional, zoomed-out weather layer. The retired
+    // Google layer's exact zoom cutoff is unknown.
+    var weatherMaxZoom=11;
     WeatherLayer.prototype.setMap=function(map){
         if(this._map===map)return;
         if(this._map)this._map._weatherLayer=null;
-        if(this.panel&&this.panel.parentNode)this.panel.parentNode.removeChild(this.panel);
-        if(this.marker&&this.marker.parentNode)this.marker.parentNode.removeChild(this.marker);
+        this.markers.forEach(function(marker){marker.element.parentNode.removeChild(marker.element);});
+        this.markers=[];
         this._map=map;
-        this.panel=null;
-        this.marker=null;
         this.target=null;
-        this.forecast=null;
-        this.open=false;
+        this.selected=null;
+        if(map){
+            map._weatherLayer=this;
+            this.refresh();
+        }
+    };
+    function weatherPixel(map,position){
+        var lng=position.lng(), center=map.getCenter().lng();
+        lng+=360*Math.round((center-lng)/360);
+        return map.getProjection().fromLatLngToContainerPixel(new LatLng(position.lat(),lng));
+    }
+    function weatherCities(map){
+        var width=map.div.clientWidth, height=map.div.clientHeight;
+        var projection=map.getProjection();
+        var northwest=projection.fromContainerPixelToLatLng(new Point(0,0));
+        var southeast=projection.fromContainerPixelToLatLng(new Point(width,height));
+        var center=map.getCenter().lng(), visible=[];
+        var minimumLongitude=northwest.lng(), maximumLongitude=southeast.lng();
+        var places=global.WSU_WEATHER_PLACES||[];
+        for(var i=0;i<places.length;i++){
+            var city=places[i], lng=city[1]+360*Math.round((center-city[1])/360);
+            if(city[0]>northwest.lat()||city[0]<southeast.lat()||
+                    lng<minimumLongitude||lng>maximumLongitude)continue;
+            var point=projection.fromLatLngToContainerPixel(new LatLng(city[0],lng));
+            if(point.x<14||point.x>width-105||point.y<13||point.y>height-35)continue;
+            visible.push({city:city, x:point.x, y:point.y,
+                distance:Math.pow(point.x-width/2,2)+Math.pow(point.y-height/2,2)});
+        }
+        // Show regional centers first at low zoom. At higher zoom prefer places
+        // close to the map center, including smaller towns.
+        visible.sort(function(a,b){
+            return (map.getZoom()<7?a.city[3]-b.city[3]:0)||a.distance-b.distance;
+        });
+        var selected=[];
+        for(var j=0;j<visible.length&&selected.length<3;j++){
+            var candidate=visible[j];
+            if(selected.some(function(other){
+                return Math.abs(candidate.x-other.x)<140&&Math.abs(candidate.y-other.y)<42;
+            }))continue;
+            selected.push(candidate);
+        }
+        return selected.map(function(item){return item.city;});
+    }
+    WeatherLayer.prototype.positionMarker=function(){
+        var map=this._map;
         if(!map)return;
-        var layer=this, doc=map.div.ownerDocument;
-        map._weatherLayer=this;
-        this.marker=doc.createElement("button");
-        this.marker.type="button";
-        this.marker.style.cssText="position:absolute;right:12px;top:64px;z-index:2;background:#fff;color:#263a41;border:1px solid #bdcbd3;border-radius:5px;padding:2px 7px;font:15px sans-serif;pointer-events:auto";
-        this.marker.addEventListener("click",function(e){
-            e.stopPropagation();layer.open=!layer.open;layer.render();
-        },false);
-        map.pane.appendChild(this.marker);
-        this.panel=doc.createElement("div");
-        this.panel.style.cssText="position:absolute;right:12px;top:98px;z-index:2;background:#fff;color:#263a41;padding:8px 11px;font:15px sans-serif;line-height:1.35;border-radius:6px;box-shadow:0 1px 5px #555;pointer-events:none";
-        map.pane.appendChild(this.panel);
-        this.render();
+        this.markers.forEach(function(marker){
+            var pixel=weatherPixel(map,marker.position);
+            var show=marker.forecast&&map.getZoom()<=weatherMaxZoom&&
+                pixel.x>=14&&pixel.x<=map.div.clientWidth-105&&
+                pixel.y>=13&&pixel.y<=map.div.clientHeight-35;
+            marker.element.style.display=show?"block":"none";
+            if(!show)return;
+            marker.element.style.left=Math.round(pixel.x-12)+"px";
+            marker.element.style.top=Math.round(pixel.y-12)+"px";
+        });
     };
     WeatherLayer.prototype.refresh=function(){
         if(!this._map||!global.WSU_ORIGINAL||!global.WSU_ORIGINAL.weather)return;
-        var layer=this, map=this._map, center=map.getCenter();
-        var lat=center.lat(), lng=((center.lng()+180)%360+360)%360-180;
-        if(!isFinite(lat)||!isFinite(lng)||Math.abs(lat)>90)return;
-        var latKey=lat.toFixed(1), lngKey=lng.toFixed(1);
-        var key=latKey+","+lngKey, now=Date.now();
+        var layer=this, map=this._map, zoom=map.getZoom();
+        if(zoom>weatherMaxZoom||!map.div.clientWidth||!map.div.clientHeight)return;
+        var center=map.getCenter(), now=Date.now();
+        var key=[zoom,center.lat(),center.lng(),map.div.clientWidth,map.div.clientHeight].join(",");
         if(this.target!==key){
             this.target=key;
             this.requestAfter=now+900;
-            this.forecast=null;
-            this.render();
             return;
         }
         if(now<this.requestAfter)return;
         this.requestAfter=now+60000;
-        loadWeather(latKey,lngKey,function(forecast){
-            if(layer._map!==map||layer.target!==key)return;
-            layer.forecast=forecast;
-            layer.requestAfter=Date.now()+(forecast?600000:60000);
-            layer.render();
+        if(this.selected!==key){
+            this.selected=key;
+            var cities=weatherCities(map);
+            this.markers=this.markers.filter(function(marker){
+                if(cities.indexOf(marker.city)!==-1)return true;
+                marker.element.parentNode.removeChild(marker.element);
+                return false;
+            });
+            cities.forEach(function(city){
+                if(layer.markers.some(function(marker){return marker.city===city;}))return;
+                var element=map.div.ownerDocument.createElement("div");
+                element.style.cssText="position:absolute;z-index:2;white-space:nowrap;" +
+                    "color:#111;font:bold 15px sans-serif;text-shadow:0 1px 2px #fff,0 0 3px #fff;" +
+                    "pointer-events:none;display:none;";
+                map.pane.appendChild(element);
+                layer.markers.push({city:city,position:new LatLng(city[0],city[1]),
+                    element:element,expires:0,forecast:null});
+            });
+        }
+        this.markers.forEach(function(marker){
+            if(now<marker.expires)return;
+            marker.expires=now+60000;
+            loadWeather(marker.city[0],marker.city[1],function(forecast){
+                if(layer._map!==map||layer.markers.indexOf(marker)===-1)return;
+                marker.forecast=forecast&&typeof forecast.temperature==="number"&&
+                    isFinite(forecast.temperature)?forecast:null;
+                marker.expires=Date.now()+(marker.forecast?600000:60000);
+                layer.render();
+            });
         });
     };
     WeatherLayer.prototype.render=function(){
-        if(!this.panel||!this.marker)return;
-        var fahrenheit=this.unit===1, doc=this.panel.ownerDocument;
-        function temperature(value){
-            return typeof value==="number"?Math.round(fahrenheit?value*1.8+32:value)+"°"+(fahrenheit?"F":"C"):"—";
-        }
-        var forecast=this.forecast;
-        this.marker.style.display=forecast?"block":"none";
-        this.panel.style.display=forecast&&this.open?"block":"none";
-        this.marker.setAttribute("aria-expanded",this.open?"true":"false");
-        this.marker.textContent="";
-        this.panel.textContent="";
-        if(!forecast)return;
-        var current=weatherCondition(forecast.code), reading=temperature(forecast.temperature);
-        this.marker.setAttribute("aria-label","Weather: "+reading+" "+current[1]+". Show forecast");
-        this.marker.appendChild(weatherIcon(doc,current[0]));
-        this.marker.appendChild(doc.createTextNode(" "+reading));
-        var title=doc.createElement("div");
-        title.textContent=current[1]+" · Open-Meteo";
-        this.panel.appendChild(title);
-        var conditions=[];
-        if(typeof forecast.humidity==="number")conditions.push("Humidity "+Math.round(forecast.humidity)+"%");
-        if(typeof forecast.wind==="number")conditions.push("Wind "+Math.round(fahrenheit?forecast.wind/1.609344:forecast.wind)+(fahrenheit?" mph":" km/h"));
-        if(conditions.length){
-            var details=doc.createElement("div");
-            details.textContent=conditions.join(" · ");
-            this.panel.appendChild(details);
-        }
-        for(var i=0;i<forecast.days.length;i++){
-            var day=forecast.days[i], label=i===0?"Today":i===1?"Tomorrow":day.date.substr(5);
-            var row=doc.createElement("div"), condition=weatherCondition(day.code);
-            row.appendChild(weatherIcon(doc,condition[0]));
-            row.appendChild(doc.createTextNode(" "+label+"  "+temperature(day.high)+" / "+temperature(day.low)));
-            row.setAttribute("aria-label",condition[1]+" "+row.textContent);
-            this.panel.appendChild(row);
-        }
+        var japanese=global.WSU_WEATHER_JAPANESE||
+            (global.navigator&&/^ja(?:-|$)/i.test(global.navigator.language));
+        var fahrenheit=this.unit===1;
+        this.markers.forEach(function(marker){
+            var forecast=marker.forecast, element=marker.element, doc=element.ownerDocument;
+            element.textContent="";
+            if(!forecast)return;
+            var name=marker.city[japanese?4:2];
+            var reading=Math.round(fahrenheit?forecast.temperature*1.8+32:forecast.temperature)+
+                (fahrenheit?"°F":"°C");
+            var current=weatherCondition(forecast.code);
+            element.setAttribute("aria-label",name+" "+reading+" "+current[1]+" · Open-Meteo");
+            element.appendChild(weatherIcon(doc,current[0]));
+            var label=doc.createElement("span");
+            label.style.cssText="display:inline-block;vertical-align:middle;line-height:15px;";
+            label.appendChild(doc.createTextNode(reading));
+            var city=doc.createElement("span");
+            city.style.cssText="display:block;font-weight:normal;font-size:13px;";
+            city.textContent=name;
+            label.appendChild(city);
+            element.appendChild(label);
+        });
+        this.positionMarker();
     };
     function Marker(options){this.options=options||{};this._map=this.options.map||null;}
     Marker.prototype=new Layer();Marker.prototype.setOptions=function(o){this.options=o||{};};

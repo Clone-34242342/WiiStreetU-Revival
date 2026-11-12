@@ -1,0 +1,64 @@
+#title-mode-container { position: absolute; top: 15px; left: 0; right: 0; bottom: 65px; overflow: hidden; }
+#title-mode-list { position: absolute; top: 0; left: -56px; width: 966px; height: 373px; -webkit-transition: left 250ms ease; }
+#title-mode-list .title-mode-item { position: relative; float: left; width: 322px; height: 373px; background-position: center; background-repeat: no-repeat; opacity: 0.55; -webkit-transform: scale(0.84); -webkit-transition: opacity 250ms, -webkit-transform 250ms; text-align: center; color: #307c73; }
+#title-mode-list .title-mode-selected { opacity: 1; -webkit-transform: scale(1); }
+#title-mode-wbc { background-image: url("img/title/drc_btn_title_02.png"); }
+#title-mode-drc { background-image: url("img/title/drc_btn_title_01.png"); }
+#title-mode-slide-show { background-image: url("img/title/drc_btn_title_06.png"); }
+.title-mode-title { position: absolute; left: 15px; right: 15px; top: 225px; font-size: 22px; }
+.title-mode-caption { position: absolute; left: 20px; right: 20px; top: 315px; font-size: 17px; }
+#calibration .title-button { position: absolute; bottom: 0; z-index: 2; width: 112px; height: 85px; text-align: center; color: #368277; }
+#calibration .title-button span { position: relative; top: 54px; font-size: 17px; }
+#title-config-button { left: 0; background: url("img/title/drc_btn_title_03.png") no-repeat; background-size: 112px 85px; }
+#title-help-button { right: 0; background: url("img/title/drc_btn_title_04.png") no-repeat; background-size: 112px 85px; }
+.wsu-slideshow-controls {
+    display: none;
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    pointer-events: none;
+    z-index: 4;
+}
+.wsu-slideshow-active .wsu-slideshow-controls { display: block; }
+.wsu-slideshow-active .sv-place:not(.wsu-slideshow-place) { display: none; }
+.wsu-slideshow-place.sv-place {
+    width: auto;
+    max-width: 80%;
+    -webkit-mask-box-image: none;
+}
+.wsu-slideshow-place > span:empty { display: none; }
+.wsu-slideshow-clock {
+    position: absolute;
+    top: 20px;
+    right: 26px;
+    color: #fff;
+    font: 30px sans-serif;
+    text-shadow: 0 1px 5px #000;
+}
+#slide-show-jump-button {
+    position: absolute;
+    top: auto;
+    left: auto;
+    right: 25px;
+    bottom: 27px;
+    width: 159px;
+    height: 75px;
+    line-height: 64px;
+    text-align: center;
+    color: #163a36;
+    font: bold 19px/64px sans-serif;
+    background: transparent url("img/slideshow/drc_btn_slideshow_1.png") no-repeat;
+    pointer-events: auto;
+}
+#slide-show-back-button {
+    position: absolute;
+    top: 0;
+    left: 0;
+    pointer-events: auto;
+}
+.wsu-retail-title-tv { position: absolute; top: 0; left: 0; width: 1280px; height: 720px; background: #fff url("img/init/001-00_bg_tv_01.png") no-repeat; }
+.wsu-retail-title-tv #title-logo { position: absolute; top: 0; left: 200px; }
+.wsu-retail-title-tv #title-img { position: absolute; left: 300px; bottom: 0; }
+.wsu-retail-title-tv #title-caption { position: absolute; left: 264px; bottom: 42px; width: 751px; height: 136px; line-height: 92px; text-align: center; color: #fff; font-size: 25px; background: url("img/title/tv_btn_title_01.png") no-repeat; }

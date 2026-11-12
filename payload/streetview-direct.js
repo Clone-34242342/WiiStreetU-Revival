@@ -5,8 +5,6 @@
     var pendingTiles = {};
     var recentTiles = {};
     var tileOrder = [];
-    // The physical keyboard delivers text through Nintendo's own callback.
-    global.WSU_ORIGINAL.keyboard = null;
     function readSetting(name) {
         try {
             var xhr = new XMLHttpRequest();
@@ -17,14 +15,56 @@
             return "";
         }
     }
+    // The emulator can recover the submitted buffer if Nintendo's event lost a character.
+    // The Wii U bridge has no such file and continues to use the native callback.
+    global.WSU_ORIGINAL.keyboard = readSetting("keyboard") === "on" ? function (callback) {
+        var text = null;
+        try { text = JSON.parse(readSetting("submitted-text")); }
+        catch (error) { /* Native keyboard event text remains available. */ }
+        callback(typeof text === "string" ? text : null);
+    } : null;
     global.WSU_ORIGINAL.autoEnterStreetView = function () {
         return readSetting("auto-enter") === "on";
     };
+    global.WSU_ORIGINAL.originalMenus = readSetting("original-menus") !== "no";
+    function applyPanoramaSettings(value) {
+        if (!/^[0-5]{2}[01]{3}$/.test(value)) return false;
+        var options = global.WSU_ORIGINAL;
+        var changed = options.initialPanoramaDetail !== Number(value[0]) ||
+            options.sharpenPanoramaDetail !== Number(value[1]) ||
+            options.tvStreetViewCoverage !== (value[2] === "1") ||
+            options.tvMapAndSatellite !== (value[3] === "1") ||
+            options.gradualSharpening !== (value[4] === "1");
+        options.initialPanoramaDetail = Number(value[0]);
+        options.sharpenPanoramaDetail = Number(value[1]);
+        options.tvStreetViewCoverage = value[2] === "1";
+        options.tvMapAndSatellite = value[3] === "1";
+        options.gradualSharpening = value[4] === "1";
+        return changed;
+    }
+    applyPanoramaSettings("23110");
+    applyPanoramaSettings(readSetting("panorama-detail.0"));
+    var settingsPoll = 0;
+    var settingsPending = false;
+    global.WSU_ORIGINAL.refreshPanoramaSettings = function (callback) {
+        if (settingsPending) return;
+        var xhr = new XMLHttpRequest();
+        settingsPending = true;
+        xhr.onreadystatechange = function () {
+            if (xhr.readyState !== 4) return;
+            settingsPending = false;
+            if (applyPanoramaSettings(xhr.responseText)) callback();
+        };
+        try {
+            xhr.open("GET", service + "settings.panorama-detail." + (++settingsPoll) + ".txt", true);
+            xhr.send(null);
+        } catch (error) { settingsPending = false; }
+    };
     var eventMode = readSetting("historical-events");
+    var stepTileRoute = readSetting("step-priority") === "on";
     var preferPreV96 = readSetting("pre-v96-google") === "on";
     var nativeMapExport = readSetting("native-map-export") === "on";
     // Enable the new drawing surface only in the Cemu test adapter for now.
-    global.WSU_ORIGINAL.directCoverageCanvas = nativeMapExport;
     // Nintendo dates the Balance Board update to September 18, 2013.
     // Its correspondence to raw title version 96 is still being verified.
     var historicalCutoffDate = 20130918;
@@ -144,6 +184,8 @@
             [event.lineno, event.colno]);
     }, false);
 
+    function ignoreLateResponse() {}
+
     function request(route, args, callback) {
         if (route === "meta" && global.WSU_TRACE) global.WSU_TRACE.event("meta-request", []);
         var name = "wsud" + (++nextRequest);
@@ -152,7 +194,8 @@
         // Nintendo's original StreetView timeout is 30 seconds. A queued
         // native HTTPS fetch must not be declared missing after 12 seconds.
         var timer = setTimeout(function () {
-            trace("request-timeout", [route === "tile" ? 1 : 0, attempt]);
+            if (global.WSU_TRACE)
+                global.WSU_TRACE.event("request-timeout", [route === "tile" ? 1 : 0, attempt]);
             finish(null);
         }, route === "tile" ? 30000 : 12000);
         function clearScript() {
@@ -162,19 +205,22 @@
             if (completed) return;
             clearScript();
             if (value === false) {
-                retry = setTimeout(load, 180);
+                clearTimeout(retry);
+                retry = setTimeout(load, Math.min(720, 180 * Math.pow(2, Math.min(attempt - 1, 2))));
                 return;
             }
             completed = true;
             clearTimeout(timer);
             clearTimeout(retry);
-            global[name] = function () {};
+            global[name] = ignoreLateResponse;
             callback(value);
         }
         function load() {
             if (completed) return;
-            script = document.createElement("script");
-            script.onerror = function () { finish(null); };
+            var current = script = document.createElement("script");
+            current.onerror = function () {
+                if (script === current && current.parentNode) finish(null);
+            };
             script.src = service + route + "." + name + "." + (++attempt) + "." +
                 args.replace(/\//g, "~") + ".js";
             document.getElementsByTagName("head")[0].appendChild(script);
@@ -183,25 +229,37 @@
         load();
     }
 
-    var tileRequests = [], activeTileRequests = 0, activeDetailRequests = 0;
+    var tileRequests = [], activeTileRequests = 0, activeDetailRequests = 0, activeStepRequests = 0;
+    function isWalkingTile(job) {
+        return job.key.split("/", 1)[0] === global.WSU_ORIGINAL.walkingDestination;
+    }
     function pumpTileRequests() {
-        while (activeTileRequests < 3) {
+        while (activeTileRequests < 3 || (activeTileRequests === 3 && !activeStepRequests)) {
             var selected = -1;
+            var bestPriority = Infinity;
             for (var i = 0; i < tileRequests.length; ++i) {
                 var candidate = tileRequests[i];
-                if (candidate.detail && activeDetailRequests >= 1) continue;
-                if (selected < 0 || (!candidate.detail && tileRequests[selected].detail)) selected = i;
+                var priority = isWalkingTile(candidate) ? 0 : candidate.detail ? 2 : 1;
+                if (activeTileRequests >= 3 && priority !== 0) continue;
+                if (priority === 2 && activeDetailRequests >= 1) continue;
+                if (priority < bestPriority) {
+                    selected = i;
+                    bestPriority = priority;
+                }
             }
             if (selected < 0) return;
             startTileRequest(tileRequests.splice(selected, 1)[0]);
         }
     }
     function startTileRequest(job) {
+        var walking = isWalkingTile(job);
         job.started = true;
         ++activeTileRequests;
+        if (walking) ++activeStepRequests;
         if (job.detail) ++activeDetailRequests;
-        request("tile", job.key, function (value) {
+        request(walking && stepTileRoute ? "step" : "tile", job.key, function (value) {
             --activeTileRequests;
+            if (walking) --activeStepRequests;
             if (job.detail) --activeDetailRequests;
             job.callback(value);
             pumpTileRequests();
@@ -279,13 +337,15 @@
         var date = field(pano, [6, 7], null);
         var description = field(pano, [5, 0, 12, 0, 0, 0, 2, 0], "");
         var copyright = field(pano, [4, 0, 0, 0, 0], "");
+        var floor = field(pano, [5, 0, 1, 3, 1], null);
         var result = {
             Location: {panoId: id, lat: position[2], lng: position[3],
                 description: typeof description === "string" ? description : "",
-                region: "", country: ""},
+                region: "", country: "", floor:floor},
             Projection: {pano_yaw_deg: heading, tilt_yaw_deg: 0, tilt_pitch_deg: 0,
                 best_view_direction_deg: heading},
             Data: {image_width: dimensions[1], image_height: dimensions[0],
+                max_tile_zoom: Math.min(5, sizes.length - 1),
                 tile_width: field(pano, [2, 3, 1, 0], 512), tile_height: field(pano, [2, 3, 1, 1], 512),
                 copyright: typeof copyright === "string" && copyright ? copyright : "© Google",
                 image_date: date ? date[0] + "-" + ("0" + date[1]).slice(-2) : null,
@@ -310,9 +370,42 @@
             function (value) { callback(readMetadata(value, false)); });
     }
 
+    var pendingMetadata = Object.create(null);
+    var recentMetadata = [];
+
     function metadataById(id, callback) {
         if (!validId(id)) { callback(null); return; }
-        request("meta", "id/" + id, function (value) { callback(readMetadata(value, true)); });
+        var now = Date.now();
+        for (var i = 0; i < recentMetadata.length; ++i) {
+            var cached = recentMetadata[i];
+            if (cached.id !== id) continue;
+            recentMetadata.splice(i, 1);
+            if (cached.expires > now) {
+                recentMetadata.push(cached);
+                setTimeout(function () { callback(JSON.parse(cached.scene)); }, 0);
+                return;
+            }
+            break;
+        }
+        if (pendingMetadata[id]) {
+            pendingMetadata[id].push(callback);
+            return;
+        }
+        pendingMetadata[id] = [callback];
+        request("meta", "id/" + id, function (value) {
+            var waiting = pendingMetadata[id];
+            delete pendingMetadata[id];
+            var scene = readMetadata(value, true);
+            // The caller can modify scene fields, so give each consumer its own copy.
+            var serialized = scene ? JSON.stringify(scene) : null;
+            if (scene && scene.Location.panoId === id) {
+                recentMetadata.push({id: id, expires: Date.now() + 60000, scene: serialized});
+                if (recentMetadata.length > 24) recentMetadata.shift();
+            }
+            waiting.forEach(function (notify) {
+                setTimeout(function () { notify(serialized ? JSON.parse(serialized) : null); }, 0);
+            });
+        });
     }
 
     function datedBeforeV96(date) {
@@ -453,6 +546,11 @@
         });
     };
 
+    function deliverCachedTile(callback, url) {
+        var timer = setTimeout(function () { callback(url); }, 0);
+        return function () { clearTimeout(timer); };
+    }
+
     global.WSU_ORIGINAL.image = function (url, callback) {
         var id = parameter(url, "panoid");
         if (!validId(id)) {
@@ -464,21 +562,18 @@
         if (reefScenes[id]) {
             tile[1] = Math.min(3, tile[1]);
             var localTile = "offline-reef/tiles/" + tile.join("/") + ".jpg";
-            setTimeout(function () { callback(localTile); }, 0);
-            return;
+            return deliverCachedTile(callback, localTile);
         }
         var cacheKey = recommendationTiles[id];
         if (cacheKey && (tile[1] === 2 || tile[1] === 3)) {
             tile[0] = cacheKey;
             var cachedTile = "recommendation-cache/tiles/" + tile.join("/") + ".jpg";
-            setTimeout(function () { callback(cachedTile); }, 0);
-            return;
+            return deliverCachedTile(callback, cachedTile);
         }
         var key = tile.join("/");
         var cached = recentTiles[key];
         if (cached) {
-            setTimeout(function () { callback(cached); }, 0);
-            return;
+            return deliverCachedTile(callback, cached);
         }
         var pending = pendingTiles[key];
         var waiter = {callback: callback};
@@ -486,7 +581,8 @@
             pending = pendingTiles[key] = {waiting: [], cancel: null};
         }
         pending.waiting.push(waiter);
-        if (!pending.cancel) pending.cancel = queueTileRequest(key, tile[1] > 2, function (value) {
+        var refining = tile[1] > 2 || global.WSU_ORIGINAL.refiningPanorama === id;
+        if (!pending.cancel) pending.cancel = queueTileRequest(key, refining, function (value) {
             var waiting = pending.waiting;
             if (pendingTiles[key] === pending) delete pendingTiles[key];
             var image = value ? "data:image/jpeg;base64," + value : null;
@@ -496,7 +592,8 @@
                 if (tileOrder.length > 24) delete recentTiles[tileOrder.shift()];
             }
             waiting.forEach(function (entry) {
-                setTimeout(function () { if (entry.callback) entry.callback(image); }, 0);
+                if (entry.callback)
+                    setTimeout(function () { if (entry.callback) entry.callback(image); }, 0);
             });
         });
         return function () {
@@ -535,6 +632,55 @@
         });
     };
 
+    function validRoutePoint(lat, lng) {
+        return typeof lat === "number" && typeof lng === "number" &&
+            Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+    }
+
+    global.WSU_ORIGINAL.routePanorama = function (point, radius, callback) {
+        metadataAt(point.lat, point.lng, radius, function (value) {
+            var location = value && value.Location;
+            callback(location && location.floor == null && validId(location.panoId) && validRoutePoint(location.lat, location.lng) ?
+                {panoId:location.panoId, lat:location.lat, lng:location.lng, name:location.description} : null);
+        });
+    };
+
+    global.WSU_ORIGINAL.directions = function (mode, stops, callback) {
+        if ((mode !== "driving" && mode !== "walking") || !Array.isArray(stops) ||
+                stops.length < 2 || stops.length > 5 || !stops.every(function (stop) {
+                    return stop && validRoutePoint(stop.lat, stop.lng);
+                })) {
+            callback(null, "invalid-stops");
+            return;
+        }
+        var key = (mode === "walking" ? "f" : "c") + "/" + stops.map(function (stop) {
+            return stop.lat.toFixed(6) + "," + stop.lng.toFixed(6);
+        }).join("/");
+        request("route", key, function (value) {
+            var data = decodeJson(value);
+            if (!data) { callback(null, "unavailable"); return; }
+            if (data.code === "NoRoute" || data.code === "NoSegment") {
+                callback(null, "no-route");
+                return;
+            }
+            var routes = data.code === "Ok" && Array.isArray(data.routes) ? data.routes.map(function (route) {
+                var coordinates = route && route.geometry && route.geometry.coordinates;
+                if (!Array.isArray(coordinates) || coordinates.length < 2 ||
+                        typeof route.distance !== "number" || !isFinite(route.distance) || route.distance < 0 ||
+                        typeof route.duration !== "number" || !isFinite(route.duration) || route.duration < 0 ||
+                        !coordinates.every(function (point) {
+                            return Array.isArray(point) && validRoutePoint(point[1], point[0]);
+                        })) return null;
+                return {mode:mode, meters:route.distance, seconds:route.duration,
+                    path:coordinates.map(function (point) { return {lat:point[1], lng:point[0]}; })};
+            }).filter(Boolean) : [];
+            if (!routes.length) { callback(null, "invalid-response"); return; }
+            var primary = routes.shift();
+            primary.alternatives = routes;
+            callback(primary, null);
+        });
+    };
+
     global.WSU_ORIGINAL.weather = function (lat, lng, callback) {
         request("weather", lat + "/" + lng, function (value) {
             var data = decodeJson(value);
@@ -555,7 +701,7 @@
         });
     };
 
-    var mapCache = {}, mapOrder = [], mapPending = {}, mapQueue = [], mapActive = 0, guideActive = false;
+    var mapCache = {}, mapOrder = [], guideOrder = [], mapPending = {}, mapQueue = [], mapActive = 0, guideActive = false;
     var mapCredits = {
         o: "© OpenStreetMap contributors",
         e: "EOxCloudless · Modified Copernicus Sentinel data 2025",
@@ -581,7 +727,7 @@
                 var priority = listener.wanted && listener.wanted.priority;
                 distance = Math.min(distance, priority ? priority() : 0);
             });
-            var rank = (guide ? 1 : 0) + distance / (1 + distance);
+            var rank = (guide ? 0.30 : 0) + distance / (1 + distance);
             if (rank < bestPriority) {
                 bestPriority = rank;
                 best = i;
@@ -598,8 +744,9 @@
             mapActive--;
             if (guide) guideActive = false;
             mapCache[key] = {image: image, expires: Date.now() + (image ? 604800000 : 45000)};
-            mapOrder.push(key);
-            if (mapOrder.length > 64) delete mapCache[mapOrder.shift()];
+            var order = guide ? guideOrder : mapOrder;
+            order.push(key);
+            if (order.length > (guide ? 128 : 64)) delete mapCache[order.shift()];
             listeners.forEach(function (listener) {
                 if (!listener.wanted || listener.wanted()) listener.notify(image);
             });
@@ -607,11 +754,15 @@
         }
         request("map", key, function (value) {
             if (!value) { complete(null); return; }
-            if (guide) { complete(readCoverage(value, key)); return; }
+            var png = value.substr(0, 4) === "iVBO";
+            if (guide && !png) { complete(readCoverage(value, key)); return; }
             var image = new Image();
-            image.onload = function () { complete(image.width === 256 && image.height === 256 ? image : null); };
+            image.onload = function () {
+                if (guide && image.width === 1 && image.height === 1) { complete([]); return; }
+                complete(image.width === 256 && image.height === 256 ? (guide ? image.src : image) : null);
+            };
             image.onerror = function () { complete(null); };
-            image.src = "data:image/" + (value.substr(0, 4) === "iVBO" ? "png" : "jpeg") + ";base64," + value;
+            image.src = "data:image/" + (png ? "png" : "jpeg") + ";base64," + value;
         });
     }
     function mapImage(key, callback, wanted) {
@@ -623,8 +774,9 @@
         if (mapPending[key]) { mapPending[key].push(listener); return; }
         if (cached) {
             delete mapCache[key];
-            var old = mapOrder.indexOf(key);
-            if (old >= 0) mapOrder.splice(old, 1);
+            var order = key.charAt(0) === "g" ? guideOrder : mapOrder;
+            var old = order.indexOf(key);
+            if (old >= 0) order.splice(old, 1);
         }
         mapPending[key] = [listener];
         mapQueue.push(key);

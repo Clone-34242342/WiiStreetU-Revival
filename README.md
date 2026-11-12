@@ -1,104 +1,75 @@
 # Wii Street U Revival
 
-Runs the recovered Wii Street U interface on Aroma and supplies live Street View, maps, search, weather, and elevation from the Wii U itself.
+Wii Street U is a way to explore Street View on a Wii U. The TV can show a map while you look around on the GamePad, and the Wii Balance Board lets you walk between panoramas. Revival brings back the Wii U app and connects it to live imagery, maps, search, weather, and elevation. Once it’s installed, you can run it directly on the console.
 
-## Wii U setup
+## Download and install
 
-Download the ZIP for your installed game region.
+You’ll need Wii Street U **v144**, Aroma, and SDCafiine. Pick the download for the region of your installed game.
 
 | Game region | Standard | Archive | Update |
 | --- | --- | --- | --- |
-| North America | [Standard](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/sd-packs-regional-2026-11-11/Wii-Street-U-Revival-Standard-USA.zip) | [Archive](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/sd-packs-regional-2026-11-11/Wii-Street-U-Revival-Archive-USA.zip) | [Update](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/sd-packs-regional-2026-11-11/Wii-Street-U-Revival-Update-USA.zip) |
-| Europe | [Standard](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/sd-packs-regional-2026-11-11/Wii-Street-U-Revival-Standard-EUR.zip) | [Archive](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/sd-packs-regional-2026-11-11/Wii-Street-U-Revival-Archive-EUR.zip) | [Update](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/sd-packs-regional-2026-11-11/Wii-Street-U-Revival-Update-EUR.zip) |
-| Japan | [Standard](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/sd-packs-regional-2026-11-11/Wii-Street-U-Revival-Standard-JPN.zip) | [Archive](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/sd-packs-regional-2026-11-11/Wii-Street-U-Revival-Archive-JPN.zip) | [Update](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/sd-packs-regional-2026-11-11/Wii-Street-U-Revival-Update-JPN.zip) |
+| North America | [Standard](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.15/Wii-Street-U-Revival-v0.4.15-Standard-USA.zip) | [Archive](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.15/Wii-Street-U-Revival-v0.4.15-Archive-USA.zip) | [Update](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.15/Wii-Street-U-Revival-v0.4.15-Update-USA.zip) |
+| Europe | [Standard](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.15/Wii-Street-U-Revival-v0.4.15-Standard-EUR.zip) | [Archive](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.15/Wii-Street-U-Revival-v0.4.15-Archive-EUR.zip) | [Update](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.15/Wii-Street-U-Revival-v0.4.15-Update-EUR.zip) |
+| Japan | [Standard](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.15/Wii-Street-U-Revival-v0.4.15-Standard-JPN.zip) | [Archive](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.15/Wii-Street-U-Revival-v0.4.15-Archive-JPN.zip) | [Update](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.15/Wii-Street-U-Revival-v0.4.15-Update-JPN.zip) |
 
-- **Standard** includes the underwater panoramas and offline previews for all 96 Nintendo recommendations.
-- **Archive** adds cached arrivals for all 96 recommendations and all 28 documented Traveler sites. Some locations use replacement imagery.
-- **Update** refreshes the plugin and interface files on an existing November 11 Standard or Archive install and keeps the imagery and audio already on the SD card.
+- **Standard** is the usual download. It includes the underwater panoramas and offline previews for Nintendo’s 96 recommended spots.
+- **Archive** also includes an arrival panorama for each recommended spot and each of the 28 documented Mysterious Traveler locations. A few spots use replacement imagery.
+- **Update** is the small download for anyone who already installed the November 11 Standard or Archive pack. Your existing offline imagery stays on the card.
 
-### Install Standard or Archive
+Extract the ZIP and merge its `wiiu` folder into the root of your SD card. If you’re updating, close Wii Street U first, allow matching files to be replaced, and reload Aroma so it picks up the new plugin. Launch the game and choose **Wii Street U Revival** in SDCafiine.
 
-1. Have Wii Street U **v144**, Aroma, and SDCafiine installed.
-2. Extract the ZIP and copy its `wiiu` folder to the root of your SD card. Merge it with the existing `wiiu` folder if prompted.
-3. Launch Wii Street U and select **Wii Street U Revival** in SDCafiine.
+Both normal and debug Aroma are included. For extra imagery or a separate cache update, see [Offline data](OFFLINE-DATA.md).
 
-### Update an existing SD install
+## Using Revival
 
-Close Wii Street U. Extract the Update ZIP and merge its `wiiu` folder into the SD card root, allowing matching files to be replaced. Keep the existing imagery and audio folders. This Update requires a November 11 Standard or Archive install. A fresh install already has the same runtime files.
+Press **A** at startup for GamePad mode or **X** for Wii Balance Board mode. While exploring, press **L** for the map. Tap a spot on the GamePad map to center the magnifier there, then use **Go here** when a panorama is available.
 
-See [offline data updates](OFFLINE-DATA.md) to add imagery separately.
+The **Street View Guide** shows the coverage Google supplies for the area. Close-up road coverage can fall back to a separate Google data source. Some areas may still be blank if Google refuses an overview tile, and a visible photo-sphere dot may point to imagery the game cannot open.
 
-## Python setup for debugging
+For the underwater tour, choose **Great Barrier Reef** for the original turtle panorama or **Heron Reef survey dive (offline)** to move through 52 linked survey stops. The two recommendations open different parts of the reef. [Recovery notes and credits](LOCATION-EVENTS.md#heron-island-recovery)
 
-Classic Python ZIPs (169 KiB each) for [North America](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/sd-packs-regional-2026-11-11/Wii-Street-U-Revival-v0.4.8-USA.zip) · [Europe](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/sd-packs-regional-2026-11-11/Wii-Street-U-Revival-v0.4.8-EUR.zip) · [Japan](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/sd-packs-regional-2026-11-11/Wii-Street-U-Revival-v0.4.8-JPN.zip).
+### Aroma settings
 
-The regional source ZIPs contain the Aroma plugin, patch data, and setup script. The [v0.4.13 Python packages](https://github.com/Littlemac123/WiiStreetU-Revival/releases/tag/v0.4.13) are also available. Follow the instructions included with the ZIP you choose.
+- **Original Game Asset Menus** is on by default. Turn it off to try the later menu recreation, Route View, and Slideshow. Relaunch Wii Street U after changing it.
+- **Initial Panorama Detail** and **Sharpen Panorama To** default to **2** and **3**. Try initial level **1** if uncached steps feel slow. **Gradual Sharpening** displays the levels in between. These settings can be changed while the app runs. [Panorama detail and GamePad zoom](PANORAMA-DETAIL.md)
+- **TV Street View Coverage** and **TV Map and Satellite** are on by default. Both can be disabled in the plugin settings.
+- **Historical event imagery** is on by default for known recommendation and Traveler locations. **Prefer pre-v96 Google imagery** is off by default. When enabled, it looks for captures before the September 18, 2013 Balance Board update. The link between that date and raw title version 96 is still unverified. Offline panoramas take priority. Relaunch after changing either setting. [Nintendo’s update history](https://www.nintendo.co.jp/wiiu/whxj/softupdateinfo/index.html)
 
-You need Aroma with SDCafiine, an extracted **v144** copy of Wii Street U for your region, and a clean extracted **North American v96** copy for the older client scripts. The v144 release fetched those scripts from Nintendo's retired CDN. The installer uses both dumps locally.
+North American hardware has been used for gameplay tests. All three regional layouts have been checked against their game dumps. European and Japanese console playthroughs are still pending.
+
+## Build or debug locally
+
+The ready-to-copy ZIPs are all you need for a normal install. The Python packages are for preparing your own layout or working on the patch. [North America](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.15/Wii-Street-U-Revival-v0.4.15-Python-USA.zip) · [Europe](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.15/Wii-Street-U-Revival-v0.4.15-Python-EUR.zip) · [Japan](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.15/Wii-Street-U-Revival-v0.4.15-Python-JPN.zip)
+
+Use a clean North American v96 dump for the original client scripts and a v144 dump for your target region. The v144 app originally downloaded those scripts from Nintendo’s CDN. The installer reads both dumps locally.
 
 ```sh
 python3 prepare.py --stock-v96 /path/to/v96 --title /path/to/v144 --output ./sd-layout
 ```
 
-Copy the generated `sd-layout/wiiu` directory to the root of the SD card. Launch the installed regional game and select **Wii Street U Revival** in SDCafiine.
+Merge the generated `sd-layout/wiiu` folder into the SD card. To reuse a local imagery bundle, add `--data-pack /path/to/offline-bundle.zip`. The same imagery bundle works across regions. The [offline data guide](OFFLINE-DATA.md) covers preparing reef imagery, recommendation previews, panorama metadata, and neighboring links.
 
-In Aroma's plugin settings, **Historical event imagery** is on by default. It applies to known recommendation and Traveler locations, including their previews. Turn it off to use Google's default capture. Relaunch Wii Street U after changing the setting.
-
-**Prefer pre-v96 Google imagery** currently uses September 18, 2013, the Balance Board update date, as its cutoff. Its correspondence to raw title version 96 remains unverified. The game tries the newest qualifying nearby capture and falls back to the normal result if it cannot load one. A September 2013 capture needs a day earlier than the 18th to qualify. Installed offline panoramas take priority. The option is off by default and is read when the game starts. [Nintendo's update history](https://www.nintendo.co.jp/wiiu/whxj/softupdateinfo/index.html)
-
-### Optional offline Heron Reef dive
-
-Run `python3 build_heron_reef.py --output ./heron-reef` with Pillow and NumPy to download and tile the survey imagery. Add `--offline-reef ./heron-reef` to the installer command. For an entirely local rebuild, pass the preserved source directory to the builder with `--source-dir`.
-
-The original **Great Barrier Reef** recommendation opens the standalone 2012 turtle panorama from the SD card. The **Heron Reef survey dive (offline)** recommendation opens a separate 52-stop Catlin transect about 6.6 km east of the turtle. Use the normal Street View arrows to move along the transect. The Catlin source images include a visible triangle in some views. Panorama previews and tiles are local. Other places, map layers, search and weather still use their usual services. [Recovery sources and credits](LOCATION-EVENTS.md#heron-island-recovery)
-
-### Optional recommendation cache
-
-Add `--recommendation-cache /path/to/cache` to the installer to load cached previews and one arrival panorama per included recommendation. Cached cards appear while online requests are pending. Packs can include separate GamePad and TV previews at Nintendo's original sizes. The panorama retains its recorded walking links. Uncached destinations use the live service.
-
-`build_recommend_cache.py` accepts a tiled `--wayback-pack` with capture dates and an Archive.org replay URL per scene. It selects verified imagery from before September 18, 2013 first. The `--google-fallback` option is for imagery you are authorized to store offline. Use `--resume` to retain complete scenes and retry missing locations. The generated report records which scenes could be included. Add `--include-travelers` to cache arrival imagery at the 28 documented traveler positions as well. This does not restore their missing encounter definitions or add recommendation cards.
-
-### Full and smaller local data bundles
-
-From the current source checkout, run:
-
-```sh
-python3 build_offline_bundle.py --reef /path/to/heron-reef --cache /path/to/cache --metadata /path/to/metadata --output ./offline-bundles
-```
-
-The full bundle retains all preserved arrivals. The essential bundle keeps the reef pack, Apo Island and the historical Hanauma alternative, plus GamePad/TV previews for the other recommendations. Use the current source installer for its preview-only TV support. Add `--essential-scene Sxxx` to retain another known unavailable location. These bundles are created locally and contain surviving Google/survey files; they are not complete Internet Archive recoveries.
-
-| Region | Title ID |
-| --- | --- |
-| Japan | `000500001012D300` |
-| Europe | `0005000010132100` |
-| North America | `0005000010132000` |
-
-The regional installers were tested against all three title dumps. The Japanese and European packages still need a console playthrough. The plugin uses live imagery endpoints whose availability can change.
-
-## Build the plugin
-
-The same plugin recognizes all three titles.
+The plugin is shared by all three regions. To build it with Docker:
 
 ```sh
 docker build -t wii-street-u-sdk plugin
 docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/src" wii-street-u-sdk
 ```
 
-The build writes `plugin/WiiStreetU-Direct.wps`. A regular devkitPPC environment with WUT, WUPS, WUMS, libcurlwrapper and libcontentredirection can also build it with `make -C plugin`.
+The output is `plugin/WiiStreetU-Direct.wps`. You can also run `make -C plugin` with devkitPPC, WUT, WUPS, WUMS, libcurlwrapper, and libcontentredirection.
 
-[Location events](LOCATION-EVENTS.md) lists the 96 recommendation cues and their capture availability. [Mysterious Travelers research](MYSTERIOUS-TRAVELERS.md) lists the 28 reported destinations and separates verified panorama imagery from encounter data still missing.
+| Region | Title ID |
+| --- | --- |
+| North America | `0005000010132000` |
+| Europe | `0005000010132100` |
+| Japan | `000500001012D300` |
 
-The direct canvas Guide renderer and native static-map JPEG export are currently Cemu tests. The normal Wii U adapter keeps its existing drawing path. These changes have not been verified on hardware.
+For local checks, run `python3 tests/check_native_runtime.py`, `node tests/tile_request_queue.js`, and `node tests/route_playback.js`. The tile loader cancellation check also takes the path to the prepared app’s `js/gm/data/TileLoader.js`. In the custom Cemu adapter, `CEMU_WII_STREET_U_RESTORED_MENUS=1` enables the later menus.
 
-To cache the full provider metadata and the next road connections, run `build_location_metadata.py --cache /path/to/cache --output /path/to/metadata --include-neighbors`, then pass `--location-metadata /path/to/metadata` to the installer. Linked panorama images continue to load from Google unless separately cached.
+When publishing an update, put the regional Standard, Archive, Update, and Python ZIPs on the same release. Check the Update against both supported SD packs and state which release users need to have installed.
 
-The v0.4.13 native sprite-initialization and camera-alignment patches were readback-verified on a North American Wii U. Street View started, panoramas rendered, and the user confirmed joystick snapback was gone. The patch runs before the renderer entry point using cache operations compatible with protected code memory. A separate sprite test plugin is unnecessary. `patch_native.py` applies the same version-checked fixes to a separate local RPL copy for Cemu.
+## Research and credits
 
-Developer check on Linux: `python3 tests/check_native_runtime.py`. This exercises the actual native installer with mocked loader/cache APIs; it does not establish hardware cache behavior.
-
-The movement-loading script limits tile requests to three, permits one background detail fetch, and retains the original 30-second tile timeout. Canceled queued work is removed and completed tiles are reused. Run `node tests/tile_request_queue.js` and `node tests/tile_loader_cancel.js /path/to/prepared/app/js/gm/data/TileLoader.js` for the loader checks. Hardware testing of this script update is pending.
-
-## Publishing updates
-
-Build and verify all three formats from the release being published. Attach a Standard, Archive, and small Update ZIP for each game region, alongside the regional Python setup ZIPs, on the same GitHub release. State which existing installations the update supports. Include every file changed since that baseline, including new artwork or audio when required. Build the Python packages for North America, Europe, and Japan so the small packages stay useful for debugging and updates. Update the download links after the release assets are available.
+- [Location events](LOCATION-EVENTS.md) records recommendation cues, imagery sources, and the underwater recovery.
+- [Mysterious Travelers](MYSTERIOUS-TRAVELERS.md) lists documented destinations and what we know about the encounters.
+- [Nintendo feature audit](NINTENDO-FEATURE-AUDIT.md) tracks which original features are working and what’s still missing.

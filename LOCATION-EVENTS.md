@@ -139,6 +139,8 @@ Google Earth Web also reported “No Street View data is available here” when 
 | S136 | Yakushima, Kagoshima · Japan | `LEAF` | 0 | `Ka0HdNaIdFPOVjXspJNEIg` | Original · 2013-02 | 2013-02 |
 | S137 | Ryougoku Sumo Hall, Tokyo · Japan | `CROWED` | 0 | `_0HFOQNh9IrnGKPXLKvJ5A` | Original · 2012-12 | 2012-12 |
 
+The [SD card panorama inventory](SD-PANORAMA-INVENTORY.md) lists the installed capture for every recommendation and Traveler candidate alongside the Google availability results.
+
 ### Original underwater ID migration
 
 The original Apo Island ID resolves in Google photometa to `AF1QipNkGw_hogdJ0awG9-wEre5gQDIjUKnzyzGeS4e8`. Google still serves its full 13312×6656 photo sphere, with a September 12, 2012 capture date. The cache builder now handles this photo response rather than rejecting its different identifier and absent old tile-size array. Hanauma’s nearby alternative resolves to `AF1QipMzht6GV_L13d1RbqvYAKpPJYlXZzfV5BEn8rXK`; the original Nintendo ID still returns no usable image. Both downloaded spheres were visually reviewed without the Heron transect’s triangular mask. This does not establish a clean copy of the separate Heron transect scenes.

@@ -4,7 +4,7 @@ const source=fs.readFileSync(path.join(__dirname,'../payload/streetview-direct.j
 function environment(){
  let now=0,nextTimer=0;const timers=new Map(),jobs=new Map();
  const window={WSU_ORIGINAL:{},WSUMaps:{}};
- const head={appendChild(s){s.parentNode=head;const m=/\/(\w+)\.(wsud\d+)\.(\d+)\.(.*)\.js$/.exec(s.src);assert.ok(m,s.src);let j=jobs.get(m[2]);if(!j){j={callback:m[2],route:m[1],key:m[4].replace(/~/g,'/'),done:false};jobs.set(m[2],j);}s.job=j;},removeChild(s){s.parentNode=null;}};
+ const head={appendChild(s){s.parentNode=head;const m=/\/(\w+)\.(wsud\d+)\.(\d+)\.(.*)\.js$/.exec(s.src);assert.ok(m,s.src);let j=jobs.get(m[2]);if(!j){j={callback:m[2],route:m[1],key:m[4].replace(/~/g,'/'),done:false};jobs.set(m[2],j);}j.script=s;s.job=j;},removeChild(s){s.parentNode=null;}};
  class XHR{open(){}send(){this.responseText='no';}}
  const context={window,document:{createElement:()=>({}),getElementsByTagName:()=>[head]},XMLHttpRequest:XHR,atob:s=>Buffer.from(s,'base64').toString('binary'),setTimeout(fn,delay){const id=++nextTimer;timers.set(id,{at:now+delay,fn});return id;},clearTimeout:id=>timers.delete(id),console:{log(){}},Date:{now:()=>now}};
  vm.createContext(context);vm.runInContext(source,context);
@@ -34,4 +34,68 @@ function environment(){
 {
  const e=environment();let result='waiting';e.image('stuck',2,0,0,x=>result=x);e.advance(31000);assert.equal(result,null);
 }
-console.log('PASS: 3-request bound, 1-detail bound, initial priority, deduplication, queued cancellation, canceled-download reuse, 16-second success and bounded 30-second failure');
+{
+ const e=environment();let result='waiting';e.image('poll',2,0,0,x=>result=x);
+ const job=e.active()[0],first=job.script;
+ e.window[job.callback](false);e.advance(179);assert.equal(job.script,first);
+ e.advance(1);const second=job.script;assert.notEqual(second,first);
+ first.onerror();assert.equal(result,'waiting');
+ e.window[job.callback](false);e.advance(359);assert.equal(job.script,second);
+ e.advance(1);assert.notEqual(job.script,second);
+ e.complete(job,'SlBFRw==');assert.equal(result,'data:image/jpeg;base64,SlBFRw==');
+}
+{
+ const e=environment();const results=[];
+ const lookup=cb=>e.window.WSU_ORIGINAL.meta('?panoid=road',cb);
+ lookup(scene=>{scene.Data.scene=42;results.push(scene);});
+ lookup(scene=>results.push(scene));
+ assert.equal(e.jobs.size,1);
+ const pano=[[1],[null,'road'],[null,null,null,[[[[6656,13312]]],[512,512]]],
+   null,null,[[null,[[null,null,1,2]]]]];
+ const response=Buffer.from(JSON.stringify([null,[pano]])).toString('base64');
+ e.complete(e.active()[0],response);
+ assert.equal(results.length,2);
+ assert.equal(results[1].Data.scene,0);
+ lookup(scene=>results.push(scene));
+ e.advance(0);
+ assert.equal(e.jobs.size,1);
+ assert.equal(results[2].Data.scene,0);
+ e.advance(60001);
+ lookup(scene=>results.push(scene));
+ assert.equal(e.jobs.size,2);
+}
+{
+ const e=environment();let delivered=0;
+ e.image('cached',2,0,0,()=>{});
+ e.complete(e.active()[0],'SlBFRw==');
+ e.image('cached',2,0,0,()=>delivered++)();
+ e.advance(0);
+ assert.equal(delivered,0);
+ assert.equal(e.jobs.size,1);
+}
+{
+ const e=environment(), stops=[{lat:37.7765,lng:-122.4207},{lat:37.7779,lng:-122.4241}];
+ let result;
+ const deliver=(route,error)=>{result={route,error};};
+ e.window.WSU_ORIGINAL.directions('walking',stops,deliver);
+ const job=e.active()[0];
+ assert.equal(job.route,'route');
+ assert.equal(job.key,'f/37.776500,-122.420700/37.777900,-122.424100');
+ e.complete(job,Buffer.from(JSON.stringify({code:'Ok',routes:[{
+   geometry:{coordinates:[[-122.4207,37.7765],[-122.4241,37.7779]]},distance:478.4,duration:350
+ }]})).toString('base64'));
+ assert.equal(result.error,null);
+ assert.equal(result.route.mode,'walking');
+ assert.equal(result.route.meters,478.4);
+ assert.equal(result.route.path[0].lat,37.7765);
+ assert.equal(result.route.path[1].lng,-122.4241);
+
+ e.window.WSU_ORIGINAL.directions('driving',stops,deliver);
+ e.complete(e.active()[0],Buffer.from('{"code":"NoRoute"}').toString('base64'));
+ assert.deepEqual(result,{route:null,error:'no-route'});
+
+ e.window.WSU_ORIGINAL.directions('driving',[stops[0],{lat:91,lng:0}],deliver);
+ assert.deepEqual(result,{route:null,error:'invalid-stops'});
+ assert.equal(e.active().length,0);
+}
+console.log('PASS: tile queue, deadlines, cancellation, poll backoff, metadata reuse and directions responses');

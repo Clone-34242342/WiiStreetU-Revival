@@ -6,7 +6,7 @@
     if (window.WSU_ENABLE_TRAVELER_RECONSTRUCTION !== true) {
         window.WSU_TRAVELERS = {
             panorama: function () {}, update: function () {},
-            touch: function () { return false; }, showStamp: function () {}
+            touch: function () { return false; }, mountRecords: function () {}
         };
         return;
     }
@@ -19,12 +19,15 @@
     var height = 480;
     var active = false;
     var unlocked = false;
+    var discoveryTime = 0;
     var revealUntil = 0;
     var marker;
     var bounds;
 
     try {
-        unlocked = window.localStorage.getItem(saveKey) === "1";
+        var saved = window.localStorage.getItem(saveKey);
+        discoveryTime = Number(saved) > 1 ? Number(saved) : 0;
+        unlocked = saved === "1" || discoveryTime > 0;
     } catch (error) {
         // Storage is optional in some emulator browser sessions.
     }
@@ -112,6 +115,49 @@
         bounds = revealing ? null : [left, top, left + size, top + size + 18];
     }
 
+    function mountRecords(menu) {
+        if (!menu) return;
+        var existing = menu.querySelector("#wsu-traveler-records");
+        if (existing) {
+            existing.style.display = "none";
+            return;
+        }
+        var doc = menu.ownerDocument;
+        var open = doc.createElement("button");
+        open.textContent = "Records";
+        open.style.cssText = "position:absolute;left:30px;top:366px;z-index:6;" +
+            "padding:4px 16px;color:#124638;background:white;border:2px solid #00ae98;border-radius:8px;";
+        var panel = doc.createElement("div");
+        panel.id = "wsu-traveler-records";
+        panel.style.cssText = "display:none;position:absolute;left:0;top:0;width:100%;height:100%;" +
+            "z-index:7;background:#f5faf8;color:#153a32;padding:26px;box-sizing:border-box;";
+        var heading = doc.createElement("h2");
+        heading.textContent = "Records";
+        var close = doc.createElement("button");
+        close.textContent = "Close";
+        close.style.cssText = "position:absolute;right:26px;top:26px;";
+        var entry = doc.createElement("p");
+        var icon = doc.createElement("img");
+        icon.alt = "Photographer stamp";
+        icon.src = stamp;
+        icon.style.cssText = "width:72px;height:72px;object-fit:contain;background:white;";
+        var date = doc.createElement("p");
+        panel.appendChild(heading);
+        panel.appendChild(close);
+        panel.appendChild(entry);
+        panel.appendChild(icon);
+        panel.appendChild(date);
+        open.onclick = function () {
+            entry.textContent = unlocked ? "No. 3 · Photographer · Discovered" : "No. 3 · Undiscovered";
+            icon.style.display = unlocked ? "block" : "none";
+            date.textContent = discoveryTime ? new Date(discoveryTime).toLocaleString() : "";
+            panel.style.display = "block";
+        };
+        close.onclick = function () { panel.style.display = "none"; };
+        menu.appendChild(open);
+        menu.appendChild(panel);
+    }
+
     window.WSU_TRAVELERS = {
         panorama: function (id) {
             active = id === panoId;
@@ -124,29 +170,18 @@
                     x < bounds[0] || x > bounds[2] ||
                     y < bounds[1] || y > bounds[3]) return false;
             try {
-                window.localStorage.setItem(saveKey, "1");
+                var foundAt = Date.now();
+                window.localStorage.setItem(saveKey, String(foundAt));
             } catch (error) {
                 // Consume the tap so a failed write cannot trigger a movement arrow.
                 return true;
             }
             unlocked = true;
+            discoveryTime = foundAt;
             revealUntil = Date.now() + 3200;
             bounds = null;
             return true;
         },
-        showStamp: function (menu) {
-            if (!unlocked || !menu || menu.querySelector("#wsu-traveler-stamp")) return;
-            var doc = menu.ownerDocument;
-            var record = doc.createElement("div");
-            record.id = "wsu-traveler-stamp";
-            record.style.cssText = "position:absolute;left:320px;top:294px;width:126px;" +
-                "text-align:center;color:white;font:14px sans-serif;pointer-events:none;";
-            var image = doc.createElement("img");
-            image.src = stamp;
-            image.style.cssText = "display:block;width:56px;height:56px;margin:0 auto;";
-            record.appendChild(image);
-            record.appendChild(doc.createTextNode("Traveler #3"));
-            menu.appendChild(record);
-        }
+        mountRecords: mountRecords
     };
 }(window));

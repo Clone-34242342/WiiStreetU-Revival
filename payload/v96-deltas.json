@@ -698,7 +698,7 @@
   },
   "js/gm/io/Renderer.js": {
     "input_sha256": "cccffa61822adcedaae3d8c990db20720f49d6d80c90e761ddfd45e417aaf90d",
-    "output_sha256": "4e7223f5780f0f402cf83966574723e73167d8af057fb625be6abf1b2f8a1af7",
+    "output_sha256": "d2cafa01bfd15077071eab8b4e704984fb88279aa01ebb86a84e66c59976cc55",
     "edits": [
       [
         6540,
@@ -771,6 +771,11 @@
         ";\ntraceTile(\"cache-add-out\", tile, added);\nif(added"
       ],
       [
+        9658,
+        9708,
+        "if(keys.length===0){clearInterval(_self._timerIdDecompressed);_self._timerIdDecompressed=null;return}var length=keys.length;"
+      ],
+      [
         9832,
         9832,
         "var tracing = window.WSU_TRACE && tile.image;\nvar poll = tracing ? (tile.image._wsuDecodePoll || 0) + 1 : 0;\n"
@@ -799,6 +804,11 @@
         9918,
         9918,
         ";\ntraceTile(\"cache-update-out\", tile)"
+      ],
+      [
+        10205,
+        10247,
+        "}}}}},35);return false};this.isImageCached"
       ],
       [
         10263,
@@ -952,7 +962,7 @@
   },
   "js/gm/models/SvModel.js": {
     "input_sha256": "a5a2959718c4383329800c7a630b409368937fd0012ffe7a4fb60c2fa40a8153",
-    "output_sha256": "c72100c5164522bd53aea10ee13df1f450004dd56a6d718dd2d28912a22c804c",
+    "output_sha256": "3e726b382b7c3d5fa8d3034b20550c520ff31c6f1641880ce3c57c2d731a3159",
     "edits": [
       [
         783,
@@ -962,7 +972,7 @@
       [
         1252,
         1252,
-        "\n// Correlate board and panorama events without logging the original panorama ID.\nthis.traceBalancePanorama=function(stage,panoId,fields){\n    var trace=window.WSU_TRACE;\n    if(!trace)return;\n    var key=0;\n    if(panoId){\n        for(var i=0;i<panoId.length;i++)key=(31*key+panoId.charCodeAt(i))|0;\n    }\n    trace.event((_self._isTrainingMode?\"wbc-\":\"pano-\")+stage,[key>>>0].concat(fields||[]));\n};\nvar warmList=null, warmIndex=0, warmReady=false;\nvar warmTarget=null, warmAfter=0, warmSource=null;\n\nfunction releaseWarmPanorama(keepPanoId){\n    if(warmList&&(warmList.panoId!==keepPanoId||warmList.cachedCount!==warmList.tileCount)){\n        _self._renderer.releaseTileList(warmList);\n    }\n    warmList=null;\n    warmReady=false;\n    warmIndex=0;\n}\n\nfunction prepareNextPanorama(arrow){\n    var renderer=_self._renderer, displayed=_self._displayedTileList;\n    if(!arrow||!displayed||!_self._isEnableArrow||displayed.panoId!==_self._processingPanoId||\n            arrow.panoId===displayed.panoId||renderer.hasPendingTileDecode())return;\n    var now=Date.now();\n    if(!warmList){\n        if(warmSource===displayed.panoId)return;\n        if(warmTarget!==arrow.panoId){\n            warmTarget=arrow.panoId;\n            warmAfter=now+350;\n            return;\n        }\n        if(now<warmAfter)return;\n        var sphere=_self._svPrecache.getSphere(arrow.panoId);\n        var candidate=sphere&&sphere.tileLists[Config.StreetView.FIRST_LOAD_TILE_ZOOMLEVEL];\n        if(!candidate||!candidate.isLoaded||!candidate.tileCount||candidate.tileCount>8){\n            warmAfter=now+250;\n            return;\n        }\n        if(_self._isTileListCachedInNative(candidate)){\n            warmSource=displayed.panoId;\n            return;\n        }\n        renderer.releaseTileList(candidate);\n        warmList=candidate;\n        warmIndex=0;\n        warmSource=displayed.panoId;\n    }\n    if(warmReady||now<warmAfter)return;\n    if(warmIndex===warmList.tileCount){\n        if(warmList.cachedCount===warmList.tileCount){\n            warmReady=true;\n            if(window.WSU_TRACE)window.WSU_TRACE.event(\"pano-warm-ready\",[warmIndex]);\n        }else releaseWarmPanorama();\n        return;\n    }\n    if(warmList.panoId!==arrow.panoId){\n        releaseWarmPanorama();\n        warmSource=null;\n        return;\n    }\n    renderer.addImageToCache(warmList.tiles[warmIndex++],\"prewarm\");\n    warmAfter=now+75;\n}\n"
+        "\n// Correlate board and panorama events without logging the original panorama ID.\nthis.traceBalancePanorama=function(stage,panoId,fields){\n    var trace=window.WSU_TRACE;\n    if(!trace)return;\n    var key=0;\n    if(panoId){\n        for(var i=0;i<panoId.length;i++)key=(31*key+panoId.charCodeAt(i))|0;\n    }\n    trace.event((_self._isTrainingMode?\"wbc-\":\"pano-\")+stage,[key>>>0].concat(fields||[]));\n};\nvar warmList=null, warmIndex=0, warmLists=[];\nvar warmTarget=null, warmAfter=0;\n// Keep spare native cache space for the visible sphere and its detail upgrade.\nvar warmTileBudget=32;\n\nfunction releaseWarmPanorama(keepPanoId){\n    var renderer=_self._renderer;\n    if(warmList&&(warmList.panoId!==keepPanoId||warmList.cachedCount!==warmList.tileCount))renderer.releaseTileList(warmList);\n    warmLists.forEach(function(list){\n        if(list.panoId!==keepPanoId||list.cachedCount!==list.tileCount)renderer.releaseTileList(list);\n    });\n    warmList=null;\n    warmLists=[];\n    warmIndex=0;\n    warmTarget=null;\n}\n\nfunction prepareNextPanorama(arrow){\n    var renderer=_self._renderer, displayed=_self._displayedTileList;\n    if(!arrow||!displayed||!_self._isEnableArrow||displayed.panoId!==_self._processingPanoId||\n            renderer.hasPendingTileDecode())return;\n    var now=Date.now();\n    if(warmTarget!==arrow.panoId){\n        if(warmList&&warmList.panoId!==arrow.panoId){\n            renderer.releaseTileList(warmList);\n            warmList=null;\n        }\n        warmTarget=arrow.panoId;\n        warmAfter=now+350;\n        return;\n    }\n    if(now<warmAfter)return;\n    if(warmList&&warmIndex===warmList.tileCount){\n        if(warmList.cachedCount===warmList.tileCount){\n            warmLists.push(warmList);\n            if(window.WSU_TRACE)window.WSU_TRACE.event(\"pano-warm-ready\",[warmIndex,warmLists.length]);\n        }else renderer.releaseTileList(warmList);\n        warmList=null;\n    }\n    if(!warmList){\n        var tilesUsed=warmLists.reduce(function(total,list){return total+list.tileCount;},0);\n        var available=warmTileBudget-tilesUsed;\n        if(!available)return;\n        var options=_self._linkArrows.slice();\n        function turnDistance(link){\n            return Math.abs((link.yaw-arrow.yaw+540)%360-180);\n        }\n        options.sort(function(a,b){return turnDistance(a)-turnDistance(b);});\n        options.unshift(arrow);\n        for(var i=0;i<options.length;i++){\n            var panoId=options[i].panoId;\n            if(panoId===displayed.panoId||warmLists.some(function(list){return list.panoId===panoId;}))continue;\n            var sphere=_self._svPrecache.getSphere(panoId);\n            var candidate=sphere&&sphere.tileLists[Config.StreetView.FIRST_LOAD_TILE_ZOOMLEVEL];\n            if(!candidate||!candidate.isLoaded||!candidate.tileCount||candidate.tileCount>8||candidate.tileCount>available)continue;\n            if(_self._isTileListCachedInNative(candidate))continue;\n            renderer.releaseTileList(candidate);\n            warmList=candidate;\n            warmIndex=0;\n            break;\n        }\n        if(!warmList){warmAfter=now+250;return;}\n    }\n    renderer.addImageToCache(warmList.tiles[warmIndex++],\"prewarm\");\n    warmAfter=now+75;\n}\n"
       ],
       [
         3530,
@@ -977,7 +987,7 @@
       [
         10360,
         10360,
-        "releaseWarmPanorama();warmSource=null;warmTarget=null;"
+        "releaseWarmPanorama();"
       ],
       [
         11874,
@@ -2632,6 +2642,22 @@
         1334,
         1334,
         ", visible: ((region || '')+' '+(description || '')).trim()"
+      ]
+    ]
+  },
+  "js/gm/util/SvPrecache.js": {
+    "input_sha256": "b78de7e3fab3303dc9452f8ea34aa4a75082605b337b297ef2f79a33dd7e0bad",
+    "output_sha256": "a5223d3fd838affb1772662e8d4f5e5ec5c1cfec23dbf95b2b99e95d1c0a5231",
+    "edits": [
+      [
+        2056,
+        2220,
+        "var sphere = _self._hash.get(panoId);\nif (sphere && sphere.isLoading) return;\nif (!sphere) {\n    sphere = _self._sphereLoader.createSphere(data);\n    _self._hash.set(sphere.panoId, sphere);\n}\n_self._sphereLoader.load(sphere, Config.StreetView.FIRST_LOAD_TILE_ZOOMLEVEL)"
+      ],
+      [
+        5549,
+        5645,
+        "this._onErrorTileList=function(e){\n    if (_self._hash.get(e.sphere.panoId) !== e.sphere) return;\n    _self._sphereLoader.cancel(e.sphere);\n    _self._dispatchErrorTileListEvent(e.sphere,e.tileList,e.tile);\n}"
       ]
     ]
   }
