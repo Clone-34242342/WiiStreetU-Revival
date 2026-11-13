@@ -4,13 +4,15 @@ const source=fs.readFileSync(path.join(__dirname,'../payload/streetview-direct.j
 function environment(){
  let now=0,nextTimer=0;const timers=new Map(),jobs=new Map();
  const window={WSU_ORIGINAL:{},WSUMaps:{}};
+ const google={maps:{LatLng:function(lat,lng){this.lat=lat;this.lng=lng;}}};
  const head={appendChild(s){s.parentNode=head;const m=/\/(\w+)\.(wsud\d+)\.(\d+)\.(.*)\.js$/.exec(s.src);assert.ok(m,s.src);let j=jobs.get(m[2]);if(!j){j={callback:m[2],route:m[1],key:m[4].replace(/~/g,'/'),done:false};jobs.set(m[2],j);}j.script=s;s.job=j;},removeChild(s){s.parentNode=null;}};
- class XHR{open(){}send(){this.responseText='no';}}
- const context={window,document:{createElement:()=>({}),getElementsByTagName:()=>[head]},XMLHttpRequest:XHR,atob:s=>Buffer.from(s,'base64').toString('binary'),setTimeout(fn,delay){const id=++nextTimer;timers.set(id,{at:now+delay,fn});return id;},clearTimeout:id=>timers.delete(id),console:{log(){}},Date:{now:()=>now}};
+ class XHR{open(method,url){this.url=url;}send(){this.responseText=this.url.endsWith('settings.coverage.txt')?'on':'no';}}
+ class Image{set src(value){this._src=value;this.width=this.height=256;this.onload();}get src(){return this._src;}}
+ const context={window,google,document:{createElement:()=>({}),getElementsByTagName:()=>[head]},XMLHttpRequest:XHR,Image,atob:s=>Buffer.from(s,'base64').toString('binary'),setTimeout(fn,delay){const id=++nextTimer;timers.set(id,{at:now+delay,fn});return id;},clearTimeout:id=>timers.delete(id),console:{log(){}},Date:{now:()=>now}};
  vm.createContext(context);vm.runInContext(source,context);
  function advance(delta){const end=now+delta;let count=0;while(true){let id,first;for(const [k,t] of timers)if(t.at<=end&&(!first||t.at<first.at)){first=t;id=k;}if(!first)break;assert.ok(++count<10000);now=first.at;timers.delete(id);first.fn();}now=end;}
  function image(id,z,x,y,cb){return window.WSU_ORIGINAL.image('?panoid='+id+'&zoom='+z+'&x='+x+'&y='+y,cb);}
- function complete(j,value){assert.equal(j.done,false);j.done=true;window[j.callback](value);advance(0);}
+ function complete(j,value,rings){assert.equal(j.done,false);j.done=true;window[j.callback](value,rings);advance(0);}
  return {image,complete,advance,jobs,window,active:()=>[...jobs.values()].filter(j=>!j.done)};
 }
 {
@@ -97,5 +99,35 @@ function environment(){
  e.window.WSU_ORIGINAL.directions('driving',[stops[0],{lat:91,lng:0}],deliver);
  assert.deepEqual(result,{route:null,error:'invalid-stops'});
  assert.equal(e.active().length,0);
+}
+{
+ const e=environment();
+ e.window.WSU_ORIGINAL.meta('?ll=42.207409,276.365780&radius=20',()=>{});
+ let sphere;
+ e.window.WSU_ORIGINAL.isolatedGuideSphere(42.207409,-443.634220,value=>sphere=value);
+ assert.deepEqual(e.active().map(job=>job.key),[
+   'coords/42.207409/-83.634220/20',
+   'sphere/42.207409/-83.634220/3'
+ ]);
+ const response=[[0],[]];
+ response[1][1]=[10];
+ response[1][5]=[[null,[[null,null,42.207409,-83.634220]]]];
+ e.complete(e.active().find(job=>job.key.startsWith('sphere/')),Buffer.from(JSON.stringify(response)).toString('base64'));
+ assert.equal(sphere.lat,42.207409);
+ assert.equal(sphere.lng,-83.634220);
+}
+{
+ const e=environment();
+ let tile;
+ e.window.WSU_ORIGINAL.guideTile(19,465597,206492,value=>tile=value,()=>true);
+ const job=e.active()[0];
+ assert.equal(job.key,'g/19/465597/206492');
+ e.complete(job,'iVBO','214 91 201 215 ');
+ assert.equal(tile.src,'data:image/png;base64,iVBO');
+ assert.equal(Array.from(tile.rings).join(','),'214,91,201,215');
+ e.window.WSU_ORIGINAL.guideTile(19,465597,206492,value=>tile=value,()=>true);
+ e.advance(0);
+ assert.equal(e.jobs.size,1);
+ assert.equal(Array.from(tile.rings).join(','),'214,91,201,215');
 }
 console.log('PASS: tile queue, deadlines, cancellation, poll backoff, metadata reuse and directions responses');

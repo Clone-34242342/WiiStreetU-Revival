@@ -9,6 +9,7 @@
 #include <coreinit/debug.h>
 #include <coreinit/thread.h>
 #include "wii-street-u-title.h"
+#include "guide-rings.h"
 #include <curl/curl.h>
 #include <math.h>
 #include <stdatomic.h>
@@ -26,7 +27,7 @@
 /* Keep the installed probe's name so Wiiload replaces it in the current session. */
 WUPS_PLUGIN_NAME("Wii Street U HTTPS Probe");
 WUPS_PLUGIN_DESCRIPTION("Supplies live Street View, maps, search and weather to Wii Street U.");
-WUPS_PLUGIN_VERSION("v0.4.15");
+WUPS_PLUGIN_VERSION("v0.4.16");
 WUPS_PLUGIN_LICENSE("GPL");
 WUPS_USE_STORAGE("wii_street_u_direct");
 
@@ -242,9 +243,13 @@ static size_t receiveBody(char *bytes, size_t size, size_t count, void *context)
         size_t capacity = body->capacity ? body->capacity * 2 : 4096;
         if (capacity < body->length + length)
             capacity = body->length + length;
-        unsigned char *data = realloc(body->data, capacity);
+        unsigned char *data = malloc(capacity);
         if (!data)
             return 0;
+        // Preserve exactly the received bytes regardless of the active default heap.
+        if (body->length)
+            memcpy(data, body->data, body->length);
+        free(body->data);
         body->data = data;
         body->capacity = capacity;
     }
@@ -273,7 +278,7 @@ static bool fetch(const char *url, const char *post, struct Download *body) {
     curl_easy_setopt(curl, CURLOPT_ACCEPT_ENCODING, "");
     const char *agent = strncmp(url, "https://mts.googleapis.com/vt?", sizeof("https://mts.googleapis.com/vt?") - 1) == 0
         ? "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36"
-        : "WiiStreetU-Revival/0.4.15 (+https://github.com/Littlemac123/WiiStreetU-Revival)";
+        : "WiiStreetU-Revival/0.4.16 (+https://github.com/Littlemac123/WiiStreetU-Revival)";
     curl_easy_setopt(curl, CURLOPT_USERAGENT, agent);
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, receiveBody);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, body);
@@ -317,7 +322,9 @@ static bool fetchMetadata(const char *args, struct Download *body) {
     double latitude, longitude;
     int end = 0;
     unsigned radius = 150;
-    if (sscanf(args, "coords/%23[0-9.-]/%23[0-9.-]%n", lat, lng, &end) != 2 ||
+    bool sphere = !strncmp(args, "sphere/", 7);
+    const char *format = sphere ? "sphere/%23[0-9.-]/%23[0-9.-]%n" : "coords/%23[0-9.-]/%23[0-9.-]%n";
+    if (sscanf(args, format, lat, lng, &end) != 2 ||
         !coordinate(lat, 90, &latitude) || !coordinate(lng, 180, &longitude))
         return false;
     if (args[end]) {
@@ -326,11 +333,13 @@ static bool fetchMetadata(const char *args, struct Download *body) {
             args[end + length] || radius < 1 || radius > 1000000)
             return false;
     }
+    if (sphere && radius > 8) return false;
+    unsigned type = sphere ? 10 : 2;
     char post[300];
     snprintf(post, sizeof(post),
              "[[\"apiv3\",null,null,null,\"US\"],[[null,null,%.6f,%.6f],%u],"
-             "[null,[\"en\",\"en\"],null,null,null,null,null,null,[2],null,[[[2,true,2]]]],"
-             "[[1,2,3,4,6,8,12],null,null,null,[],[]]]", latitude, longitude, radius);
+             "[null,[\"en\",\"en\"],null,null,null,null,null,null,[%u],null,[[[%u,true,2]]]],"
+             "[[1,2,3,4,6,8,12],null,null,null,[],[]]]", latitude, longitude, radius, type, type);
     return fetch("https://maps.googleapis.com/$rpc/google.internal.maps.mapsjs.v1."
                  "MapsJsInternalService/SingleImageSearch", post, body);
 }
@@ -455,9 +464,9 @@ static bool fetchMap(const char *args, struct Download *body) {
     unsigned z, x, y;
     int end = 0;
     if (sscanf(args, "%c/%u/%u/%u%n", &provider, &z, &x, &y, &end) != 4 ||
-        args[end] || z > 19 || x >= (1u << z) || y >= (1u << z))
+        args[end] || z > (provider == 'g' ? 20u : 19u) || x >= (1u << z) || y >= (1u << z))
         return false;
-    if (provider == 'g' && z <= 17) {
+    if (provider == 'g') {
         // Map requests run on the service lane, so only one can update this timer.
         static OSTime rasterRetry;
         // Google coverage PNGs include both connected roads and photo spheres.
@@ -543,10 +552,10 @@ static OSSemaphore jobReady[2];
 static CRLayerHandle layer;
 static bool deviceAdded;
 
-static char *makeScript(const char *callback, const struct Download *body) {
+static char *makeScript(const char *callback, const struct Download *body, const char *rings) {
     static const char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     size_t encodedLength = 4 * ((body->length + 2) / 3);
-    char *script = malloc(strlen(callback) + encodedLength + 6);
+    char *script = malloc(strlen(callback) + encodedLength + (rings ? strlen(rings) + 3 : 0) + 6);
     if (!script)
         return NULL;
     char *out = script + sprintf(script, "%s(\"", callback);
@@ -560,6 +569,7 @@ static char *makeScript(const char *callback, const struct Download *body) {
         *out++ = remaining > 1 ? alphabet[((b & 15) << 2) | (c >> 6)] : '=';
         *out++ = remaining > 2 ? alphabet[c & 63] : '=';
     }
+    if (rings) out += sprintf(out, "\",\"%s", rings);
     memcpy(out, "\");", 4);
     return script;
 }
@@ -824,13 +834,29 @@ static int runService(int argc, const char **argv) {
                                 !strcmp(job->route, "weather") ? fetchLocalData(job->args, &body, false) :
                                 !strcmp(job->route, "elev") ? fetchLocalData(job->args, &body, true) :
                                 fetchMap(job->args, &body));
-        char *response = ok ? makeScript(job->callback, &body) : NULL;
+        char *rings = ok && !strcmp(job->route, "map") && job->args[0] == 'g' &&
+                      body.length >= 8 && !memcmp(body.data, "\x89PNG\r\n\x1a\n", 8)
+                      ? guideRings(body.data, body.length) : NULL;
+        char *response = ok ? makeScript(job->callback, &body, rings) : NULL;
+        free(rings);
         if (WSULoggingEnabled()) {
             OSReport("[WSU Trace] request route=%s priority=%u queue=%ums fetch=%ums ok=%d\n",
                      job->route, jobPriority(job),
                      (unsigned)OSTicksToMilliseconds(started - job->queuedAt),
                      (unsigned)OSTicksToMilliseconds(OSGetTime() - started), (int)ok);
             if (isTileRoute(job->route)) reportTile(job->args, &body, OSGetTime() - started, ok);
+            if (!strcmp(job->route, "meta") && !strncmp(job->args, "sphere/", 7))
+                OSReport("[WSU Trace] guide sphere http=%ld bytes=%u delivered=%d\n",
+                         body.httpStatus, (unsigned)body.length, response != NULL);
+            if (!strcmp(job->route, "map")) {
+                char provider;
+                unsigned zoom, x, y;
+                int end = 0;
+                if (sscanf(job->args, "%c/%u/%u/%u%n", &provider, &zoom, &x, &y, &end) == 4 &&
+                    !job->args[end] && provider >= 'a' && provider <= 'z')
+                    OSReport("[WSU Trace] map key=%c/%u/%u/%u http=%ld bytes=%u delivered=%d\n",
+                             provider, zoom, x, y, body.httpStatus, (unsigned)body.length, response != NULL);
+            }
             OSReport("[WSU Direct] %s %s (%u bytes)\n", job->route,
                      response ? "ready" : "unavailable", (unsigned) body.length);
         }
@@ -879,6 +905,8 @@ ON_APPLICATION_START() {
 }
 
 ON_APPLICATION_ENDS() {
+    const bool traceShutdown = isWiiStreetUTitle() && WSULoggingEnabled();
+    if (traceShutdown) OSReport("[WSU Trace] shutdown begin\n");
     WSURemoveNativeFixes();
     if (layer) {
         ContentRedirection_RemoveFSLayer(layer);
@@ -890,15 +918,19 @@ ON_APPLICATION_ENDS() {
         deviceAdded = false;
         ContentRedirection_DeInitLibrary();
     }
+    if (traceShutdown) OSReport("[WSU Trace] shutdown filesystem detached\n");
     atomic_store(&stopping, true);
     for (int i = 0; i < 2; ++i) {
         if (!threadStarted[i]) continue;
         OSSignalSemaphore(&jobReady[i]);
-        OSJoinThread(&serviceThread[i], NULL);
+        if (traceShutdown) OSReport("[WSU Trace] shutdown joining lane=%d\n", i);
+        const bool joined = OSJoinThread(&serviceThread[i], NULL);
+        if (traceShutdown) OSReport("[WSU Trace] shutdown join lane=%d ok=%d\n", i, (int)joined);
         threadStarted[i] = false;
     }
     if (curlReady) curl_global_cleanup();
     curlReady = false;
     for (size_t i = 0; i < sizeof(jobs) / sizeof(jobs[0]); ++i) free(jobs[i].response);
     memset(jobs, 0, sizeof(jobs));
+    if (traceShutdown) OSReport("[WSU Trace] shutdown complete\n");
 }

@@ -167,7 +167,7 @@
     Map.prototype._drawTileGrid=function(kind,z,l,t,w,h){
         var map=this, doc=map.div.ownerDocument, guide=kind==="guide", satellite=kind==="satellite";
         var layerKey="_"+kind+"Layer", tilesKey="_"+kind+"Tiles", tagKey="_"+kind+"Tag";
-        var sourceZoom=guide&&z>=16?17:z, size=256*Math.pow(2,z-sourceZoom);
+        var sourceZoom=guide?(z===16?17:Math.min(20,z)):z, size=256*Math.pow(2,z-sourceZoom);
         var croppedRaster=satellite||kind==="road"&&z>19;
         var x=Math.floor(l/size), y=Math.floor(t/size);
         var right=Math.ceil((l+w)/size), bottom=Math.ceil((t+h)/size);
@@ -178,7 +178,9 @@
         }
         var surface=map[layerKey];
         surface.style.display="block";
-        surface.style.webkitTransform="translate("+Math.round(x*size-l)+"px,"+Math.round(y*size-t)+"px)";
+        var offsetX=Math.round(x*size-l), offsetY=Math.round(y*size-t);
+        surface.style.webkitTransform="translate("+offsetX+"px,"+offsetY+"px)";
+        if(guide)map._guideGrid={x:x,y:y,size:size,offsetX:offsetX,offsetY:offsetY};
         var tag=[z,x,y,right,bottom].join("/");
         if(tag===map[tagKey])return;
         map[tagKey]=tag;
@@ -251,13 +253,13 @@
                 if(data){
                     tile._gridData=data;
                     if(guide){
-                        if(!data.length)return;
+                        if(!data.src&&!data.length)return;
                         tile._coverageVisible=true;
                         tile.style.visibility="visible";
-                        if(typeof data==="string"){
+                        if(data.src){
                             var overlay=doc.createElement("img");
                             overlay.style.cssText="display:block;width:100%;height:100%;";
-                            overlay.src=data;
+                            overlay.src=data.src;
                             tile.appendChild(overlay);
                         }else{
                             var vector=tile._coverageVector=createCoverageTile(doc);
@@ -400,6 +402,27 @@
             this.pane.appendChild(this._guideCredit);
         }
         this._guideCredit.style.display="block";
+    };
+    Map.prototype.guideTapPoint=function(point){
+        if(!this._guideVisible||!this._guideTiles||!this._guideGrid)return point;
+        var grid=this._guideGrid, size=grid.size, closest=12*12, hit=point;
+        for(var key in this._guideTiles){
+            var tile=this._guideTiles[key], rings=tile._gridData&&tile._gridData.rings;
+            if(!rings||!rings.length||!tile.firstChild||tile.firstChild.complete===false)continue;
+            var indices=key.split("/").map(Number);
+            var x=grid.offsetX+(indices[1]-grid.x)*size;
+            var y=grid.offsetY+(indices[2]-grid.y)*size;
+            if(point.x<x-12||point.y<y-12||point.x>x+size+12||point.y>y+size+12)continue;
+            for(var i=0;i+1<rings.length;i+=2){
+                var rx=x+rings[i]*size/256, ry=y+rings[i+1]*size/256;
+                var dx=rx-point.x, dy=ry-point.y, distance=dx*dx+dy*dy;
+                if(distance<=closest){
+                    closest=distance;
+                    hit=new Point(rx,ry);
+                }
+            }
+        }
+        return hit;
     };
     Map.prototype._updateGuide=function(z,l,t,w,h){
         this._guideVisible=!!(this._coverageLayer&&global.WSU_ORIGINAL.guideTile&&tvGuideEnabled(this)&&

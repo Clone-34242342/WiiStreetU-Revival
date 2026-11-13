@@ -5,10 +5,12 @@
     var pendingTiles = {};
     var recentTiles = {};
     var tileOrder = [];
-    function readSetting(name) {
+    var keyboardRead = 0;
+    function readSetting(name, directory) {
         try {
             var xhr = new XMLHttpRequest();
-            xhr.open("GET", service + "settings." + name + ".txt", false);
+            var fresh = name === "submitted-text" ? "." + (++keyboardRead) : "";
+            xhr.open("GET", (directory || service) + "settings." + name + fresh + ".txt", false);
             xhr.send(null);
             return xhr.responseText;
         } catch (error) {
@@ -17,9 +19,10 @@
     }
     // The emulator can recover the submitted buffer if Nintendo's event lost a character.
     // The Wii U bridge has no such file and continues to use the native callback.
-    global.WSU_ORIGINAL.keyboard = readSetting("keyboard") === "on" ? function (callback) {
+    var keyboardService = service.replace(/wsu-direct\/$/, "cemu-keyboard/");
+    global.WSU_ORIGINAL.keyboard = readSetting("keyboard", keyboardService) === "on" ? function (callback) {
         var text = null;
-        try { text = JSON.parse(readSetting("submitted-text")); }
+        try { text = JSON.parse(readSetting("submitted-text", keyboardService)); }
         catch (error) { /* Native keyboard event text remains available. */ }
         callback(typeof text === "string" ? text : null);
     } : null;
@@ -169,6 +172,18 @@
         }
     };
     global.WSU_TRACE = traceApi;
+    global.WSU_MENU_TRACE = function (stage, display, error) {
+        var details = error ? String(error.stack || error.message || error) : "";
+        details = details.replace(/(?:https?|file):[^\s)]+/gi, function (url) {
+            return url.split("/").pop().split("?")[0];
+        });
+        if (global.console && global.console.log) {
+            global.console.log("[WSU Menu] " + stage + " " + display +
+                (details ? " " + details.slice(0, 900) : ""));
+        }
+        var reason = error ? String(error.message || error).toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 75) : "";
+        traceApi.event("y-menu-" + stage + (reason ? "-" + reason : ""), [display === "gp" ? 1 : 0]);
+    };
     trace("session", []);
     var loggedErrors = {};
     if (global.addEventListener) global.addEventListener("error", function (event) {
@@ -201,7 +216,7 @@
         function clearScript() {
             if (script && script.parentNode) script.parentNode.removeChild(script);
         }
-        function finish(value) {
+        function finish(value, rings) {
             if (completed) return;
             clearScript();
             if (value === false) {
@@ -213,7 +228,7 @@
             clearTimeout(timer);
             clearTimeout(retry);
             global[name] = ignoreLateResponse;
-            callback(value);
+            callback(value, rings);
         }
         function load() {
             if (completed) return;
@@ -363,12 +378,46 @@
         return result;
     }
 
+    // The map can pan across repeated copies of the world.
+    function wrapLongitude(lng) {
+        return ((lng + 180) % 360 + 360) % 360 - 180;
+    }
+
     function metadataAt(lat, lng, radius, callback) {
         if (!isFinite(lat) || !isFinite(lng)) { callback(null); return; }
-        request("meta", "coords/" + lat.toFixed(6) + "/" + lng.toFixed(6) +
+        request("meta", "coords/" + lat.toFixed(6) + "/" + wrapLongitude(lng).toFixed(6) +
             (radius === 150 ? "" : "/" + radius),
             function (value) { callback(readMetadata(value, false)); });
     }
+
+    global.WSU_ORIGINAL.isolatedGuideSphere = function (lat, lng, callback) {
+        request("meta", "sphere/" + lat.toFixed(6) + "/" + wrapLongitude(lng).toFixed(6) + "/3", function (value) {
+            var response;
+            try {
+                var decoded = atob(value || "");
+                response = JSON.parse(decoded.substr(0, 4) === ")]}'" ? decoded.substr(4) : decoded);
+            } catch (error) {
+                trace("guide-sphere-response", [value ? -2 : -1]);
+                callback(null);
+                return;
+            }
+            var status = field(response, [0, 0], -3);
+            var pano = status === 0 ? response[1] : null;
+            var position = field(pano, [5, 0, 1, 0], []);
+            var type = field(pano, [1, 0], 0), links = field(pano, [5, 0, 6], []).length;
+            if (type !== 10 || links ||
+                typeof position[2] !== "number" || typeof position[3] !== "number" ||
+                !isFinite(position[2]) || !isFinite(position[3])) {
+                trace("guide-sphere-response", [status, type, links, -1]);
+                callback(null);
+                return;
+            }
+            var dy = (position[2] - lat) * 111195;
+            var dx = wrapLongitude(position[3] - lng) * 111195 * Math.cos(lat * Math.PI / 180);
+            trace("guide-sphere-response", [status, type, links, Math.round(100 * Math.sqrt(dx * dx + dy * dy))]);
+            callback(dx * dx + dy * dy <= 9 ? new google.maps.LatLng(position[2], position[3]) : null);
+        });
+    };
 
     var pendingMetadata = Object.create(null);
     var recentMetadata = [];
@@ -752,14 +801,15 @@
             });
             pumpMap();
         }
-        request("map", key, function (value) {
+        request("map", key, function (value, rings) {
             if (!value) { complete(null); return; }
             var png = value.substr(0, 4) === "iVBO";
             if (guide && !png) { complete(readCoverage(value, key)); return; }
             var image = new Image();
             image.onload = function () {
                 if (guide && image.width === 1 && image.height === 1) { complete([]); return; }
-                complete(image.width === 256 && image.height === 256 ? (guide ? image.src : image) : null);
+                complete(image.width === 256 && image.height === 256 ?
+                    (guide ? {src: image.src, rings: rings ? rings.trim().split(" ").map(Number) : []} : image) : null);
             };
             image.onerror = function () { complete(null); };
             image.src = "data:image/" + (png ? "png" : "jpeg") + ";base64," + value;
@@ -801,7 +851,7 @@
         if (!rows) return [];
         if (!Array.isArray(rows) || rows.length > 2500) return null;
         var tile = key.split("/"), tileX = Number(tile[2]), tileY = Number(tile[3]);
-        var world = Math.pow(2, 17), points = [], lines = [];
+        var world = Math.pow(2, Number(tile[1])), points = [], lines = [];
         for (var i = 0; i < rows.length; i++) {
             var pano = rows[i] && rows[i][0];
             var id = pano && pano[0], location = pano && pano[2] && pano[2][0];
@@ -837,7 +887,38 @@
         coverage.send(null);
         if (coverage.responseText === "on") {
             global.WSU_ORIGINAL.guideTile = function (z, x, y, callback, wanted) {
-                mapImage(["g", z, x, y].join("/"), callback, wanted);
+                mapImage(["g", z, x, y].join("/"), function (data) {
+                    if (data || z <= 17 || !wanted()) {
+                        if (wanted() && global.WSU_TRACE)
+                            global.WSU_TRACE.event("guide-tile-source", [z, x, y,
+                                data && data.src ? 1 : Array.isArray(data) ? 2 : 0,
+                                Array.isArray(data) ? data.length : 0]);
+                        callback(data);
+                        return;
+                    }
+                    var scale = Math.pow(2, z - 17), left = x % scale * 256, top = y % scale * 256;
+                    mapImage(["g", 17, Math.floor(x / scale), Math.floor(y / scale)].join("/"), function (parent) {
+                        if (!Array.isArray(parent)) {
+                            if (global.WSU_TRACE)
+                                global.WSU_TRACE.event("guide-tile-source", [z, x, y, 0, 0]);
+                            callback(null);
+                            return;
+                        }
+                        // Use road geometry at close zooms so its stroke stays the same width.
+                        var lines = [];
+                        for (var i = 0; i < parent.length; i++) {
+                            var part = parent[i];
+                            var x1 = part[0] * scale - left, y1 = part[1] * scale - top;
+                            var x2 = part[2] * scale - left, y2 = part[3] * scale - top;
+                            if (Math.max(x1, x2) >= -2 && Math.min(x1, x2) <= 258 &&
+                                Math.max(y1, y2) >= -2 && Math.min(y1, y2) <= 258)
+                                lines.push([x1, y1, x2, y2]);
+                        }
+                        if (global.WSU_TRACE)
+                            global.WSU_TRACE.event("guide-tile-source", [z, x, y, 3, lines.length]);
+                        callback(lines);
+                    }, wanted);
+                }, wanted);
             };
         }
     } catch (error) {}

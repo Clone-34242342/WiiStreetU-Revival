@@ -126,14 +126,29 @@ def install_map_tap(app):
     var model=_self._maps.gp, map=model.getMap(), rect=map.getDiv().getBoundingClientRect();
     var point=new google.maps.Point(e.x-rect.left,e.y-rect.top);
     if(point.x<0||point.y<0||point.x>=rect.width||point.y>=rect.height)return;
-    var center=map.projection().fromContainerPixelToLatLng(point);
-    // Search twice the usual pixel radius when the player taps a point.
-    _self._previewZoomLevel=Math.max(2,model.getZoom()-1);
-    if(window.WSU_TRACE)window.WSU_TRACE.event("map-tap",[point.x,point.y,model.getZoom(),_self._previewZoomLevel]);
+    var projection=map.projection(), hit=map.guideTapPoint(point);
+    var center=projection.fromContainerPixelToLatLng(point);
+    var tapGeneration=_self._guideTapGeneration=(_self._guideTapGeneration||0)+1;
+    var zoom=model.getZoom();
+    _self._previewZoomLevel=zoom;
+    if(window.WSU_TRACE){
+        window.WSU_TRACE.event("map-tap",[point.x,point.y,zoom,_self._previewZoomLevel]);
+        window.WSU_TRACE.event("guide-tap-hit",[zoom,hit!==point?1:0,
+            Math.round(hit.x-point.x),Math.round(hit.y-point.y)]);
+    }
     _self._scrollTime=Math.max(1,_self._scrollTime);
     _self._isMoved=true;
     if(model.getCenter().equals(center))model.loadPlaceData(_self._previewZoomLevel);
     else model.setCenter(center);
+    if(hit!==point&&window.WSU_ORIGINAL.isolatedGuideSphere){
+        var target=projection.fromContainerPixelToLatLng(hit);
+        window.WSU_ORIGINAL.isolatedGuideSphere(target.lat(),target.lng(),function(location){
+            var current=tapGeneration===_self._guideTapGeneration&&_self._xFlag===0&&
+                _self.views.gp.visible()&&model.getZoom()===zoom&&model.getCenter().equals(center);
+            if(window.WSU_TRACE)window.WSU_TRACE.event("guide-tap-lookup",[location?1:0,current?1:0]);
+            if(location&&current)model.setCenter(location);
+        });
+    }
 };this.createMap=""")
 
 
@@ -151,6 +166,106 @@ def install_traveler_hooks(app):
     pause_menu = app / "js/gm/views/PauseMenuViewModel.js"
     anchor = b"this._onShow=function(display){"
     insert_once(pause_menu, anchor, anchor + b'if(display==="gp")WSU_TRAVELERS.mountRecords(_self.getElement(display));')
+
+
+def install_pause_menu_trace(app):
+    user = app / "js/gm/models/UserModel.js"
+    lookup_start = b'this.getMii=function(expression,width,height){'
+    insert_once(user, lookup_start, lookup_start + b'if(!expressions){if(window.WSU_MENU_TRACE)WSU_MENU_TRACE("mii-skipped","gp");return;}')
+    lookup = b'_self._activeAccount=nwf.act.NintendoAccountManager.getInstance().getActiveAccount()'
+    insert_once(user, lookup, b'var accountManager=nwf.act&&nwf.act.NintendoAccountManager;if(!accountManager||typeof accountManager.getInstance!=="function"){if(window.WSU_MENU_TRACE)WSU_MENU_TRACE("account-api-unavailable","gp");return;}var manager=accountManager.getInstance();if(!manager||typeof manager.getActiveAccount!=="function"){if(window.WSU_MENU_TRACE)WSU_MENU_TRACE("active-account-unavailable","gp");return;}_self._activeAccount=manager.getActiveAccount()')
+    anchor = b'UIUtil.createMiiIcon(_self._activeAccount.mii,'
+    insert_once(user, anchor,
+                b'if(!_self._activeAccount||!_self._activeAccount.mii||typeof _self._activeAccount.mii.createIcon!=="function"){'
+                b'if(window.WSU_MENU_TRACE)WSU_MENU_TRACE("mii-unavailable","gp");return;}' + anchor)
+    # Some Cemu profiles have no native Mii extension. The menu can
+    # initialize without an avatar, while hardware still uses its Mii API.
+    insert_once(user, b'gm.models.UserModel.MiiExpression={',
+                b'var expressions=nwf.mii&&nwf.mii.MiiExpression;'
+                b'if(!expressions&&window.WSU_MENU_TRACE)WSU_MENU_TRACE("mii-expressions-unavailable","gp");'
+                b'gm.models.UserModel.MiiExpression=expressions?{')
+    insert_once(user, b'PUZZLED:nwf.mii.MiiExpression.PUZZLED};',
+                b'PUZZLED:expressions.PUZZLED}:{NORMAL:1};')
+    menu = app / "js/gm/views/PauseMenuViewModel.js"
+    init = b'this.init=function(){'
+    insert_once(menu, init,
+                b'this.init=function(){WSU_MENU_TRACE("init-enter","gp");'
+                b'try{initPauseMenu();WSU_MENU_TRACE("init-done","gp");}'
+                b'catch(error){WSU_MENU_TRACE("init-failed","gp",error);throw error;}};'
+                b'var initPauseMenu=function(){')
+    anchor = b'this._onShow=function(display){'
+    insert_once(menu, anchor,
+                b'this._onShow=function(display){WSU_MENU_TRACE("show-enter",display);'
+                b'try{showPauseMenu(display);WSU_MENU_TRACE("show-done",display);}'
+                b'catch(error){WSU_MENU_TRACE("show-failed",display,error);throw error;}};'
+                b'var showPauseMenu=function(display){')
+    manager = app / "js/gm/util/ViewManager.js"
+    anchor = b'var url=el.dataset.view;'
+    insert_once(manager, anchor, anchor +
+                b'if(display==="gp"&&el.id==="pause-menu-view"){'
+                b'if(window.WSU_ORIGINAL.originalMenus===false)url="views/pause-menu-route-gp.html";'
+                b'WSU_MENU_TRACE("load",display);}')
+    anchor = b'ko.applyBindings(vm,el);'
+    insert_once(manager, anchor,
+                b'if(el.id==="pause-menu-view"){WSU_MENU_TRACE("bind-enter",display);'
+                b'try{ko.applyBindings(vm,el);WSU_MENU_TRACE("bind-done",display);}'
+                b'catch(error){WSU_MENU_TRACE("bind-failed",display,error);throw error;}}'
+                b'else{ko.applyBindings(vm,el);}')
+    view = app / "js/gm/views/ViewModelBase.js"
+    anchor = b'this.onControllerDown=function(button){'
+    insert_once(view, anchor, anchor +
+                b'if(button===nwf.input.ControllerButton.Y&&window.WSU_MENU_TRACE)'
+                b'WSU_MENU_TRACE("button-down",_self.className);')
+
+
+def install_search_keyboard_trace(app):
+    keyboard = app / "js/gm/util/SwkbdUtil.js"
+    insert_once(keyboard,
+                b'nwf.input.SoftwareKeyboard.invoke(_self._onInput,options)}catch(e){return false}',
+                b'nwf.input.SoftwareKeyboard.invoke(_self._onInput,options)}catch(e){'
+                b'_self._isShow=false;_self._callback=null;'
+                b'if(window.WSU_TRACE)window.WSU_TRACE.event("search-keyboard-invoke-failed",[]);'
+                b'return false}')
+    anchor = b'this._onInput=function(e){var text=e.text;'
+    insert_once(keyboard, anchor, anchor +
+                b'if(window.WSU_TRACE)window.WSU_TRACE.event("search-keyboard-event",'
+                b'[e.user_select,typeof text==="string"?text.length:-1]);')
+    search = app / "js/gm/views/SearchViewModel.js"
+    insert_once(search,
+                b'if(_self._swkbdUtil.invoke(_self._onInput,options))_self._watchKeyboard();',
+                b'if(!_self._swkbdUtil.invoke(_self._onInput,options)){'
+                b'_self.visibleButton(true);return;}_self._watchKeyboard();')
+    anchor = b'this._onInput=function(e){if(e.isDismiss)return;'
+    insert_once(search, anchor, b'this._onInput=function(e){'
+                b'if(window.WSU_TRACE)window.WSU_TRACE.event("search-field-event",'
+                b'[e.user_select,typeof e.str==="string"?e.str.length:-1,e.isDismiss?1:0]);'
+                b'if(e.isDismiss)return;')
+
+
+def install_miiverse_loading_timeout(app):
+    miiverse = app / "js/gm/data/Miiverse.js"
+    anchor = b'this.canDownload=function(callback){var dialog=DialogHandler.getInstance();'
+    insert_once(miiverse, anchor,
+                b'this.canDownload=function(callback,quietIfUnavailable){'
+                b'if(quietIfUnavailable&&_self._isInitializedSuccess!==true){callback(false);return;}'
+                b'var dialog=DialogHandler.getInstance();')
+
+    view = app / "js/gm/views/ViewModelBase.js"
+    anchor = (b'dialog.showEmptyDialog();Miiverse.getInstance().canDownload(function(canDownload){'
+              b'Debug.log(">> canDownload: "+canDownload);dialog.hideEmptyDialog();'
+              b'if(canDownload===true){_self.requestReplaceView("#miiverse-view",null)}})')
+    replacement = (
+        b'if(window.WSU_MENU_TRACE)WSU_MENU_TRACE("miiverse-open","gp");'
+        b'var pending=true;'
+        b'var timeout=setTimeout(function(){finish(false,"miiverse-timeout");},8000);'
+        b'function finish(canDownload,stage,error){if(!pending)return;pending=false;'
+        b'clearTimeout(timeout);'
+        b'if(window.WSU_MENU_TRACE)WSU_MENU_TRACE(stage||(canDownload?"miiverse-ready":"miiverse-unavailable"),"gp",error);'
+        b'if(canDownload===true)_self.requestReplaceView("#miiverse-view",null);}'
+        b'try{Miiverse.getInstance().canDownload(function(canDownload){finish(canDownload);},true);}'
+        b'catch(error){finish(false,"miiverse-failed",error)}'
+    )
+    insert_once(view, anchor, replacement)
 
 
 def install_slideshow(app, regional_app, title_id):
@@ -560,8 +675,6 @@ def install_route(app, regional_app, title_id):
     japanese = REGIONS[title_id] == 'Japan'
     shutil.copytree(regional_app / 'img/route', app / 'img/route', dirs_exist_ok=True)
     original_pause = (regional_app / 'views/pause-menu-gp.html').read_text(encoding='utf-8')
-    pause_view = views / 'pause-menu-gp.html'
-    old_pause = pause_view.read_text(encoding='utf-8')
     original_pause = original_pause.replace('clas="abs-tl"', 'class="abs-tl"')
     original_pause = original_pause.replace('hexagon_message.108', 'hexagon_message.36')
     for id_, label in ((102, 'ルートビュー' if japanese else 'Route View'),
@@ -570,13 +683,13 @@ def install_route(app, regional_app, title_id):
                                 f'<span>{label}</span>', original_pause)
     original_pause = original_pause.replace('data-bind="sound: \'open-spot-list\', replace: {id: \'#play-menu-view\'}"',
                                             'aria-disabled="true"')
-    pause_view.write_text('<!-- ko if: originalMenus -->' + old_pause + '<!-- /ko -->\n' +
-                          '<!-- ko ifnot: originalMenus --><div class="wsu-late-pause">' +
-                          original_pause + '</div><!-- /ko -->', encoding='utf-8')
+    recreated_pause = views / 'pause-menu-route-gp.html'
+    recreated_pause.write_text('<div class="wsu-late-pause">' + original_pause + '</div>',
+                               encoding='utf-8')
     search = original_route_markup(regional_app, 'search-route-gp.html', japanese)
     picker = original_route_markup(regional_app, 'map-search-route-gp.html', japanese)
     loading = '読み込み中…' if japanese else 'Loading…'
-    with pause_view.open('a', encoding='utf-8') as output:
+    with recreated_pause.open('a', encoding='utf-8') as output:
         output.write('<div class="wsu-route-form">' + search +
                      '<div class="wsu-route-results"><div class="wsu-route-result-list"></div>'
                      '<img class="wsu-route-results-back" src="img/common/drc_btn_map_back.png"></div>'
@@ -617,7 +730,7 @@ def install_route(app, regional_app, title_id):
                 b'CacheData.getInstance().saveJSON(Config.SaveData.Key.SV_TRAINING,{enable:false});'
                 b'_self._goToSv2({panoId:spot.panoId,lat:spot.lat,lng:spot.lng,yaw:yaw,'
                 b'name:"",scene:0,maptype:0,zoom:17},20);};' + anchor +
-                b'if(display==="gp")setTimeout(function(){WSU_ROUTE_SEARCH.reopen(_self);},0);')
+                b'if(display==="gp"&&!_self.originalMenus)setTimeout(function(){WSU_ROUTE_SEARCH.reopen(_self);},0);')
     source = menu.read_bytes()
     anchor = b'this._onHide=function(display){'
     if anchor in source:
@@ -983,6 +1096,9 @@ def prepare(stock, regional, plugin, output, offline_reef=None, recommendation_c
             install_location_metadata(app, location_metadata)
         install_slideshow(app, regional_app, title_id)
         install_route(app, regional_app, title_id)
+        install_pause_menu_trace(app)
+        install_search_keyboard_trace(app)
+        install_miiverse_loading_timeout(app)
         install_panorama_detail_settings(app)
         use_installed_sound_bank(app)
         install_favorite_viewpoint(app)

@@ -143,7 +143,7 @@
     }
 
     function choosePlace(state, field, places, next) {
-        
+
         places.forEach(function (place) {
             var button = state.element.ownerDocument.createElement("button");
             button.type = "button";

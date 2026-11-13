@@ -8,13 +8,13 @@ You’ll need Wii Street U **v144**, Aroma, and SDCafiine. Pick the download for
 
 | Game region | Standard | Archive | Update |
 | --- | --- | --- | --- |
-| North America | [Standard](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.15/Wii-Street-U-Revival-v0.4.15-Standard-USA.zip) | [Archive](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.15/Wii-Street-U-Revival-v0.4.15-Archive-USA.zip) | [Update](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.15/Wii-Street-U-Revival-v0.4.15-Update-USA.zip) |
-| Europe | [Standard](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.15/Wii-Street-U-Revival-v0.4.15-Standard-EUR.zip) | [Archive](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.15/Wii-Street-U-Revival-v0.4.15-Archive-EUR.zip) | [Update](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.15/Wii-Street-U-Revival-v0.4.15-Update-EUR.zip) |
-| Japan | [Standard](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.15/Wii-Street-U-Revival-v0.4.15-Standard-JPN.zip) | [Archive](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.15/Wii-Street-U-Revival-v0.4.15-Archive-JPN.zip) | [Update](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.15/Wii-Street-U-Revival-v0.4.15-Update-JPN.zip) |
+| North America | [Standard](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.16/Wii-Street-U-Revival-v0.4.16-Standard-USA.zip) | [Archive](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.16/Wii-Street-U-Revival-v0.4.16-Archive-USA.zip) | [Update](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.16/Wii-Street-U-Revival-v0.4.16-Update-USA.zip) |
+| Europe | [Standard](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.16/Wii-Street-U-Revival-v0.4.16-Standard-EUR.zip) | [Archive](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.16/Wii-Street-U-Revival-v0.4.16-Archive-EUR.zip) | [Update](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.16/Wii-Street-U-Revival-v0.4.16-Update-EUR.zip) |
+| Japan | [Standard](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.16/Wii-Street-U-Revival-v0.4.16-Standard-JPN.zip) | [Archive](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.16/Wii-Street-U-Revival-v0.4.16-Archive-JPN.zip) | [Update](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.16/Wii-Street-U-Revival-v0.4.16-Update-JPN.zip) |
 
 - **Standard** is the usual download. It includes the underwater panoramas and offline previews for Nintendo’s 96 recommended spots.
 - **Archive** also includes an arrival panorama for each recommended spot and each of the 28 documented Mysterious Traveler locations. A few spots use replacement imagery.
-- **Update** is the small download for anyone who already installed the November 11 Standard or Archive pack. Your existing offline imagery stays on the card.
+- **Update** is the small download for anyone who already installed the v0.4.15 Standard or Archive pack. Your existing offline imagery stays on the card.
 
 Extract the ZIP and merge its `wiiu` folder into the root of your SD card. If you’re updating, close Wii Street U first, allow matching files to be replaced, and reload Aroma so it picks up the new plugin. Launch the game and choose **Wii Street U Revival** in SDCafiine.
 
@@ -39,7 +39,7 @@ North American hardware has been used for gameplay tests. All three regional lay
 
 ## Build or debug locally
 
-The ready-to-copy ZIPs are all you need for a normal install. The Python packages are for preparing your own layout or working on the patch. [North America](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.15/Wii-Street-U-Revival-v0.4.15-Python-USA.zip) · [Europe](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.15/Wii-Street-U-Revival-v0.4.15-Python-EUR.zip) · [Japan](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.15/Wii-Street-U-Revival-v0.4.15-Python-JPN.zip)
+The ready-to-copy ZIPs are all you need for a normal install. The Python packages are for preparing your own layout or working on the patch. [North America](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.16/Wii-Street-U-Revival-v0.4.16-Python-USA.zip) · [Europe](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.16/Wii-Street-U-Revival-v0.4.16-Python-EUR.zip) · [Japan](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.16/Wii-Street-U-Revival-v0.4.16-Python-JPN.zip)
 
 Use a clean North American v96 dump for the original client scripts and a v144 dump for your target region. The v144 app originally downloaded those scripts from Nintendo’s CDN. The installer reads both dumps locally.
 
@@ -56,7 +56,7 @@ docker build -t wii-street-u-sdk plugin
 docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/src" wii-street-u-sdk
 ```
 
-The output is `plugin/WiiStreetU-Direct.wps`. You can also run `make -C plugin` with devkitPPC, WUT, WUPS, WUMS, libcurlwrapper, and libcontentredirection.
+The output is `plugin/WiiStreetU-Direct.wps`. You can also run `make -C plugin` with devkitPPC, WUT, WUPS, WUMS, libcurlwrapper, libcontentredirection, and the `ppc-libpng` and `ppc-zlib` portlibs.
 
 | Region | Title ID |
 | --- | --- |
