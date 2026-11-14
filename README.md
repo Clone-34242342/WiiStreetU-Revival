@@ -35,7 +35,7 @@ For the underwater tour, choose **Great Barrier Reef** for the original turtle p
 - **TV Street View Coverage** and **TV Map and Satellite** are on by default. Both can be disabled in the plugin settings.
 - **Historical event imagery** is on by default for known recommendation and Traveler locations. **Prefer pre-v96 Google imagery** is off by default. When enabled, it looks for captures before the September 18, 2013 Balance Board update. The link between that date and raw title version 96 is still unverified. Offline panoramas take priority. Relaunch after changing either setting. [Nintendo’s update history](https://www.nintendo.co.jp/wiiu/whxj/softupdateinfo/index.html)
 
-North American hardware has been used for gameplay tests. All three regional layouts have been checked against their game dumps. European and Japanese console playthroughs are still pending.
+North American hardware has been used for gameplay tests. European v144 displayed a live Street View panorama in Cemu with the Revival Aroma plugin. Japanese v144 booted with the same plugin, delivered live map tiles, and displayed Japanese text after the Wii U system fonts were installed in the test profile. Both Cemu tests applied the regional content overlay to a temporary title copy. European and Japanese installs through SD Cafiine on physical hardware are still pending.
 
 ## Build or debug locally
 
