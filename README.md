@@ -6,19 +6,9 @@ Wii Street U is a way to explore Street View on a Wii U. The TV can show a map w
 
 You’ll need Wii Street U **v144**, Aroma, and SDCafiine. Pick the download for the region of your installed game.
 
-| Game region | Standard | Archive | Update |
-| --- | --- | --- | --- |
-| North America | [Standard](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.17/Wii-Street-U-Revival-v0.4.17-Standard-USA.zip) | [Archive](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.17/Wii-Street-U-Revival-v0.4.17-Archive-USA.zip) | [Update](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.17/Wii-Street-U-Revival-v0.4.17-Update-USA.zip) |
-| Europe | [Standard](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.17/Wii-Street-U-Revival-v0.4.17-Standard-EUR.zip) | [Archive](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.17/Wii-Street-U-Revival-v0.4.17-Archive-EUR.zip) | [Update](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.17/Wii-Street-U-Revival-v0.4.17-Update-EUR.zip) |
-| Japan | [Standard](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.17/Wii-Street-U-Revival-v0.4.17-Standard-JPN.zip) | [Archive](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.17/Wii-Street-U-Revival-v0.4.17-Archive-JPN.zip) | [Update](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.17/Wii-Street-U-Revival-v0.4.17-Update-JPN.zip) |
+Download the regional Python installer and plugin from [GitHub Releases](https://github.com/Clone-34242342/WiiStreetU-Revival/releases), or build directly from this source. Follow **Build or debug locally** to prepare the SD layout with your own Wii Street U dumps.
 
-- **Standard** is the usual download. It includes the underwater panoramas and offline previews for Nintendo’s 96 recommended spots.
-- **Archive** also includes an arrival panorama for each recommended spot and each of the 28 documented Mysterious Traveler locations. A few spots use replacement imagery.
-- **Update** is the small download for anyone who already installed the v0.4.15 or v0.4.16 Standard or Archive pack. Your existing offline imagery stays on the card.
-
-Extract the ZIP and merge its `wiiu` folder into the root of your SD card. If you’re updating, close Wii Street U first, allow matching files to be replaced, and reload Aroma so it picks up the new plugin. Launch the game and choose **Wii Street U Revival** in SDCafiine.
-
-Both normal and debug Aroma are included. For extra imagery or a separate cache update, see [Offline data](OFFLINE-DATA.md).
+The installer generates a `wiiu` folder for both normal and debug Aroma. Merge it with the root of your SD card, relaunch Aroma, and select **Wii Street U Revival** when SDCafiine prompts. For optional imagery, see [Offline data](OFFLINE-DATA.md).
 
 ## Using Revival
 
@@ -39,7 +29,7 @@ North American hardware has been used for gameplay tests. European v144 displaye
 
 ## Build or debug locally
 
-The ready-to-copy ZIPs are all you need for a normal install. The Python packages are for preparing your own layout or working on the patch. [North America](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.17/Wii-Street-U-Revival-v0.4.17-Python-USA.zip) · [Europe](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.17/Wii-Street-U-Revival-v0.4.17-Python-EUR.zip) · [Japan](https://github.com/Littlemac123/WiiStreetU-Revival/releases/download/v0.4.17/Wii-Street-U-Revival-v0.4.17-Python-JPN.zip)
+Use the regional Python package from [Releases](https://github.com/Clone-34242342/WiiStreetU-Revival/releases), or this source checkout with the locally built plugin.
 
 Use a clean North American v96 dump for the original client scripts and a v144 dump for your target region. The v144 app originally downloaded those scripts from Nintendo’s CDN. The installer reads both dumps locally.
 
