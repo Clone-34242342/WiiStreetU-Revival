@@ -1247,8 +1247,8 @@ does not verify tile delivery.
 | 027 | Offline recommendation | Exact panorama, visible marker and successful tap on targeted retry |
 | 028 | Offline recommendation | Exact panorama, visible marker and successful tap |
 | 012 | Original metadata unavailable; offline Cape Agulhas substitute rendered | Packaged original-ID request selected the substitute and registered a discovery in Cemu |
-| 017 | Original metadata unavailable; offline Arc de Triomphe substitute | Packaged original-ID request selected the substitute and registered a discovery; camera view still needs comparison with the recovered clue |
-| 025 | Original metadata unavailable; offline Lombard Street substitute | Packaged original-ID request selected the substitute and registered a discovery; blurred preview still requires a clue-aligned view check |
+| 017 | Original metadata unavailable; offline Arc de Triomphe substitute | Packaged fallback registered a discovery; separate north-facing render shows the arch in the direction of the recovered photo clue |
+| 025 | Original metadata unavailable; offline Lombard Street substitute | Packaged March 2011 fallback shows the brick switchback and marker in the same Cemu frame; tap registered |
 | 018 | Exact live metadata and tiles | Hidden after aiming at 16:00; visible and accepted a tap at 17:00 in the Cemu clock fixtures |
 | 023 | Exact live metadata and level-2 tiles | Exact panorama, visible marker and successful tap with steadier Cemu camera control |
 | 024 | Exact live metadata and tiles | Exact panorama, visible marker and successful tap on targeted retry |
@@ -1259,7 +1259,7 @@ does not verify tile delivery.
 | 010-04 | Exact live metadata and tiles | Exact panorama, visible marker and successful tap |
 | 011-01 | Exact live metadata and tiles | Marker accepted a tap and the longer retry displayed the recovered Traveler 011 destination |
 | 015-01 | Exact live metadata and tiles | Marker accepted a tap and the longer retry displayed the recovered Traveler 015 destination |
-| 008-01 | No usable original metadata in the live probe | Corrected Cemu run also received no usable panorama; exact-capture regression passed |
+| 008-01 | No usable original metadata in the live probe | Packaged original-ID request selected the S100 Chobe fallback and registered a tap in Cemu |
 
 Coordinate-only metadata requests within one metre of a recovered clue
 now try its exact panorama before nearby imagery. The regression test
@@ -1342,7 +1342,7 @@ the expected catalog entry at preparation and matching panorama IDs
 at arrival and marker update. Cemu rendered the adjusted marker at
 GamePad coordinates (690, 119) and accepted the tap. This verifies
 the candidate's functional placement in the isolated test. The
-original catalog and release archive do not yet use the substitute.
+first test preceded incorporation into the archive.
 
 The rebuilt USA validation archive now includes the reviewed Chobe
 fallback. In the Cemu archive test, startup requested the original
@@ -1455,3 +1455,8 @@ A subsequent Cemu launch used the rebuilt USA archive's catalog and
 scene assets directly, with only the camera fixture active. It
 displayed and registered Traveler 025. All 38 Lombard Street image
 files in the archive matched the verified candidate byte for byte.
+
+The rebuilt 025 update was deployed to the Wii U overlay. FTP
+comparison verified all 277 selected files and replaced the 41
+that differed. The console was at the Wii U Menu during deployment,
+so the in-title test and save/relaunch check remain open.
