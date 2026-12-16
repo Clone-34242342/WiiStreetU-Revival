@@ -442,8 +442,8 @@ def install_panorama_detail_settings(app):
 window.WSU_ORIGINAL.refiningPanorama=null;
 window.WSU_ORIGINAL.walkingDestination=
     tag===moveType.ARROW||tag===moveType.ARROW1||tag===moveType.ARROW2?panoId:null;
-if(window.WSU_ORIGINAL.walkingDestination)
-    if(_self.traceBalancePanorama)_self.traceBalancePanorama("walk-start",panoId,[level,Date.now()]);
+if(window.WSU_ORIGINAL.walkingDestination&&_self.traceBalancePanorama)
+    _self.traceBalancePanorama("walk-start",panoId,[level,Date.now()]);
 else if(tag!==moveType.REFRESH&&_self.traceBalancePanorama)
     _self.traceBalancePanorama("area-start",panoId,[level,Date.now()]);''')
     tiles_ready = b'_self.traceBalancePanorama("tiles-ready",tileList.panoId,[tileList.zoomLevel,tileList.tileCount]);'
@@ -603,10 +603,11 @@ _self._dispatchSuccessEvent(gm.models.SvModel.SUCCESS_NAME.QUALITY''')
               b'for(var i=0;i<listLength;i++){if(arrow.panoId===_self._cachedPanoList[i]){bFound=true;break}}'
               b'if(!bFound)traceBoardGate("wait-cache",arrow.panoId);\n'
               b'if(bFound&&_self._model.gotoFrontPanorama()){')
-    insert_once(view, anchor, b'var listLength=_self._cachedPanoList.length;\n'
-                b'if(_self._model.gotoFrontPanorama()){')
-    insert_once(view, b'else if(bFound){traceBoardGate("wait-renderer",arrow.panoId);}',
-                b'else{traceBoardGate("wait-renderer",arrow.panoId);}')
+    if anchor in view.read_bytes():
+        insert_once(view, anchor, b'var listLength=_self._cachedPanoList.length;\n'
+                    b'if(_self._model.gotoFrontPanorama()){')
+        insert_once(view, b'else if(bFound){traceBoardGate("wait-renderer",arrow.panoId);}',
+                    b'else{traceBoardGate("wait-renderer",arrow.panoId);}')
     model_wait = b'this.loadHiQualityPanorama=function(settingsChanged){'
     insert_once(model, model_wait, b'''this.isForwardPrefetchPending=function(){
     if(typeof warmRequestedTarget==="undefined"||!warmRequestedTarget||Date.now()>warmRequestedUntil)return false;
