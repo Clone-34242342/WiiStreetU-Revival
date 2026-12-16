@@ -1349,3 +1349,11 @@ then selected S100, displayed the replacement, and accepted a tap
 at GamePad coordinates (819, 125). The test selected the original
 entry at startup and aimed the camera. It did not override the
 packaged catalog or fallback selection.
+
+Six substitute Traveler cameras (002, 004, 006, 012, 017, 025) have
+isolated Cemu placement fixtures. Each preserves the original
+horizontal marker anchor by converting the recovered heading and
+distance into east/north offsets, then expressing that anchor from
+the substitute camera. The fixtures assume equal camera elevation.
+A successful tap confirms reachability at that pose. It does not
+establish that the replacement shows the landmark from the clue.
