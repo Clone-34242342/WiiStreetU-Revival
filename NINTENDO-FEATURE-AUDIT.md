@@ -1334,3 +1334,10 @@ Street View refresh. All 28 Traveler and eight fragment regression
 cases passed against the extracted catalog. The Chobe control
 confirmed one matching candidate in the catalog passed to the
 marker, while the substitute placement itself remains test-only.
+
+With the single-catalog hook, the Chobe substitute test reported
+the expected catalog entry at preparation and matching panorama IDs
+at arrival and marker update. Cemu rendered the adjusted marker at
+GamePad coordinates (690, 119) and accepted the tap. This verifies
+the candidate's functional placement in the isolated test. The
+original catalog and release archive do not yet use the substitute.
