@@ -1235,13 +1235,15 @@ does not verify tile delivery.
 | 014 | Offline recommendation | Exact panorama displayed; tap pending |
 | 015–016 | Offline recommendation | Exact panorama displayed; taps pending |
 | 019–020 | Offline recommendation | Exact panorama displayed; taps pending |
-| 021–022 | Offline recommendation | No panorama displayed before the batch deadline; needs a targeted retry |
+| 021 | Offline recommendation | No panorama displayed before the batch deadline; needs a targeted retry |
+| 022 | Offline recommendation | Exact panorama displayed; tap pending |
 | 026–028 | Offline recommendation | Full-title visit and tap pending |
 | 012 | No usable original metadata in the live probe | Startup metadata request returned no usable panorama |
 | 017 | No usable original metadata in the live probe | Startup metadata request returned no usable panorama |
 | 025 | No usable original metadata in the live probe | Full-title visit and tap pending |
 | 018 | Exact live metadata and tiles | Visible marker and successful tap at 17:00 in the Cemu clock fixture |
-| 023, 024 | Exact live metadata | Tile delivery, visit and tap pending |
+| 023 | Exact live metadata and level-2 tiles | Exact panorama displayed; tap pending |
+| 024 | Exact live metadata | Tile delivery, visit and tap pending |
 | 007-01 | Exact live metadata and eight level-2 tiles delivered through the Aroma transport | Full-title tap pending |
 | 010-01–010-04, 011-01, 015-01 | Exact live metadata | Tile delivery and full-title fragment taps pending for this archive |
 | 008-01 | No usable original metadata in the live probe | Exact-capture lookup regression passed; live fragment pending |
