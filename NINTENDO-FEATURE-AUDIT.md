@@ -1245,7 +1245,7 @@ does not verify tile delivery.
 | 012 | No usable original metadata in the live probe | Startup metadata request returned no usable panorama |
 | 017 | No usable original metadata in the live probe | Startup metadata request returned no usable panorama |
 | 025 | No usable original metadata in the live probe | Startup metadata request returned no usable panorama |
-| 018 | Exact live metadata and tiles | Visible marker and successful tap at 17:00 in the Cemu clock fixture |
+| 018 | Exact live metadata and tiles | Hidden after aiming at 16:00; visible and accepted a tap at 17:00 in the Cemu clock fixtures |
 | 023 | Exact live metadata and level-2 tiles | Exact panorama displayed; tap pending |
 | 024 | Exact live metadata | Exact panorama displayed; tap pending |
 | 007-01 | Exact live metadata and eight level-2 tiles delivered through the Aroma transport | Exact panorama, visible marker and successful tap in the corrected fixture |
