@@ -94,8 +94,23 @@ define(["knockout", "gm/views/ViewModelBase2", "gm/data/SaveData"], function (ko
             if (!row.isChecked() || view._totalScrollAmount > 16) return;
             view._dispatchSoundEvent2("decide");
             view._dispatchSoundEvent2("jump-map");
-            view._goToSv2({panoId: row.panoid, lat: row.lat, lng: row.lng,
-                yaw: row.yaw, name: "", scene: row.scene, se: null, zoom: null, maptype: null}, 20);
+            function go(panoId, latitude, longitude, yaw) {
+                view._goToSv2({panoId: panoId, lat: latitude, lng: longitude,
+                    yaw: yaw, name: "", scene: row.scene, se: null, zoom: null, maptype: null}, 20);
+            }
+            var lookup = window.WSU_ORIGINAL.meta;
+            if (!row.fallback || typeof lookup !== "function") {
+                go(row.panoid, row.lat, row.lng, row.yaw);
+                return;
+            }
+            lookup("?panoid=" + encodeURIComponent(row.panoid), function (result) {
+                if (!gamePadShown) return;
+                var location = result && result.Location;
+                if (location && location.panoId === row.fallback.panoid)
+                    go(location.panoId, location.lat, location.lng, row.fallback.yaw);
+                else
+                    go(row.panoid, row.lat, row.lng, row.yaw);
+            });
         };
         var catalog = null;
         var savedProgress = null;
@@ -125,7 +140,7 @@ define(["knockout", "gm/views/ViewModelBase2", "gm/data/SaveData"], function (ko
                         hintSatelliteMapUrl: ko.observable(),
                         hintMapPoint: record.hintmap ? point.map(Number) : null,
                         panoid: record.panoid, lat: Number(point[0]), lng: Number(point[1]),
-                        yaw: Number(record.yaw), scene: Number(record.scene || 0)
+                        yaw: Number(record.yaw), fallback: record.fallback, scene: Number(record.scene || 0)
                     };
                 });
                 view.data.data(entries);
