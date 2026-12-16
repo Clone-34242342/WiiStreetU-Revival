@@ -320,3 +320,15 @@ for (const walking of [false, true]) {
  e.complete(e.active()[0],null);
  assert.equal(e.active()[0].key,'coords/1.000000/2.000000');
 }
+{
+ const e=environment(undefined,{
+  nearby:{original:'nearby',lat:1,lng:2,scene:{Location:{panoId:'nearby'}}}
+ });
+ e.window.WSU_RECORDS_CATALOG={records:[{panoid:'missing',latlng:'1,2'}]};
+ let arrival;
+ e.window.WSU_ORIGINAL.meta('?ll=1,2',value=>arrival=value);
+ assert.equal(e.active()[0].key,'id/missing');
+ e.complete(e.active()[0],null);
+ assert.equal(arrival.Location.panoId,'nearby');
+ assert.equal(e.jobs.size,1);
+}

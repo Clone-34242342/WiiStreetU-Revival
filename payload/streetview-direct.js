@@ -608,6 +608,7 @@
         var encounters = records && global.WSU_ORIGINAL.originalMenus === false ?
             (records.records || []).concat(records.fragments || []) : [];
         var coordinateMatch = !id && encounterNear(encounters, lat, lng);
+        var nearby = coordinateMatch && (reefScene("", lat, lng) || cachedRecommendation("", lat, lng));
         var walking = id && id === global.WSU_ORIGINAL.walkingDestination;
         if (coordinateMatch) id = coordinateMatch.panoid;
         var local = reefScene(id, lat, lng) || cachedRecommendation(id, lat, lng);
@@ -621,6 +622,7 @@
             } else {
                 metadataById(id, function (value) {
                     if (value && value.Location.panoId === id) callback(value);
+                    else if (nearby) callback(JSON.parse(JSON.stringify(nearby)));
                     else if (walking || coordinateMatch) metadataAt(lat, lng, radius, callback);
                     else callback(null);
                 });
