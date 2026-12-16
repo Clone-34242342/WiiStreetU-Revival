@@ -1374,3 +1374,24 @@ each original catalog ID and placement. The archive regression
 exercises original and alternate projections and tap behavior.
 Full-title Cemu runs started with the original panorama IDs and
 registered discoveries for all six packaged Traveler substitutes.
+
+The 102 retained Cemu WebKit database files are byte-identical to the
+seeded database. The bulk encounter harness terminates the emulator
+process group with SIGTERM after observing a tap, so those copies
+cannot establish normal-exit persistence. The separate close and
+relaunch observation remains the relevant failure. The Wii U FTP
+endpoint was unreachable on the follow-up read.
+
+A separate live Cemu probe registered Traveler 002 and sampled the
+WebKit save immediately and after 5, 20 and 50 seconds of gameplay.
+The database fingerprint stayed equal to the seed throughout.
+
+The North American hardware Records overlay was staged over FTP.
+All 277 selected files were verified against the local archive,
+including the seven fallback scene tile sets. The save snapshot
+was unavailable through the FTP server's current-title save mount.
+
+On the post-power-on FTP check, the active save mount exposed
+`BaristaAccountSaveFile.dat` and the content mount exposed Wii U Menu
+region folders. This mount does not expose Wii Street U's WebKit save.
+A database read after launching Wii Street U is still needed.
