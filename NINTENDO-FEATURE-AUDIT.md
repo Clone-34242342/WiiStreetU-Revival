@@ -1255,7 +1255,7 @@ does not verify tile delivery.
 | 010-02 | Exact live metadata and tiles | Exact panorama, visible marker and successful tap |
 | 010-03 | Exact live metadata and tiles | Exact panorama, visible marker and successful tap |
 | 010-04 | Exact live metadata and tiles | Exact panorama, visible marker and successful tap |
-| 011-01 | Exact live metadata and tiles | Marker accepted a tap and requested the recovered Traveler 011 destination |
+| 011-01 | Exact live metadata and tiles | Marker accepted a tap and the longer retry displayed the recovered Traveler 011 destination |
 | 015-01 | Exact live metadata and tiles | Marker accepted a tap and requested the recovered Traveler 015 destination |
 | 008-01 | No usable original metadata in the live probe | Corrected Cemu run also received no usable panorama; exact-capture regression passed |
 
@@ -1296,3 +1296,9 @@ database returned completed Records entries 003 and 005. This proves
 the hardware wrote the discoveries to disk. The console restart itself
 still needs confirmation before the database read can serve as a
 post-reboot observation.
+
+The offline S100 replacement for fragment 008-01 is 5.54 m from
+the recovered fragment camera and is keyed to its original ID.
+Traveler 008's own offline camera is 84.70 m away. S100 is the
+closer placement candidate, but the fragment must be checked against
+that image before enabling a substitute encounter.
