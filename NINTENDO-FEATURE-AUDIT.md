@@ -1366,3 +1366,11 @@ Bangkok storefront, while 025 has a substantial blur near the middle
 of the view. The previews for 002, 012 and 017 show the local street
 or approach. These are cached preview headings. The clue-aligned
 GamePad views and actual marker placement still need separate checks.
+
+The current local USA archive contains all six Traveler fallbacks and
+the Chobe fragment fallback. Each resolves to one packaged scene,
+with eight level-2 and 28 level-3 JPEG tiles. The builder preserves
+each original catalog ID and placement. The archive regression
+exercises original and alternate projections and tap behavior.
+The five additions after Times Square are queued for a full-title
+test that starts with the original panorama ID.
