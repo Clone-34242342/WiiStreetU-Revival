@@ -38,6 +38,7 @@ define(["knockout", "gm/views/ViewModelBase2", "gm/data/SaveData"], function (ko
         var center = {lat: 41.5, lng: -73.98497};
         var map = null;
         var gamePadShown = false;
+        var visitRevision = 0;
         function acknowledgeDiscovery() {
             if (gamePadShown && catalog)
                 window.WSU_RECORDS.acknowledge(SaveData.getInstance());
@@ -73,10 +74,14 @@ define(["knockout", "gm/views/ViewModelBase2", "gm/data/SaveData"], function (ko
             }
         };
         this._onHide = function (display) {
-            if (display === "gp") gamePadShown = false;
+            if (display === "gp") {
+                gamePadShown = false;
+                visitRevision++;
+            }
         };
         this._onDestroy = function () {
             gamePadShown = false;
+            visitRevision++;
             if (map && map.dispose) map.dispose();
             map = null;
         };
@@ -92,6 +97,7 @@ define(["knockout", "gm/views/ViewModelBase2", "gm/data/SaveData"], function (ko
         };
         this.onClickItem = function (row) {
             if (!row.isChecked() || view._totalScrollAmount > 16) return;
+            var revision = ++visitRevision;
             view._dispatchSoundEvent2("decide");
             view._dispatchSoundEvent2("jump-map");
             function go(panoId, latitude, longitude, yaw) {
@@ -104,7 +110,7 @@ define(["knockout", "gm/views/ViewModelBase2", "gm/data/SaveData"], function (ko
                 return;
             }
             lookup("?panoid=" + encodeURIComponent(row.panoid), function (result) {
-                if (!gamePadShown) return;
+                if (!gamePadShown || revision !== visitRevision) return;
                 var location = result && result.Location;
                 if (location && location.panoId === row.fallback.panoid)
                     go(location.panoId, location.lat, location.lng, row.fallback.yaw);
