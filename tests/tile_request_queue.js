@@ -283,3 +283,19 @@ console.log('PASS: tile queue, deadlines, cancellation, poll backoff, metadata r
  assert.equal(arrival.Location.panoId,'fragment-capture');
  console.log('PASS: Records fragment arrival prefers the exact panorama over a cached substitute');
 }
+
+for (const walking of [false, true]) {
+ const e=environment();
+ e.window.WSU_RECORDS_CATALOG={records:[{panoid:'missing-traveler'}],fragments:[]};
+ if(walking)e.window.WSU_ORIGINAL.walkingDestination='missing-traveler';
+ let arrival='pending';
+ e.window.WSU_ORIGINAL.meta('?panoid=missing-traveler&ll=1,2', result=>arrival=result);
+ e.complete(e.active()[0],null);
+ if(walking){
+  assert.equal(arrival,'pending');
+  assert.equal(e.active()[0].key,'coords/1.000000/2.000000');
+ }else{
+  assert.equal(arrival,null);
+  assert.equal(e.jobs.size,1);
+ }
+}

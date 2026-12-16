@@ -592,6 +592,7 @@
             (records.records || []).concat(records.fragments || []).some(function (row) {
                 return row.panoid === id;
             });
+        var walking = id && id === global.WSU_ORIGINAL.walkingDestination;
         if (encounter && (!local || local.Location.panoId !== id)) {
             // The recovered marker is anchored to this capture's camera position.
             // A historical substitute at the same coordinates cannot trigger it.
@@ -600,7 +601,9 @@
                 setTimeout(function () { callback(JSON.parse(JSON.stringify(exact))); }, 0);
             } else {
                 metadataById(id, function (value) {
-                    callback(value && value.Location.panoId === id ? value : null);
+                    if (value && value.Location.panoId === id) callback(value);
+                    else if (walking) metadataAt(lat, lng, radius, callback);
+                    else callback(null);
                 });
             }
             return;
@@ -610,7 +613,7 @@
             return;
         }
         // Preserve the links of the visible panorama when walking.
-        if (id && id === global.WSU_ORIGINAL.walkingDestination) {
+        if (walking) {
             metadataById(id, function (value) {
                 if (value && value.Location.panoId === id) callback(value);
                 else metadataAt(lat, lng, radius, callback);

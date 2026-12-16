@@ -1181,3 +1181,15 @@ or request the original ID directly. The metadata regression reproduces
 the alias collision and verifies the exact destination. If the original
 capture is unavailable, the lookup reports failure. That case still
 needs a verified imagery replacement.
+
+The draft USA archive's offline reef data supplies Traveler 001 in
+addition to the 18 exact IDs in its recommendation cache. Of the
+remaining nine Travelers, a live metadata probe returned the exact ID
+for 018, 023, and 024. It returned no usable original metadata for
+002, 004, 006, 012, 017, and 025. Seven fragment IDs returned exact
+metadata. Fragment 008-01 had no usable exact metadata in this probe.
+The tile endpoint returned HTTP 403 for all 17 probes, so live imagery
+availability is still unresolved. The original-ID lookup also retains
+the existing coordinate fallback for ordinary walking, covered by the
+metadata regression. An explicit encounter request still requires the
+correct capture.
