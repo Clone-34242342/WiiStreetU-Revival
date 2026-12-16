@@ -299,3 +299,24 @@ for (const walking of [false, true]) {
   assert.equal(e.jobs.size,1);
  }
 }
+
+{
+ const e=environment(undefined,{
+  wrong:{original:'wrong',lat:1,lng:2,scene:{Location:{panoId:'wrong'}}},
+  traveler:{original:'exact',lat:1.0000001,lng:2,scene:{Location:{panoId:'exact'}}}
+ });
+ e.window.WSU_RECORDS_CATALOG={records:[{panoid:'exact',latlng:'1.0000001, 2'}]};
+ let arrival;
+ e.window.WSU_ORIGINAL.meta('?ll=1,2',value=>arrival=value);
+ e.advance(0);
+ assert.equal(arrival.Location.panoId,'exact');
+ assert.equal(e.jobs.size,0);
+}
+{
+ const e=environment();
+ e.window.WSU_RECORDS_CATALOG={records:[{panoid:'missing',latlng:'1, 2'}]};
+ e.window.WSU_ORIGINAL.meta('?ll=1,2',()=>{});
+ assert.equal(e.active()[0].key,'id/missing');
+ e.complete(e.active()[0],null);
+ assert.equal(e.active()[0].key,'coords/1.000000/2.000000');
+}

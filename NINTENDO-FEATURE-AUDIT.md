@@ -1236,7 +1236,13 @@ does not verify tile delivery.
 | 015–016, 019–022, 026–028 | Offline recommendation | Full-title visit and tap pending |
 | 012 | No usable original metadata in the live probe | Startup metadata request returned no usable panorama |
 | 017, 025 | No usable original metadata in the live probe | Full-title visit and tap pending |
-| 018, 023, 024 | Exact live metadata | Tile delivery, visit and tap pending |
+| 018 | Exact live metadata and tiles | Visible marker and successful tap at 17:00 in the Cemu clock fixture |
+| 023, 024 | Exact live metadata | Tile delivery, visit and tap pending |
 | 007-01 | Exact live metadata and eight level-2 tiles delivered through the Aroma transport | Full-title tap pending |
 | 010-01–010-04, 011-01, 015-01 | Exact live metadata | Tile delivery and full-title fragment taps pending for this archive |
 | 008-01 | No usable original metadata in the live probe | Exact-capture lookup regression passed; live fragment pending |
+
+Coordinate-only metadata requests within one metre of a recovered clue
+now try its exact panorama before nearby imagery. The regression test
+covers a closer unrelated recommendation and the normal coordinate
+fallback when the original is unavailable.

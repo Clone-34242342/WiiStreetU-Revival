@@ -580,19 +580,38 @@
         });
     }
 
+    function encounterNear(records, lat, lng) {
+        var nearest = null;
+        var limit = 1; // Square metres. Accept rounded clue coordinates.
+        var scale = 111195 * Math.cos(lat * Math.PI / 180);
+        records.forEach(function (record) {
+            var point = (record.latlng || "").split(",");
+            if (point.length !== 2) return;
+            var dy = (Number(point[0]) - lat) * 111195;
+            var dx = wrapLongitude(Number(point[1]) - lng) * scale;
+            var distance = dx * dx + dy * dy;
+            if (distance < limit) {
+                nearest = record;
+                limit = distance;
+            }
+        });
+        return nearest;
+    }
+
     global.WSU_ORIGINAL.meta = function (url, callback) {
         var id = parameter(url, "panoid");
         var point = parameter(url, "ll").split(",");
         var lat = point.length === 2 ? Number(point[0]) : NaN;
         var lng = point.length === 2 ? Number(point[1]) : NaN;
         var radius = Math.round(Number(parameter(url, "radius"))) || 150;
-        var local = reefScene(id, lat, lng) || cachedRecommendation(id, lat, lng);
         var records = global.WSU_RECORDS_CATALOG;
-        var encounter = id && records && !global.WSU_ORIGINAL.originalMenus &&
-            (records.records || []).concat(records.fragments || []).some(function (row) {
-                return row.panoid === id;
-            });
+        var encounters = records && global.WSU_ORIGINAL.originalMenus === false ?
+            (records.records || []).concat(records.fragments || []) : [];
+        var coordinateMatch = !id && encounterNear(encounters, lat, lng);
         var walking = id && id === global.WSU_ORIGINAL.walkingDestination;
+        if (coordinateMatch) id = coordinateMatch.panoid;
+        var local = reefScene(id, lat, lng) || cachedRecommendation(id, lat, lng);
+        var encounter = id && encounters.some(function (row) { return row.panoid === id; });
         if (encounter && (!local || local.Location.panoId !== id)) {
             // The recovered marker is anchored to this capture's camera position.
             // A historical substitute at the same coordinates cannot trigger it.
@@ -602,7 +621,7 @@
             } else {
                 metadataById(id, function (value) {
                     if (value && value.Location.panoId === id) callback(value);
-                    else if (walking) metadataAt(lat, lng, radius, callback);
+                    else if (walking || coordinateMatch) metadataAt(lat, lng, radius, callback);
                     else callback(null);
                 });
             }
