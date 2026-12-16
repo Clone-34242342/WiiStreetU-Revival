@@ -1324,3 +1324,13 @@ The Chobe retest with the packaged lookup confirmed that the display
 event reported the S100 ID and the active global catalog contained
 the matching replacement fragment. The marker update and tap remain
 separate checks.
+
+Packaged overlay validation found an older Street View hook loading
+a second Records catalog through JSON. The current builder uses
+the catalog already loaded by the page for both panorama lookup
+and encounter display. The rebuilt local USA ZIP was checked for
+that hook and for restoration of the panorama ID on a successful
+Street View refresh. All 28 Traveler and eight fragment regression
+cases passed against the extracted catalog. The Chobe control
+confirmed one matching candidate in the catalog passed to the
+marker, while the substitute placement itself remains test-only.
