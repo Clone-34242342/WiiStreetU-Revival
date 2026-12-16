@@ -1357,3 +1357,10 @@ distance into east/north offsets, then expressing that anchor from
 the substitute camera. The fixtures assume equal camera elevation.
 A successful tap confirms reachability at that pose. It does not
 establish that the replacement shows the landmark from the clue.
+
+A visual pass over the six archived candidate previews confirms that
+004 has a recognizable Times Square view. The 006 preview shows a
+Bangkok storefront, while 025 has a substantial blur near the middle
+of the view. The previews for 002, 012 and 017 show the local street
+or approach. These are cached preview headings. The clue-aligned
+GamePad views and actual marker placement still need separate checks.
