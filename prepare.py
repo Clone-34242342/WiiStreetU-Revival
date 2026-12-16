@@ -77,6 +77,32 @@ def patched_files(stock_app):
     return patched
 
 
+# Reprojected markers for the corresponding archived offline cameras.
+RECORDS_FALLBACKS = {
+    ("002", "ps__iUZkt-CiEgLmS_5gag"): {
+        "panoid": "xWGAfuKTXJXCiUc7076wZg", "yaw": 355.480685, "len": 40.270849,
+    },
+    ("004", "uSqz_qIhiqNQ8CjmNiT-tQ"): {
+        "panoid": "q4u43g5DOOy9iu8twF8o_w", "yaw": 313.586822, "len": 28.077118,
+    },
+    ("006", "p8ZYvS3oM6ZQuc9KVLCguA"): {
+        "panoid": "MuULqenns-THAztD9vcrjQ", "yaw": 124.729603, "len": 75.454993,
+    },
+    ("012", "tA7NBJS1zk_BlVNnJgD5rA"): {
+        "panoid": "VxgoiFqfFC5l_VJNax4SFw", "yaw": 210.327541, "len": 501.175966,
+    },
+    ("017", "uM_pOL2sBP1zznn0iSSjTA"): {
+        "panoid": "3SmsEx3f5vCCNXni0FXQQQ", "yaw": 174.534250, "len": 27.888668,
+    },
+    ("025", "nKd-f76UIuwPj7XDP9O8lQ"): {
+        "panoid": "MP-3AbAu_P4zoHdxqFwrJg", "yaw": 123.465176, "len": 51.739662,
+    },
+    ("008-01", "K8rEpk_amxn5LK1k6XfPUw"): {
+        "panoid": "-fmztzkfLqI9IXeJYp16Cg", "yaw": 145.660236, "len": 47.235309,
+    },
+}
+
+
 def recovered_records_catalog(data):
     def label(section, key, fallback):
         return data.get(section, {}).get(key, {}).get("US_English", {}).get("text", fallback)
@@ -98,18 +124,12 @@ def recovered_records_catalog(data):
             }
             for locale in ("US_French", "US_Spanish")
         }
-        if entry["id"] == "004" and entry["panoid"] == "uSqz_qIhiqNQ8CjmNiT-tQ":
-            entry["fallback"] = {
-                "panoid": "q4u43g5DOOy9iu8twF8o_w", "yaw": 313.586822, "len": 28.077118,
-            }
         records.append(entry)
     fragments = [dict(record) for record in data["nazo_obj"] if str(record.get("flag")) != "1"]
-    for fragment in fragments:
-        if fragment["id"] == "008-01" and fragment["panoid"] == "K8rEpk_amxn5LK1k6XfPUw":
-            # Preserve the recovered world anchor from the nearby archived camera.
-            fragment["fallback"] = {
-                "panoid": "-fmztzkfLqI9IXeJYp16Cg", "yaw": 145.660236, "len": 47.235309,
-            }
+    for entry in records + fragments:
+        fallback = RECORDS_FALLBACKS.get((entry["id"], entry["panoid"]))
+        if fallback is not None:
+            entry["fallback"] = dict(fallback)
     label_ids = ("300", "400", "700", "712", "713")
     return {
         "records": records,
