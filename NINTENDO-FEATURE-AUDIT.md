@@ -1240,7 +1240,7 @@ does not verify tile delivery.
 | 026–028 | Offline recommendation | Full-title visit and tap pending |
 | 012 | No usable original metadata in the live probe | Startup metadata request returned no usable panorama |
 | 017 | No usable original metadata in the live probe | Startup metadata request returned no usable panorama |
-| 025 | No usable original metadata in the live probe | Full-title visit and tap pending |
+| 025 | No usable original metadata in the live probe | Startup metadata request returned no usable panorama |
 | 018 | Exact live metadata and tiles | Visible marker and successful tap at 17:00 in the Cemu clock fixture |
 | 023 | Exact live metadata and level-2 tiles | Exact panorama displayed; tap pending |
 | 024 | Exact live metadata | Exact panorama displayed; tap pending |
