@@ -1227,7 +1227,7 @@ does not verify tile delivery.
 | IDs | Exact imagery evidence | Cemu encounter evidence |
 | --- | --- | --- |
 | 001 | Offline reef | Exact panorama, visible marker and successful tap on the stable-coordinate retry |
-| 002 | No usable original metadata in the live probe | Original startup did not display a panorama; the substitute accepted a tap on the steadier camera retry |
+| 002 | No usable original metadata in the live probe | Packaged original-ID request selected the substitute and registered a discovery on the steadier camera retry |
 | 004 | Offline Times Square substitute | Packaged original-ID request selected the substitute and registered a discovery in Cemu |
 | 006 | Offline Bangkok substitute | Packaged original-ID request selected the substitute and registered a discovery; clue-aligned visual verification remains open |
 | 003 | Offline recommendation | Exact panorama, visible marker and successful tap |
@@ -1247,8 +1247,8 @@ does not verify tile delivery.
 | 027 | Offline recommendation | Exact panorama, visible marker and successful tap on targeted retry |
 | 028 | Offline recommendation | Exact panorama, visible marker and successful tap |
 | 012 | Original metadata unavailable; offline Cape Agulhas substitute rendered | Packaged original-ID request selected the substitute and registered a discovery in Cemu |
-| 017 | Original metadata unavailable; offline Arc de Triomphe substitute | Adjusted marker accepted a tap in Cemu; the camera view still needs comparison with the recovered clue |
-| 025 | Original metadata unavailable; offline Lombard Street substitute | Adjusted marker accepted a tap in Cemu; blurred preview still requires a clue-aligned view check |
+| 017 | Original metadata unavailable; offline Arc de Triomphe substitute | Packaged original-ID request selected the substitute and registered a discovery; camera view still needs comparison with the recovered clue |
+| 025 | Original metadata unavailable; offline Lombard Street substitute | Packaged original-ID request selected the substitute and registered a discovery; blurred preview still requires a clue-aligned view check |
 | 018 | Exact live metadata and tiles | Hidden after aiming at 16:00; visible and accepted a tap at 17:00 in the Cemu clock fixtures |
 | 023 | Exact live metadata and level-2 tiles | Exact panorama, visible marker and successful tap with steadier Cemu camera control |
 | 024 | Exact live metadata and tiles | Exact panorama, visible marker and successful tap on targeted retry |
@@ -1372,5 +1372,5 @@ the Chobe fragment fallback. Each resolves to one packaged scene,
 with eight level-2 and 28 level-3 JPEG tiles. The builder preserves
 each original catalog ID and placement. The archive regression
 exercises original and alternate projections and tap behavior.
-The five additions after Times Square are queued for a full-title
-test that starts with the original panorama ID.
+Full-title Cemu runs started with the original panorama IDs and
+registered discoveries for all six packaged Traveler substitutes.
