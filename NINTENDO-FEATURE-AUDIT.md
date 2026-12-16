@@ -1237,7 +1237,8 @@ does not verify tile delivery.
 | 019–020 | Offline recommendation | Exact panorama displayed; taps pending |
 | 021 | Offline recommendation | No panorama displayed before the batch deadline; needs a targeted retry |
 | 022 | Offline recommendation | Exact panorama displayed; tap pending |
-| 026–028 | Offline recommendation | Full-title visit and tap pending |
+| 026 | Offline recommendation | Exact panorama displayed; tap pending |
+| 027–028 | Offline recommendation | Full-title visit and tap pending |
 | 012 | No usable original metadata in the live probe | Startup metadata request returned no usable panorama |
 | 017 | No usable original metadata in the live probe | Startup metadata request returned no usable panorama |
 | 025 | No usable original metadata in the live probe | Startup metadata request returned no usable panorama |
@@ -1264,3 +1265,12 @@ The owner reported a successful Traveler discovery on the updated
 physical Wii U overlay. The restart outcome remains unconfirmed. FTP
 can see the title save path, but the live WebKit database returns
 450 (busy) when read.
+
+The local USA data includes period substitutes for all six Travelers
+whose original metadata failed. Distances from the recovered placement
+are 1.10 m (002), 7.82 m (004), 101.99 m (006), 5.44 m (012),
+12.11 m (017), and 40.41 m (025). These are different camera positions.
+They are candidates for landmark and placement verification before
+any can be used as a discoverable encounter. The existing 017
+preview fallback alone establishes neither the original camera
+position nor a valid discovery placement.
