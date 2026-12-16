@@ -256,6 +256,24 @@ if (process.argv.length === 4) {
             assert.ok(point && Math.abs(point.x - 427) < 0.001 && Math.abs(point.y - 240) < 0.001, entry.id);
             assert.equal(records.visibleEncounter(entry, "__unrelated__", camera, 30, 854, 480), null, entry.id);
             assert.ok(entry.icon && existsSync(join(app, entry.icon)), entry.id + " sprite");
+            if (entry.fallback) {
+                const fallback = entry.fallback;
+                const fallbackCamera = {
+                    yaw: -Number(fallback.yaw) / 360,
+                    pitch: Math.atan2(Number(entry.posY), Number(fallback.len)) / (2 * Math.PI),
+                    roll: 0
+                };
+                const adjusted = records.visibleEncounter(entry, fallback.panoid, fallbackCamera, 30, 854, 480);
+                assert.ok(adjusted && Math.abs(adjusted.x - 427) < 0.001 &&
+                    Math.abs(adjusted.y - 240) < 0.001, entry.id + " fallback projection");
+                records.prepare(prepared, disk);
+                records.panorama(fallback.panoid);
+                view._model.getLookAt = () => fallbackCamera;
+                view._model.getFov = () => 30;
+                assert.equal(records.touch(427, 240, disk, view), true, entry.id + " fallback tap");
+                assert.equal(records.touch(427, 240, disk, view), false, entry.id + " repeated fallback tap");
+            }
+
             view._model.getLookAt = () => camera;
             view._model.getFov = () => 30;
             records.prepare(prepared, disk);
