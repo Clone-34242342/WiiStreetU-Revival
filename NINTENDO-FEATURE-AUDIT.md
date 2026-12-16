@@ -1341,3 +1341,11 @@ at arrival and marker update. Cemu rendered the adjusted marker at
 GamePad coordinates (690, 119) and accepted the tap. This verifies
 the candidate's functional placement in the isolated test. The
 original catalog and release archive do not yet use the substitute.
+
+The rebuilt USA validation archive now includes the reviewed Chobe
+fallback. In the Cemu archive test, startup requested the original
+008-01 ID, which returned no usable metadata. The packaged lookup
+then selected S100, displayed the replacement, and accepted a tap
+at GamePad coordinates (819, 125). The test selected the original
+entry at startup and aimed the camera. It did not override the
+packaged catalog or fallback selection.
