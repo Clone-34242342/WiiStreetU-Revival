@@ -1233,10 +1233,10 @@ does not verify tile delivery.
 | 003 | Offline recommendation | Exact panorama, visible marker and successful tap |
 | 005 | Offline recommendation | Exact panorama, visible marker and successful tap; relaunch lost the discovery |
 | 007 | Offline recommendation | Exact panorama, visible marker and successful tap on targeted retry |
-| 009 | Offline recommendation | Exact panorama displayed; tap pending |
+| 009 | Offline recommendation | Exact panorama, visible marker and successful tap with steadier Cemu camera control |
 | 010 | Offline recommendation | Exact panorama, visible marker and successful tap on targeted retry |
 | 008, 011, 013 | Offline recommendation | Exact panorama, visible marker and successful tap |
-| 014 | Offline recommendation | Exact panorama displayed; tap pending |
+| 014 | Offline recommendation | Exact panorama, visible marker and successful tap with steadier Cemu camera control |
 | 015 | Offline recommendation | Exact panorama, visible marker and successful tap on targeted retry |
 | 016 | Offline recommendation | Exact panorama displayed; tap pending |
 | 019 | Offline recommendation | Exact panorama, visible marker and successful tap on targeted retry |
