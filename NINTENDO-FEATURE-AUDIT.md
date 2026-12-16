@@ -1249,7 +1249,7 @@ does not verify tile delivery.
 | 025 | No usable original metadata in the live probe | Startup metadata request returned no usable panorama |
 | 018 | Exact live metadata and tiles | Hidden after aiming at 16:00; visible and accepted a tap at 17:00 in the Cemu clock fixtures |
 | 023 | Exact live metadata and level-2 tiles | Exact panorama displayed; tap pending |
-| 024 | Exact live metadata | Exact panorama displayed; tap pending |
+| 024 | Exact live metadata and tiles | Exact panorama, visible marker and successful tap on targeted retry |
 | 007-01 | Exact live metadata and eight level-2 tiles delivered through the Aroma transport | Exact panorama, visible marker and successful tap in the corrected fixture |
 | 010-01 | Exact live metadata and tiles | Marker accepted a tap, then Cemu displayed the linked Traveler 010 panorama |
 | 010-02 | Exact live metadata and tiles | Exact panorama, visible marker and successful tap |
@@ -1314,3 +1314,8 @@ a visible marker or accepted tap before the deadline. The follow-up
 also rendered S100. Its marker diagnostics are separate from the
 panorama-render event, so a successful render alone does not verify
 the proposed replacement placement.
+
+The Chobe diagnostic reported an available fragment sprite but no
+panorama ID match in the Records update loop. The next control uses
+the packaged lookup and logs the ID match both at panorama display
+and in Records, so it can distinguish a lookup from a handoff issue.
