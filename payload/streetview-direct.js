@@ -587,6 +587,24 @@
         var lng = point.length === 2 ? Number(point[1]) : NaN;
         var radius = Math.round(Number(parameter(url, "radius"))) || 150;
         var local = reefScene(id, lat, lng) || cachedRecommendation(id, lat, lng);
+        var records = global.WSU_RECORDS_CATALOG;
+        var encounter = id && records && !global.WSU_ORIGINAL.originalMenus &&
+            (records.records || []).concat(records.fragments || []).some(function (row) {
+                return row.panoid === id;
+            });
+        if (encounter && (!local || local.Location.panoId !== id)) {
+            // The recovered marker is anchored to this capture's camera position.
+            // A historical substitute at the same coordinates cannot trigger it.
+            var exact = localMetadata[id];
+            if (exact && exact.Location.panoId === id) {
+                setTimeout(function () { callback(JSON.parse(JSON.stringify(exact))); }, 0);
+            } else {
+                metadataById(id, function (value) {
+                    callback(value && value.Location.panoId === id ? value : null);
+                });
+            }
+            return;
+        }
         if (local) {
             setTimeout(function () { callback(JSON.parse(JSON.stringify(local))); }, 0);
             return;

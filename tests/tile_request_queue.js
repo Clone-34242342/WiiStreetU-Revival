@@ -266,3 +266,20 @@ console.log('PASS: tile queue, deadlines, cancellation, poll backoff, metadata r
  assert.equal(e.jobs.size,1);
  console.log('PASS: walking resolves the linked panorama directly');
 }
+
+{
+ const e=environment(undefined, {
+   S100:{original:'fragment-capture',lat:1,lng:2,scene:{Location:{panoId:'unrelated-capture'}}}
+ });
+ e.window.WSU_ORIGINAL.originalMenus=false;
+ e.window.WSU_RECORDS_CATALOG={records:[],fragments:[{panoid:'fragment-capture'}]};
+ let arrival;
+ e.window.WSU_ORIGINAL.meta('?panoid=fragment-capture&ll=1,2', result=>arrival=result);
+ const request=e.active()[0];
+ assert.equal(request.key,'id/fragment-capture');
+ const pano=[[1],[null,'fragment-capture'],[null,null,null,[[[[6656,13312]]],[512,512]]],
+   null,null,[[null,[[null,null,1,2]]]]];
+ e.complete(request,Buffer.from(JSON.stringify([null,[pano]])).toString('base64'));
+ assert.equal(arrival.Location.panoId,'fragment-capture');
+ console.log('PASS: Records fragment arrival prefers the exact panorama over a cached substitute');
+}

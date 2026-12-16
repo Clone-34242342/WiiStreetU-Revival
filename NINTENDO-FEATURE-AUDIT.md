@@ -1166,3 +1166,18 @@ Run `node tests/records_persistence.js /path/to/recovered/data.json /path/to/pre
 to repeat the checks. This test uses a supplied panorama ID and camera pose.
 Live clue navigation, imagery availability, and save persistence after a
 physical restart require separate checks.
+
+The local Cemu recommendation cache contains exact panorama IDs for
+Travelers 003, 005, 007–011, 013–016, 019–022, and 026–028. This is a
+recommendation-cache inventory. Other imagery sources still need to be
+checked for the remaining entries.
+
+Fragment 008-01's panorama ID matched an older recommendation alias
+that resolved to a different image. Since discovery compares the
+loaded panorama ID with the recovered catalog ID, that shortcut could
+land near the clue without showing the fragment. Exact Records and
+fragment requests in restored menu mode now use matching local metadata
+or request the original ID directly. The metadata regression reproduces
+the alias collision and verifies the exact destination. If the original
+capture is unavailable, the lookup reports failure. That case still
+needs a verified imagery replacement.
