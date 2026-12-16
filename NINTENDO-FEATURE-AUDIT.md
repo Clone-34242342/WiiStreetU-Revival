@@ -1249,7 +1249,8 @@ does not verify tile delivery.
 | 024 | Exact live metadata | Exact panorama displayed; tap pending |
 | 007-01 | Exact live metadata and eight level-2 tiles delivered through the Aroma transport | Exact panorama, visible marker and successful tap in the corrected fixture |
 | 010-01 | Exact live metadata and tiles | Marker accepted a tap, then Cemu displayed the linked Traveler 010 panorama |
-| 010-02–010-04, 011-01, 015-01 | Exact live metadata | Tile delivery and full-title fragment taps pending for this archive |
+| 010-02 | Exact live metadata and tiles | Exact panorama, visible marker and successful tap |
+| 010-03–010-04, 011-01, 015-01 | Exact live metadata | Tile delivery and full-title fragment taps pending for this archive |
 | 008-01 | No usable original metadata in the live probe | Corrected Cemu run also received no usable panorama; exact-capture regression passed |
 
 Coordinate-only metadata requests within one metre of a recovered clue
