@@ -1460,3 +1460,24 @@ The rebuilt 025 update was deployed to the Wii U overlay. FTP
 comparison verified all 277 selected files and replaced the 41
 that differed. The console was at the Wii U Menu during deployment,
 so the in-title test and save/relaunch check remain open.
+
+Host syscall tracing of the isolated Cemu 002 run confirmed that the
+WebKit database opens successfully with read/write access. The trace
+showed journal reads returning ENOENT, with no journal creation,
+replacement rename, or database fingerprint change during the 50
+seconds following registration. A misdirected or read-only save
+mount is therefore unsupported by this run.
+
+With guest coreinit filesystem logging enabled, the 002 fixture
+opened the correct database in `r+` mode and read all 3,072 bytes.
+After the recorded successful tap, the trace showed no guest
+FSWriteFile or FSFlush call. The host database stayed unchanged.
+This places the observed failure before a guest filesystem write;
+it does not establish that SQLite requested a journal creation.
+
+A Cemu control wrote a separate key directly with
+`localStorage.setItem` immediately after discovering 002. Both the
+control key and the Records flag were readable from WebKit in the
+same session. Neither reached disk during the 10-second observation,
+and guest filesystem logging showed no write. The behavior therefore
+also affects ordinary local-storage writes outside Records.
