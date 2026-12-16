@@ -14,7 +14,16 @@ function observable(value) {
 
 const requests = [];
 const trips = [];
-const window = { WSU_ORIGINAL: { meta(query, callback) { requests.push({ query, callback }); } } };
+const previews = [];
+const catalog = { records: [
+    { num: 17, latlng: "48.872278, 2.29528", hintid: "4", panoid: "photo", t1yaw: "0", t1pitch: "5" },
+    { num: 25, latlng: "37.801934,-122.418669", hintid: "6", panoid: "map", hintmap: "37.801934,-122.418669" }
+] };
+const window = { WSU_ORIGINAL: {
+    meta(query, callback) { requests.push({ query, callback }); },
+    preview(options, callback) { previews.push(options); callback("preview.jpg"); }
+} };
+const storage = { load: () => "{}", getOdometer: () => 0 };
 const ko = { bindingHandlers: {}, observable, observableArray: observable, computed: callback => callback };
 function ViewModelBase() {
     this._totalScrollAmount = 0;
@@ -25,7 +34,7 @@ function ViewModelBase() {
 const gm = { views: {} };
 const source = process.argv[2] || join(__dirname, "../payload/RecordsViewModel.js");
 runInNewContext(readFileSync(source, "utf8"), {
-    window, gm, define: (dependencies, factory) => factory(ko, ViewModelBase, {})
+    window, gm, define: (dependencies, factory) => factory(ko, ViewModelBase, { getInstance: () => storage })
 });
 
 const view = new gm.views.RecordsViewModel();
@@ -52,3 +61,22 @@ view._onHide("gp");
 requests.shift().callback({ Location: { panoId: "alternate", lat: 3, lng: 4 } });
 assert.deepEqual(trips, []);
 console.log("PASS: Records destination selection, alternate pose, and stale lookup cancellation");
+
+
+window.WSU_RECORDS_CATALOG = catalog;
+window.WSU_RECORDS = {
+    localizedLabels: () => ({}),
+    read: () => catalog.records.map(record => ({ record, completed: false })),
+    acknowledge: () => {}
+};
+view._onShow("gp");
+const [photo, map] = view.data.data();
+assert.equal(photo.hintId(), 4);
+assert.equal(photo.hintSvUrl0(), "preview.jpg");
+assert.equal(previews.length, 1);
+assert.equal(previews[0].yawsv, 0);
+assert.equal(previews[0].pitch, 5);
+assert.equal(previews[0].fallbackCacheKey, "Traveler-17");
+assert.equal(map.hintId(), 6);
+assert.deepEqual(Array.from(map.hintMapPoint), [37.801934, -122.418669]);
+console.log("PASS: Records presents the recovered photo and map clue coordinates");

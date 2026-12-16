@@ -1494,3 +1494,10 @@ were READY. Cemu's implementation returns that value unconditionally,
 so the guest volume state supplies no explanation for its missing
 WebKit write calls. The real Wii U endpoint was unreachable on this
 follow-up.
+
+The packaged Lombard Street coordinate-only control supplied the
+recovered map clue latitude and longitude, with no panorama ID.
+Its retry displayed the replacement and registered Traveler 025.
+The first run hit a Cemu PPC interpreter crash during tile decoding
+before the marker appeared. This proves coordinate-based arrival and
+discovery on the retry; manual map interaction was not exercised.
