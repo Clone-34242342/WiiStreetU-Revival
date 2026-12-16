@@ -1232,8 +1232,11 @@ does not verify tile delivery.
 | 005 | Offline recommendation | Exact panorama, visible marker and successful tap; relaunch lost the discovery |
 | 007, 009, 010 | Offline recommendation | Exact panorama displayed; tap pending |
 | 008, 011, 013 | Offline recommendation | Exact panorama, visible marker and successful tap |
-| 014–016, 019–022, 026–028 | Offline recommendation | Full-title visit and tap pending |
-| 012, 017, 025 | No usable original metadata in the live probe | Full-title visit and tap pending |
+| 014 | Offline recommendation | Exact panorama displayed; tap pending |
+| 015–016, 019–022, 026–028 | Offline recommendation | Full-title visit and tap pending |
+| 012 | No usable original metadata in the live probe | Startup metadata request returned no usable panorama |
+| 017, 025 | No usable original metadata in the live probe | Full-title visit and tap pending |
 | 018, 023, 024 | Exact live metadata | Tile delivery, visit and tap pending |
-| 007-01, 010-01–010-04, 011-01, 015-01 | Exact live metadata | Tile delivery and full-title fragment taps pending for this archive |
+| 007-01 | Exact live metadata and eight level-2 tiles delivered through the Aroma transport | Full-title tap pending |
+| 010-01–010-04, 011-01, 015-01 | Exact live metadata | Tile delivery and full-title fragment taps pending for this archive |
 | 008-01 | No usable original metadata in the live probe | Exact-capture lookup regression passed; live fragment pending |
