@@ -1,15 +1,21 @@
 "use strict";
 
 const assert = require("node:assert/strict");
-const { readFileSync } = require("node:fs");
-const { join } = require("node:path");
+const { existsSync, readFileSync } = require("node:fs");
+const { dirname, join } = require("node:path");
 const { runInNewContext } = require("node:vm");
 
 const window = {};
 const google = { maps: { LatLng: function (lat, lng) { this.lat = lat; this.lng = lng; } } };
 const pending = [];
+let simulatedTime;
+class RuntimeDate extends Date {
+    constructor(...args) {
+        super(...(args.length || simulatedTime === undefined ? args : [simulatedTime]));
+    }
+}
 runInNewContext(readFileSync(join(__dirname, "../payload/records.js"), "utf8"), {
-    window, google, setTimeout(callback, delay) { pending.push({ callback, delay }); }
+    window, google, Date: RuntimeDate, setTimeout(callback, delay) { pending.push({ callback, delay }); }
 });
 const records = window.WSU_RECORDS;
 const markerPosition = (yaw, pitch, roll) => records.visibleEncounter(
@@ -212,3 +218,75 @@ assert.deepEqual(JSON.parse(saved), {
 records.acknowledge(storage);
 assert.equal(writes, 3);
 console.log("PASS: opening Records clears the notice and preserves every discovery");
+
+// Optional inputs exercise the actual prepared catalog against the recovered save.
+if (process.argv.length === 4) {
+    const recovered = JSON.parse(readFileSync(process.argv[2], "utf8"));
+    const prepared = JSON.parse(readFileSync(process.argv[3], "utf8"));
+    const app = dirname(dirname(process.argv[3]));
+    const sources = [recovered.lab_kun, recovered.nazo_obj];
+    const groups = [prepared.records, prepared.fragments];
+    let serialized = "{}";
+    let saves = 0;
+    const disk = {
+        load: () => serialized,
+        save: (key, value) => {
+            assert.equal(key, "wataru");
+            serialized = value;
+            saves++;
+        }
+    };
+    groups.forEach((entries, group) => {
+        const expected = sources[group].filter(row => String(row.flag) !== "1");
+        assert.equal(entries.length, group === 0 ? 28 : 8);
+        assert.deepEqual(entries.map(row => row.id).sort(), expected.map(row => row.id).sort());
+        assert.equal(new Set(entries.map(row => row.id)).size, entries.length);
+        entries.forEach(entry => {
+            const original = expected.find(row => row.id === entry.id);
+            for (const field of ["panoid", "yaw", "len", "posY", "active", "link", "chrdata"]) {
+                assert.equal(entry[field], original[field], entry.id + " " + field);
+            }
+            const camera = {
+                yaw: -Number(entry.yaw) / 360,
+                pitch: Math.atan2(Number(entry.posY), Number(entry.len)) / (2 * Math.PI),
+                roll: 0
+            };
+            const point = records.visibleEncounter(entry, entry.panoid, camera, 30, 854, 480);
+            assert.ok(point && Math.abs(point.x - 427) < 0.001 && Math.abs(point.y - 240) < 0.001, entry.id);
+            assert.equal(records.visibleEncounter(entry, "__unrelated__", camera, 30, 854, 480), null, entry.id);
+            assert.ok(entry.icon && existsSync(join(app, entry.icon)), entry.id + " sprite");
+            view._model.getLookAt = () => camera;
+            view._model.getFov = () => 30;
+            records.prepare(prepared, disk);
+            records.panorama("test-reset");
+            records.panorama(entry.panoid);
+            pending.length = 0;
+            if (group === 0) {
+                const start = /^(\d{1,2}):(\d{2})-/.exec(entry.active || "");
+                const time = new Date(2026, 0, 2, start ? Number(start[1]) : 12, start ? Number(start[2]) : 0);
+                simulatedTime = time.getTime();
+                if (entry.hintimg) {
+                    assert.ok(existsSync(join(app, "img/nazomenu/hint", entry.hintimg)), entry.id + " clue image");
+                }
+                assert.equal(records.touch(427, 240, disk, view), true, entry.id);
+                assert.equal(records.touch(427, 240, disk, view), false, entry.id);
+                assert.equal(JSON.parse(serialized)[entry.id]?.getFlag, 4096, entry.id);
+            } else {
+                const destination = prepared.records.find(row => row.id === entry.link);
+                let jumps = 0;
+                view.goToByPanoIdAndLatLng = (id, coordinates) => {
+                    assert.equal(id, destination.panoid, entry.id);
+                    assert.deepEqual([coordinates.lat, coordinates.lng], destination.latlng.split(",").map(Number));
+                    jumps++;
+                };
+                assert.equal(records.touch(427, 240, disk, view), true, entry.id);
+                assert.equal(records.touch(427, 240, disk, view), false, entry.id);
+                for (const task of pending.splice(0)) task.callback();
+                assert.equal(jumps, destination ? 1 : 0, entry.id);
+            }
+            console.log("PASS:", group === 0 ? "Traveler" : "fragment", entry.id);
+        });
+    });
+    assert.equal(saves, 28);
+    assert.ok(records.read(prepared, { load: () => serialized }).every(entry => entry.completed));
+}

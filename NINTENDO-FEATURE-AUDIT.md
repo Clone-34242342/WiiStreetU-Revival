@@ -1152,3 +1152,17 @@ applies explicit roll only to the cached pose while gyro is disabled.
 Changing call order therefore does not demonstrate that the gyro-driven
 display received a level roll. A fix needs a matched test of the native
 camera path with gyro enabled and the same sensor orientation.
+
+### Records catalog regression
+
+The prepared North American hardware overlay passed catalog and projection
+checks for Traveler IDs **001–028** and fragments **007-01, 008-01, 010-01,
+010-02, 010-03, 010-04, 011-01, and 015-01** against the recovered save.
+The runtime test verified packaged clue images and encounter sprites, tapped
+every Traveler and fragment, rejected repeated taps, followed the recovered
+fragment destinations, and reloaded all 28 flags from serialized storage.
+
+Run `node tests/records_persistence.js /path/to/recovered/data.json /path/to/prepared/resource/records.json`
+to repeat the checks. This test uses a supplied panorama ID and camera pose.
+Live clue navigation, imagery availability, and save persistence after a
+physical restart require separate checks.
