@@ -616,14 +616,15 @@
         if (encounter && (!local || local.Location.panoId !== id)) {
             // The recovered marker is anchored to this capture's camera position.
             // A historical substitute at the same coordinates cannot trigger it.
+            var fallback = encounter.fallback && cachedRecommendation(encounter.fallback.panoid, lat, lng);
             var exact = localMetadata[id];
             if (exact && exact.Location.panoId === id) {
                 setTimeout(function () { callback(JSON.parse(JSON.stringify(exact))); }, 0);
             } else {
                 metadataById(id, function (value) {
                     if (value && value.Location.panoId === id) callback(value);
-                    else if (encounter.fallback && local && local.Location.panoId === encounter.fallback.panoid)
-                        callback(JSON.parse(JSON.stringify(local)));
+                    else if (fallback && fallback.Location.panoId === encounter.fallback.panoid)
+                        callback(JSON.parse(JSON.stringify(fallback)));
                     else if (nearby) callback(JSON.parse(JSON.stringify(nearby)));
                     else if (walking || coordinateMatch) metadataAt(lat, lng, radius, callback);
                     else callback(null);
