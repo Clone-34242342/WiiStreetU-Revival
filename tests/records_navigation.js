@@ -31,10 +31,18 @@ function ViewModelBase() {
     this._goToSv2 = ({ panoId, lat, lng, yaw }) => trips.push([panoId, lat, lng, yaw]);
 }
 
+let receiveMii;
+let miiRequests = 0;
+function UserModel() {
+    this.addEventListener = (type, callback) => { receiveMii = callback; };
+    this.removeEventListener = (type, callback) => { assert.equal(callback, receiveMii); receiveMii = null; };
+    this.getMii = (...args) => { assert.deepEqual(args, [1, 80, 80]); miiRequests++; };
+}
+UserModel.MiiExpression = { NORMAL: 1 };
 const gm = { views: {} };
 const source = process.argv[2] || join(__dirname, "../payload/RecordsViewModel.js");
 runInNewContext(readFileSync(source, "utf8"), {
-    window, gm, define: (dependencies, factory) => factory(ko, ViewModelBase, { getInstance: () => storage })
+    window, gm, define: (dependencies, factory) => factory(ko, ViewModelBase, { getInstance: () => storage }, UserModel)
 });
 
 const view = new gm.views.RecordsViewModel();
@@ -96,3 +104,11 @@ assert.equal(view.timedTravelersAnytime(), true);
 view.toggleTimedTravelersAnytime();
 assert.equal(view.timedTravelersAnytime(), false);
 console.log("PASS: Records toggles the anytime setting and restores the saved value on reopen");
+const portrait = {};
+assert.equal(view.miiIcon(), null);
+receiveMii({ icon: portrait });
+assert.equal(view.miiIcon(), portrait);
+assert.equal(miiRequests, 1);
+view._onDestroy();
+assert.equal(receiveMii, null);
+console.log("PASS: Records requests, displays, and releases the active Mii portrait");

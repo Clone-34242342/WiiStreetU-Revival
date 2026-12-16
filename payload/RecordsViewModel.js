@@ -1,4 +1,4 @@
-define(["knockout", "gm/views/ViewModelBase2", "gm/data/SaveData"], function (ko, ViewModelBase2, SaveData) {
+define(["knockout", "gm/views/ViewModelBase2", "gm/data/SaveData", "gm/models/UserModel"], function (ko, ViewModelBase2, SaveData, UserModel) {
     "use strict";
     ko.bindingHandlers.recordsClueMap = {
         init: function (element, valueAccessor) {
@@ -44,6 +44,16 @@ define(["knockout", "gm/views/ViewModelBase2", "gm/data/SaveData"], function (ko
         var map = null;
         var gamePadShown = false;
         var visitRevision = 0;
+        var userModel = null;
+        function receiveMii(event) {
+            if (event.icon) view.miiIcon(event.icon);
+        }
+        function requestMii() {
+            if (userModel) return;
+            userModel = new UserModel();
+            userModel.addEventListener("mii", receiveMii);
+            userModel.getMii(UserModel.MiiExpression.NORMAL, 80, 80);
+        }
         function acknowledgeDiscovery() {
             if (gamePadShown && catalog)
                 window.WSU_RECORDS.acknowledge(SaveData.getInstance());
@@ -64,6 +74,7 @@ define(["knockout", "gm/views/ViewModelBase2", "gm/data/SaveData"], function (ko
                 }
                 if (window.WSU_RECORDS && window.WSU_RECORDS.timedTravelersAnytime)
                     view.timedTravelersAnytime(window.WSU_RECORDS.timedTravelersAnytime(SaveData.getInstance()));
+                requestMii();
                 view.loading(false);
                 acknowledgeDiscovery();
             }
@@ -89,6 +100,8 @@ define(["knockout", "gm/views/ViewModelBase2", "gm/data/SaveData"], function (ko
         this._onDestroy = function () {
             gamePadShown = false;
             visitRevision++;
+            if (userModel) userModel.removeEventListener("mii", receiveMii);
+            userModel = null;
             if (map && map.dispose) map.dispose();
             map = null;
         };

@@ -594,6 +594,7 @@ def install_records_view(app, regional_app):
         '<img data-bind="attr: {src: hintMapUrl}" />',
         '<div data-bind="recordsClueMap: hintMapPoint" style="width:220px;height:140px"></div>',
     )
+    source = source.replace('<div id="play-menu-mii">', '<div id="play-menu-mii" data-bind="visible: miiIcon">', 1)
     timing_button = (
         '<button type="button" class="wsu-records-timing" '
         'data-bind="click: toggleTimedTravelersAnytime, '
