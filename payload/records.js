@@ -50,7 +50,8 @@
 
     function discover(catalog, storage, id, panoramaId, now) {
         var record = catalog.records.filter(function (row) {
-            return row.id === id && row.panoid === panoramaId;
+            return row.id === id && (row.panoid === panoramaId ||
+                (row.fallback && row.fallback.panoid === panoramaId));
         })[0];
         if (!record || !activeAt(record, now)) return false;
         try {

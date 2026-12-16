@@ -98,6 +98,10 @@ def recovered_records_catalog(data):
             }
             for locale in ("US_French", "US_Spanish")
         }
+        if entry["id"] == "004" and entry["panoid"] == "uSqz_qIhiqNQ8CjmNiT-tQ":
+            entry["fallback"] = {
+                "panoid": "q4u43g5DOOy9iu8twF8o_w", "yaw": 313.586822, "len": 28.077118,
+            }
         records.append(entry)
     fragments = [dict(record) for record in data["nazo_obj"] if str(record.get("flag")) != "1"]
     for fragment in fragments:
