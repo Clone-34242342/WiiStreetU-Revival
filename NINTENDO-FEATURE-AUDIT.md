@@ -1246,7 +1246,7 @@ does not verify tile delivery.
 | 026 | Offline recommendation | Exact panorama displayed; tap pending |
 | 027 | Offline recommendation | Exact panorama, visible marker and successful tap on targeted retry |
 | 028 | Offline recommendation | Exact panorama, visible marker and successful tap |
-| 012 | No usable original metadata in the live probe | Startup metadata request returned no usable panorama |
+| 012 | Original metadata unavailable; offline Cape Agulhas substitute rendered | Substitute camera aimed in Cemu; tap pending |
 | 017 | No usable original metadata in the live probe | Startup metadata request returned no usable panorama |
 | 025 | No usable original metadata in the live probe | Startup metadata request returned no usable panorama |
 | 018 | Exact live metadata and tiles | Hidden after aiming at 16:00; visible and accepted a tap at 17:00 in the Cemu clock fixtures |
