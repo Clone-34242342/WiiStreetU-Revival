@@ -1238,7 +1238,7 @@ does not verify tile delivery.
 | 015 | Offline recommendation | Exact panorama, visible marker and successful tap on targeted retry |
 | 016 | Offline recommendation | Exact panorama displayed; tap pending |
 | 019 | Offline recommendation | Exact panorama, visible marker and successful tap on targeted retry |
-| 020 | Offline recommendation | Exact panorama displayed; tap pending |
+| 020 | Offline recommendation | Exact panorama, visible marker and successful tap on targeted retry |
 | 021 | Offline recommendation | No panorama displayed before the batch deadline; needs a targeted retry |
 | 022 | Offline recommendation | Exact panorama displayed; tap pending |
 | 026 | Offline recommendation | Exact panorama displayed; tap pending |
@@ -1302,3 +1302,9 @@ the recovered fragment camera and is keyed to its original ID.
 Traveler 008's own offline camera is 84.70 m away. S100 is the
 closer placement candidate, but the fragment must be checked against
 that image before enabling a substitute encounter.
+
+For the local Chobe placement fixture, the original 008-01 horizontal
+anchor (140° at 50 m from the recovered camera) projects to 145.66°
+at 47.24 m from S100. This uses the recovered coordinates and assumes
+equal camera elevation. The adjusted pose is test-only while the
+rendered landmark and touch placement are checked.
