@@ -1202,3 +1202,37 @@ relaunching that isolated Cemu profile returned it to 0 / 28. The
 WebKit database still held its prior notice-only `wataru` value. This
 is a reproduced emulator persistence failure and leaves physical
 restart persistence unverified.
+
+The background Cemu control for Traveler 005 started at the exact
+Merlion panorama, aimed with the title camera, detected the projected
+marker at GamePad coordinates (439, 170), and registered the tap.
+The isolated copy's persisted database still contained only the
+prior Records notice header. The first parallel camera pass displayed
+the exact panoramas for 001 and 003, but did not land a tap, and 002
+did not display its panorama. Those cases remain open.
+
+The five updated Records-related overlay files were staged to the
+North American hardware SD and verified by FTP readback. Existing
+save files were untouched. The running hardware title's WebKit
+database returned FTP status 450 (busy), so no persisted completion
+count could be read from that session.
+
+### North American encounter verification ledger
+
+The catalog and automated touch checks above cover all IDs. This ledger
+tracks the separate full-title Cemu runs and the source of exact imagery.
+“Offline” refers to the USA archive data. An exact metadata response
+does not verify tile delivery.
+
+| IDs | Exact imagery evidence | Cemu encounter evidence |
+| --- | --- | --- |
+| 001 | Offline reef | Exact panorama and visible marker; first scripted tap used stale coordinates |
+| 002, 004, 006 | No usable original metadata in the live probe | Attempted startup; no panorama displayed in the test window |
+| 003 | Offline recommendation | Exact panorama; tap pending |
+| 005 | Offline recommendation | Exact panorama, visible marker and successful tap; relaunch lost the discovery |
+| 007 | Offline recommendation | No panorama displayed in the first test window |
+| 008–011, 013–016, 019–022, 026–028 | Offline recommendation | Full-title visit and tap pending |
+| 012, 017, 025 | No usable original metadata in the live probe | Full-title visit and tap pending |
+| 018, 023, 024 | Exact live metadata | Tile delivery, visit and tap pending |
+| 007-01, 010-01–010-04, 011-01, 015-01 | Exact live metadata | Tile delivery and full-title fragment taps pending for this archive |
+| 008-01 | No usable original metadata in the live probe | Exact-capture lookup regression passed; live fragment pending |
