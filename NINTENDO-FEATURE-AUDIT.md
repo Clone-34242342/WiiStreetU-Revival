@@ -1243,14 +1243,14 @@ does not verify tile delivery.
 | 020 | Offline recommendation | Exact panorama, visible marker and successful tap on targeted retry |
 | 021 | Offline recommendation | Exact panorama, visible marker and successful tap with steadier Cemu camera control |
 | 022 | Offline recommendation | Exact panorama, visible marker and successful tap on targeted retry |
-| 026 | Offline recommendation | Exact panorama displayed; tap pending |
+| 026 | Offline recommendation | Exact panorama, visible marker and successful tap with steadier Cemu camera control |
 | 027 | Offline recommendation | Exact panorama, visible marker and successful tap on targeted retry |
 | 028 | Offline recommendation | Exact panorama, visible marker and successful tap |
 | 012 | Original metadata unavailable; offline Cape Agulhas substitute rendered | Adjusted marker accepted a tap in Cemu; substitute remains test-only |
 | 017 | Original metadata unavailable; offline Arc de Triomphe substitute | Adjusted marker accepted a tap in Cemu; the camera view still needs comparison with the recovered clue |
 | 025 | Original metadata unavailable; offline Lombard Street substitute | Adjusted marker accepted a tap in Cemu; blurred preview still requires a clue-aligned view check |
 | 018 | Exact live metadata and tiles | Hidden after aiming at 16:00; visible and accepted a tap at 17:00 in the Cemu clock fixtures |
-| 023 | Exact live metadata and level-2 tiles | Exact panorama displayed; tap pending |
+| 023 | Exact live metadata and level-2 tiles | Exact panorama, visible marker and successful tap with steadier Cemu camera control |
 | 024 | Exact live metadata and tiles | Exact panorama, visible marker and successful tap on targeted retry |
 | 007-01 | Exact live metadata and eight level-2 tiles delivered through the Aroma transport | Exact panorama, visible marker and successful tap in the corrected fixture |
 | 010-01 | Exact live metadata and tiles | Marker accepted a tap, then Cemu displayed the linked Traveler 010 panorama |
