@@ -1254,7 +1254,8 @@ does not verify tile delivery.
 | 010-02 | Exact live metadata and tiles | Exact panorama, visible marker and successful tap |
 | 010-03 | Exact live metadata and tiles | Exact panorama, visible marker and successful tap |
 | 010-04 | Exact live metadata and tiles | Exact panorama, visible marker and successful tap |
-| 011-01, 015-01 | Exact live metadata | Tile delivery and full-title fragment taps pending for this archive |
+| 011-01 | Exact live metadata and tiles | Marker accepted a tap and requested the recovered Traveler 011 destination |
+| 015-01 | Exact live metadata | Tile delivery and full-title fragment taps pending for this archive |
 | 008-01 | No usable original metadata in the live probe | Corrected Cemu run also received no usable panorama; exact-capture regression passed |
 
 Coordinate-only metadata requests within one metre of a recovered clue
