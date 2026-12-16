@@ -32,10 +32,12 @@ WUPS_PLUGIN_LICENSE("GPL");
 WUPS_USE_STORAGE("wii_street_u_direct");
 
 enum { MAX_DOWNLOAD = 1024 * 1024 };
-static OSThread serviceThread[2];
-static _Alignas(32) uint8_t serviceStack[2][96 * 1024];
+enum { PANORAMA_LANE, MAP_LANE, WALK_LANE, SERVICE_LANES };
+static bool walkLaneReady;
+static OSThread serviceThread[SERVICE_LANES];
+static _Alignas(32) uint8_t serviceStack[SERVICE_LANES][96 * 1024];
 static atomic_bool stopping;
-static bool threadStarted[2];
+static bool threadStarted[SERVICE_LANES];
 static bool curlReady;
 static atomic_bool detailedLogging = false;
 static atomic_bool autoEnterStreetView = false;
@@ -514,7 +516,8 @@ static bool isTileRoute(const char *route) {
 }
 
 static unsigned serviceLane(const char *route) {
-    return strcmp(route, "meta") && !isTileRoute(route);
+    if (walkLaneReady && !strcmp(route, "step")) return WALK_LANE;
+    return !strcmp(route, "meta") || isTileRoute(route) ? PANORAMA_LANE : MAP_LANE;
 }
 
 enum JobState { JOB_FREE, JOB_QUEUED, JOB_RUNNING, JOB_DONE };
@@ -553,7 +556,7 @@ struct VirtualFile {
 };
 static struct Job jobs[16];
 static OSMutex jobLock;
-static OSSemaphore jobReady[2];
+static OSSemaphore jobReady[SERVICE_LANES];
 static CRLayerHandle layer;
 static bool deviceAdded;
 
@@ -584,7 +587,7 @@ static bool parsePath(const char *path, char *route, char *callback, char *args,
     name = name ? name + 1 : path;
     int offset = 0;
     if (sscanf(name, "%7[^.].%23[^.].%u.%n", route, callback, poll, &offset) != 3 ||
-        !offset || *poll > 99 || (serviceLane(route) && strcmp(route, "search") &&
+        !offset || *poll > 99 || (serviceLane(route) == MAP_LANE && strcmp(route, "search") &&
                                   strcmp(route, "weather") && strcmp(route, "elev") && strcmp(route, "map") &&
                                   strcmp(route, "thumb") && strcmp(route, "route") && strcmp(route, "cancel")) ||
         strncmp(callback, "wsud", 4) || !isdigit((unsigned char) callback[4]) ||
@@ -941,7 +944,7 @@ ON_APPLICATION_START() {
     if (!isWiiStreetUTitle()) return;
     WSUInstallNativeFixes();
     OSInitMutex(&jobLock);
-    for (int i = 0; i < 2; ++i) OSInitSemaphore(&jobReady[i], 0);
+    for (int i = 0; i < SERVICE_LANES; ++i) OSInitSemaphore(&jobReady[i], 0);
     atomic_store(&stopping, false);
     ContentRedirectionStatus status = ContentRedirection_InitLibrary();
     int result = -1;
@@ -959,14 +962,17 @@ ON_APPLICATION_START() {
         return;
     }
     curlReady = curl_global_init(CURL_GLOBAL_DEFAULT) == CURLE_OK;
-    for (int i = 0; i < 2; ++i) {
+    for (int i = 0; i < SERVICE_LANES; ++i) {
         threadStarted[i] = OSCreateThread(&serviceThread[i], runService, i, NULL,
                                          serviceStack[i] + sizeof(serviceStack[i]), sizeof(serviceStack[i]),
                                          20, OS_THREAD_ATTRIB_AFFINITY_ANY);
-        if (threadStarted[i]) OSResumeThread(&serviceThread[i]);
     }
-    OSReport("[WSU Direct] v0.4.14 mounted, Street View=%d map services=%d detailed logging=%d\n",
-             (int) threadStarted[0], (int) threadStarted[1], (int)WSULoggingEnabled());
+    walkLaneReady = threadStarted[WALK_LANE];
+    for (int i = 0; i < SERVICE_LANES; ++i)
+        if (threadStarted[i]) OSResumeThread(&serviceThread[i]);
+    OSReport("[WSU Direct] walking-lane test mounted, Street View=%d map services=%d walking=%d detailed logging=%d\n",
+             (int) threadStarted[PANORAMA_LANE], (int) threadStarted[MAP_LANE],
+             (int)walkLaneReady, (int)WSULoggingEnabled());
 }
 
 ON_APPLICATION_ENDS() {
@@ -985,7 +991,7 @@ ON_APPLICATION_ENDS() {
     }
     if (traceShutdown) OSReport("[WSU Trace] shutdown filesystem detached\n");
     atomic_store(&stopping, true);
-    for (int i = 0; i < 2; ++i) {
+    for (int i = 0; i < SERVICE_LANES; ++i) {
         if (!threadStarted[i]) continue;
         OSSignalSemaphore(&jobReady[i]);
         if (traceShutdown) OSReport("[WSU Trace] shutdown joining lane=%d\n", i);

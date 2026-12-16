@@ -430,6 +430,15 @@ def install_panorama_detail_settings(app):
         insert_once(renderer, anchor, b'_self._render(_self._tvCanvas,' + arguments +
                     b',window.WSU_ORIGINAL.tvStreetViewCoverage?roadAlpha:0)')
 
+    anchor = b'if(added==false){return false}tile.tag=tag;'
+    insert_once(renderer, anchor,
+                b'if(added==false){return false}tile._wsuDecodeQueued=true;tile.tag=tag;')
+    anchor = b'list.remove(key);\ntraceTile("cache-update-in", tile);'
+    insert_once(renderer, anchor,
+                b'list.remove(key);tile._wsuDecodeQueued=false;\ntraceTile("cache-update-in", tile);')
+    anchor = b'_self._decompressList.remove(_self._getTileUniqueID(tile));var plugin='
+    insert_once(renderer, anchor, b'tile._wsuDecodeQueued=false;' + anchor)
+
     precache = app / "js/gm/util/SvPrecache.js"
     insert_once(precache, b'this.loadSphere=function(data){',
                 b'this.loadSphere=function(data,zoomLevel){')
@@ -437,8 +446,43 @@ def install_panorama_detail_settings(app):
                 b'_self._sphereLoader.load(sphere,typeof zoomLevel==="number"?zoomLevel:Config.StreetView.FIRST_LOAD_TILE_ZOOMLEVEL)')
 
     model = app / "js/gm/models/SvModel.js"
+    anchor = b'this._onProgressPrecache=function(e){}'
+    insert_once(model, anchor, b'''var earlyDetail=null;
+function discardEarlyDetail(){
+    if(!earlyDetail)return;
+    var pending=earlyDetail;
+    earlyDetail=null;
+    _self._renderer.releaseTileList(pending);
+}
+this._onProgressPrecache=function(e){
+    var list=e.tileList;
+    if(list.zoomLevel!==3||list.panoId!==window.WSU_ORIGINAL.refiningPanorama||
+            list.panoId!==_self._processingPanoId)return;
+    if(earlyDetail!==list){
+        discardEarlyDetail();
+        earlyDetail=list;
+        _self._renderer.releaseTileList(list);
+    }
+    _self._renderer.addImageToCache(e.tile);
+};''')
+    anchor = b'if(tileList.panoId==_self._processingPanoId){if(_self._isTileListCachedInNative(tileList))'
+    insert_once(model, anchor, b'''if(tileList===earlyDetail){
+    if(tileList.cachedCount===tileList.tileCount){
+        _self._onDecompressedTileList({tileList:tileList});
+        return;
+    }
+    // If native enqueue refused any early tile, use the ordinary batch path.
+    if(tileList.tiles.every(function(tile){return tile.isCached||tile._wsuDecodeQueued;}))return;
+    discardEarlyDetail();
+}
+''' + anchor)
+    anchor = b'if(e.tag==="prewarm")return;'
+    insert_once(model, anchor, b'''if(e.tag==="prewarm"||!e.tileList.isLoaded)return;
+if(e.tileList===earlyDetail)earlyDetail=null;
+''')
     anchor = b'this.gotoPanorama=function(panoId,latLng,radius,tag,level){'
     insert_once(model, anchor, anchor + b'''var moveType=gm.models.SvModel.MOVE_TYPE;
+discardEarlyDetail();
 window.WSU_ORIGINAL.refiningPanorama=null;
 window.WSU_ORIGINAL.walkingDestination=
     tag===moveType.ARROW||tag===moveType.ARROW1||tag===moveType.ARROW2?panoId:null;
@@ -509,7 +553,8 @@ function arrivalZoom(data, level){
 if(window.WSU_ORIGINAL.refiningPanorama!==e.data.Location.panoId)break;
 _self._moveTagName=tag;''')
     anchor = b'if (e.sphere.panoId !== _self._processingPanoId) {'
-    insert_once(model, anchor, b'''if(customArrival&&e.sphere.panoId===customArrival.id&&
+    insert_once(model, anchor, b'''if(e.tileList===earlyDetail)discardEarlyDetail();
+if(customArrival&&e.sphere.panoId===customArrival.id&&
         e.sphere.panoId===_self._processingPanoId&&e.tileList.zoomLevel===customArrival.level){
     customArrival=null;
     highDetailPending=false;
@@ -562,7 +607,8 @@ if(target>shown.zoomLevel||(settingsChanged&&target<shown.zoomLevel)){
         highDetailPending=true;
     }
     window.WSU_ORIGINAL.refiningPanorama=shown.panoId;
-    _self._downloadMetaData(_self._currentPanoId,null,100,tag,target);
+    _self._moveTagName=gm.models.SvModel.MOVE_TYPE.QUALITY;
+    _self._downloadPanoramaDataByJSON(shown.parent.data,target,false,false);
 }
 return true''')
     anchor = b'renderer.enableSphere(3,false);renderer.enableSphere(zoomLevel,true)'
@@ -588,9 +634,13 @@ highDetailPending=false''')
         insert_once(model, warm_target, warm_target + b'var warmRequestedTarget=null, warmRequestedUntil=0;')
         reset_warm_target = b'    warmTarget=null;\n}'
         insert_once(model, reset_warm_target, b'    warmTarget=null;warmRequestedTarget=null;\n}')
+    anchor = b'_self._setSphereTiles(sphere,tileList.zoomLevel);_self._enableSphere(tileList.zoomLevel);'
+    insert_once(model, anchor, b'''if(_self.traceBalancePanorama)_self.traceBalancePanorama("detail-decoded",tileList.panoId,[tileList.zoomLevel,Date.now()]);
+''' + anchor)
     anchor = b'_self._displayedTileList = tileList;\n_self._dispatchSuccessEvent(gm.models.SvModel.SUCCESS_NAME.QUALITY'
     insert_once(model, anchor, b'''_self._displayedTileList = tileList;
 window.WSU_ORIGINAL.refiningPanorama=null;
+if(_self.traceBalancePanorama)_self.traceBalancePanorama("detail-displayed",tileList.panoId,[tileList.zoomLevel,Date.now()]);
 _self._dispatchSuccessEvent(gm.models.SvModel.SUCCESS_NAME.QUALITY''')
 
     view = app / "js/gm/views/SvViewModel.js"

@@ -223,7 +223,9 @@
             if (value === false) {
                 clearTimeout(retry);
                 var backoff = Math.pow(2, Math.min(attempt - 1, 3));
-                var delay = route === "step" ? Math.min(360, 80 * backoff) : Math.min(720, 180 * backoff);
+                // Poll quickly through the usual walking fetch, then back off
+                // so a slow request stays within the bridge's 99-poll limit.
+                var delay = route === "step" ? (attempt <= 12 ? 100 : 360) : Math.min(720, 180 * backoff);
                 retry = setTimeout(load, delay);
                 return;
             }
