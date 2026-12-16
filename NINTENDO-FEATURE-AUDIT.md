@@ -1234,7 +1234,9 @@ does not verify tile delivery.
 | 008, 011, 013 | Offline recommendation | Exact panorama, visible marker and successful tap |
 | 014 | Offline recommendation | Exact panorama displayed; tap pending |
 | 015–016 | Offline recommendation | Exact panorama displayed; taps pending |
-| 019–022, 026–028 | Offline recommendation | Full-title visit and tap pending |
+| 019–020 | Offline recommendation | Exact panorama displayed; taps pending |
+| 021–022 | Offline recommendation | No panorama displayed before the batch deadline; needs a targeted retry |
+| 026–028 | Offline recommendation | Full-title visit and tap pending |
 | 012 | No usable original metadata in the live probe | Startup metadata request returned no usable panorama |
 | 017 | No usable original metadata in the live probe | Startup metadata request returned no usable panorama |
 | 025 | No usable original metadata in the live probe | Full-title visit and tap pending |
@@ -1255,3 +1257,8 @@ initialize, so absent markers and failed taps are invalid as product
 results. The network traces still show that 007-01 delivered its
 exact metadata and tiles. The corrected batch validates the generated
 JavaScript before launch.
+
+The owner reported a successful Traveler discovery on the updated
+physical Wii U overlay. The restart outcome remains unconfirmed. FTP
+can see the title save path, but the live WebKit database returns
+450 (busy) when read.
