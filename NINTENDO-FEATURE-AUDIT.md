@@ -1235,7 +1235,8 @@ does not verify tile delivery.
 | 010 | Offline recommendation | Exact panorama, visible marker and successful tap on targeted retry |
 | 008, 011, 013 | Offline recommendation | Exact panorama, visible marker and successful tap |
 | 014 | Offline recommendation | Exact panorama displayed; tap pending |
-| 015–016 | Offline recommendation | Exact panorama displayed; taps pending |
+| 015 | Offline recommendation | Exact panorama, visible marker and successful tap on targeted retry |
+| 016 | Offline recommendation | Exact panorama displayed; tap pending |
 | 019–020 | Offline recommendation | Exact panorama displayed; taps pending |
 | 021 | Offline recommendation | No panorama displayed before the batch deadline; needs a targeted retry |
 | 022 | Offline recommendation | Exact panorama displayed; tap pending |
