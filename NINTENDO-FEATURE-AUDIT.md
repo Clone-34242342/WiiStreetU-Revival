@@ -1243,8 +1243,8 @@ does not verify tile delivery.
 | 025 | No usable original metadata in the live probe | Full-title visit and tap pending |
 | 018 | Exact live metadata and tiles | Visible marker and successful tap at 17:00 in the Cemu clock fixture |
 | 023 | Exact live metadata and level-2 tiles | Exact panorama displayed; tap pending |
-| 024 | Exact live metadata | Tile delivery, visit and tap pending |
-| 007-01 | Exact live metadata and eight level-2 tiles delivered through the Aroma transport | Full-title tap pending |
+| 024 | Exact live metadata | Exact panorama displayed; tap pending |
+| 007-01 | Exact live metadata and eight level-2 tiles delivered through the Aroma transport | Exact panorama, visible marker and successful tap in the corrected fixture |
 | 010-01–010-04, 011-01, 015-01 | Exact live metadata | Tile delivery and full-title fragment taps pending for this archive |
 | 008-01 | No usable original metadata in the live probe | Exact-capture lookup regression passed; live fragment pending |
 
