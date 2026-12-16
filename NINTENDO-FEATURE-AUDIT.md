@@ -1242,7 +1242,7 @@ does not verify tile delivery.
 | 021 | Offline recommendation | Exact panorama displayed on targeted retry; tap pending |
 | 022 | Offline recommendation | Exact panorama, visible marker and successful tap on targeted retry |
 | 026 | Offline recommendation | Exact panorama displayed; tap pending |
-| 027 | Offline recommendation | No panorama displayed before the first batch deadline; retry queued |
+| 027 | Offline recommendation | Exact panorama, visible marker and successful tap on targeted retry |
 | 028 | Offline recommendation | Exact panorama, visible marker and successful tap |
 | 012 | No usable original metadata in the live probe | Startup metadata request returned no usable panorama |
 | 017 | No usable original metadata in the live probe | Startup metadata request returned no usable panorama |
