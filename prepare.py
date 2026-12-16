@@ -77,6 +77,49 @@ def patched_files(stock_app):
     return patched
 
 
+def recovered_records_catalog(data):
+    def label(section, key, fallback):
+        return data.get(section, {}).get(key, {}).get("US_English", {}).get("text", fallback)
+
+    records = []
+    for record in data["lab_kun"]:
+        if str(record.get("flag")) == "1":
+            continue
+        entry = dict(record)
+        for field in ("hinttext", "cleartext"):
+            key = record.get(field, "")
+            entry[field] = label("hexagon_nazo", key, key).replace(r"\n", "\n")
+        entry["translations"] = {
+            locale: {
+                field: data["hexagon_nazo"][record[field]][locale]["text"].replace(r"\n", "\n")
+                for field in ("hinttext", "cleartext")
+                if record.get(field) in data["hexagon_nazo"]
+                and locale in data["hexagon_nazo"][record[field]]
+            }
+            for locale in ("US_French", "US_Spanish")
+        }
+        records.append(entry)
+    label_ids = ("300", "400", "700", "712", "713")
+    return {
+        "records": records,
+        "fragments": [record for record in data["nazo_obj"] if str(record.get("flag")) != "1"],
+        "date_format": label("hexagon_message", "714", ""),
+        "touch_label": label("hexagon_message", "741", "Touch!"),
+        "capture_label": label("hexagon_message", "740", ""),
+        "labels": {
+            locale: {
+                **{key: data["hexagon_message"][key].get(locale,
+                    data["hexagon_message"][key]["US_English"])["text"] for key in label_ids},
+                "date_format": data["hexagon_message"]["714"][locale]["text"],
+                "touch_label": data["hexagon_message"]["741"][locale]["text"],
+                "capture_label": data["hexagon_message"]["740"][locale]["text"],
+            }
+            for locale in ("US_English", "US_French", "US_Spanish")
+            if all(locale in data["hexagon_message"][key] for key in ("714", "741", "740"))
+        },
+    }
+
+
 def install_recovered_catalog(app, source, title_id):
     raw = source.read_bytes()
     data = json.loads(raw)
@@ -146,44 +189,8 @@ def install_recovered_catalog(app, source, title_id):
     resource.mkdir(exist_ok=True)
     (resource / "data.json").write_bytes(raw)
     if title_id == STOCK_TITLE_ID:
-        records = []
-        for record in data["lab_kun"]:
-            if str(record.get("flag")) == "1":
-                continue
-            entry = dict(record)
-            for field in ("hinttext", "cleartext"):
-                key = record.get(field, "")
-                entry[field] = label("hexagon_nazo", key, key).replace(r"\n", "\n")
-            entry["translations"] = {
-                locale: {
-                    field: data["hexagon_nazo"][record[field]][locale]["text"].replace(r"\n", "\n")
-                    for field in ("hinttext", "cleartext")
-                    if record.get(field) in data["hexagon_nazo"]
-                    and locale in data["hexagon_nazo"][record[field]]
-                }
-                for locale in ("US_French", "US_Spanish")
-            }
-            records.append(entry)
-        label_ids = ("300", "400", "700", "712", "713")
         (resource / "records.json").write_text(
-            json.dumps({
-                "records": records,
-                "fragments": [record for record in data["nazo_obj"] if str(record.get("flag")) != "1"],
-                "date_format": label("hexagon_message", "714", ""),
-                "touch_label": label("hexagon_message", "741", "Touch!"),
-                "capture_label": label("hexagon_message", "740", ""),
-                "labels": {
-                    locale: {
-                        **{key: data["hexagon_message"][key].get(locale,
-                            data["hexagon_message"][key]["US_English"])["text"] for key in label_ids},
-                        "date_format": data["hexagon_message"]["714"][locale]["text"],
-                        "touch_label": data["hexagon_message"]["741"][locale]["text"],
-                        "capture_label": data["hexagon_message"]["740"][locale]["text"],
-                    }
-                    for locale in ("US_English", "US_French", "US_Spanish")
-                    if all(locale in data["hexagon_message"][key] for key in ("714", "741", "740"))
-                },
-            }, ensure_ascii=False), encoding="utf-8"
+            json.dumps(recovered_records_catalog(data), ensure_ascii=False), encoding="utf-8"
         )
     (app / "recovered-routes.js").write_text(
         "window.WSU_RECOMMENDED_ROUTES = " + json.dumps(routes) + ";\n" +

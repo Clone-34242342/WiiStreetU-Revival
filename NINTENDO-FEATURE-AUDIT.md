@@ -1226,12 +1226,13 @@ does not verify tile delivery.
 
 | IDs | Exact imagery evidence | Cemu encounter evidence |
 | --- | --- | --- |
-| 001 | Offline reef | Exact panorama and visible marker; first scripted tap used stale coordinates |
+| 001 | Offline reef | Exact panorama, visible marker and successful tap on the stable-coordinate retry |
 | 002, 004, 006 | No usable original metadata in the live probe | Attempted startup; no panorama displayed in the test window |
-| 003 | Offline recommendation | Exact panorama; tap pending |
+| 003 | Offline recommendation | Exact panorama, visible marker and successful tap |
 | 005 | Offline recommendation | Exact panorama, visible marker and successful tap; relaunch lost the discovery |
-| 007 | Offline recommendation | No panorama displayed in the first test window |
-| 008–011, 013–016, 019–022, 026–028 | Offline recommendation | Full-title visit and tap pending |
+| 007, 009, 010 | Offline recommendation | Exact panorama displayed; tap pending |
+| 008, 011 | Offline recommendation | Exact panorama, visible marker and successful tap |
+| 013–016, 019–022, 026–028 | Offline recommendation | Full-title visit and tap pending |
 | 012, 017, 025 | No usable original metadata in the live probe | Full-title visit and tap pending |
 | 018, 023, 024 | Exact live metadata | Tile delivery, visit and tap pending |
 | 007-01, 010-01–010-04, 011-01, 015-01 | Exact live metadata | Tile delivery and full-title fragment taps pending for this archive |

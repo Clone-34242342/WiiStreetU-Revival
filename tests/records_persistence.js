@@ -243,7 +243,8 @@ if (process.argv.length === 4) {
         assert.equal(new Set(entries.map(row => row.id)).size, entries.length);
         entries.forEach(entry => {
             const original = expected.find(row => row.id === entry.id);
-            for (const field of ["panoid", "yaw", "len", "posY", "active", "link", "chrdata"]) {
+            for (const field of ["panoid", "latlng", "yaw", "len", "posY", "active", "link", "chrdata",
+                "scaleX", "scaleY", "rotZ", "hintid", "hintimg", "hintmap", "t1yaw", "t1pitch"]) {
                 assert.equal(entry[field], original[field], entry.id + " " + field);
             }
             const camera = {
@@ -265,6 +266,15 @@ if (process.argv.length === 4) {
                 const start = /^(\d{1,2}):(\d{2})-/.exec(entry.active || "");
                 const time = new Date(2026, 0, 2, start ? Number(start[1]) : 12, start ? Number(start[2]) : 0);
                 simulatedTime = time.getTime();
+                for (const field of ["hinttext", "cleartext"]) {
+                    const message = recovered.hexagon_nazo[original[field]];
+                    if (!message) continue;
+                    for (const locale of ["US_English", "US_French", "US_Spanish"]) {
+                        if (!message[locale]) continue;
+                        const actual = locale === "US_English" ? entry[field] : entry.translations[locale][field];
+                        assert.equal(actual, message[locale].text.replace(/\\n/g, "\n"), entry.id + " " + field + " " + locale);
+                    }
+                }
                 if (entry.hintimg) {
                     assert.ok(existsSync(join(app, "img/nazomenu/hint", entry.hintimg)), entry.id + " clue image");
                 }
