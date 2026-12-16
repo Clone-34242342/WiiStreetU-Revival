@@ -1193,3 +1193,12 @@ availability is still unresolved. The original-ID lookup also retains
 the existing coordinate fallback for ordinary walking, covered by the
 metadata regression. An explicit encounter request still requires the
 correct capture.
+
+The rebuilt local USA validation archive passed the ZIP integrity and
+all-catalog touch checks. Cemu booted the extracted overlay and opened
+Records from both title and pause. Back returned to pause. A live
+Merlion Park tap raised the count from 0 / 28 to 1 / 28. Closing and
+relaunching that isolated Cemu profile returned it to 0 / 28. The
+WebKit database still held its prior notice-only `wataru` value. This
+is a reproduced emulator persistence failure and leaves physical
+restart persistence unverified.
