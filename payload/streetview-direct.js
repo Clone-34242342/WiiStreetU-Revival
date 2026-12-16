@@ -208,6 +208,7 @@
         var completed = false;
         // Nintendo's original StreetView timeout is 30 seconds. A queued
         // native HTTPS fetch must not be declared missing after 12 seconds.
+        var isPanoramaTile = route === "step" || route === "tile";
         var timer = setTimeout(function () {
             if (global.WSU_TRACE)
                 global.WSU_TRACE.event("request-timeout", [isPanoramaTile ? 1 : 0, attempt]);
@@ -219,7 +220,6 @@
         function finish(value, rings) {
             if (completed) return;
             clearScript();
-        var isPanoramaTile = route === "step" || route === "tile";
             if (value === false) {
                 clearTimeout(retry);
                 var backoff = Math.pow(2, Math.min(attempt - 1, 3));
@@ -247,17 +247,6 @@
         }
         global[name] = finish;
         load();
-    }
-
-    var tileRequests = [], activeTileRequests = 0, activeDetailRequests = 0, activeStepRequests = 0;
-    function isWalkingTile(job) {
-        return job.key.split("/", 1)[0] === global.WSU_ORIGINAL.walkingDestination;
-    }
-    function pumpTileRequests() {
-        while (activeTileRequests < 3 || (activeTileRequests === 3 && !activeStepRequests)) {
-            var selected = -1;
-            var bestPriority = Infinity;
-            for (var i = 0; i < tileRequests.length; ++i) {
         return function () {
             if (completed) return;
             var cancel = document.createElement("script");
@@ -269,6 +258,17 @@
             document.getElementsByTagName("head")[0].appendChild(cancel);
             finish(null);
         };
+    }
+
+    var tileRequests = [], activeTileRequests = 0, activeDetailRequests = 0, activeStepRequests = 0;
+    function isWalkingTile(job) {
+        return job.key.split("/", 1)[0] === global.WSU_ORIGINAL.walkingDestination;
+    }
+    function pumpTileRequests() {
+        while (activeTileRequests < 3 || (activeTileRequests === 3 && !activeStepRequests)) {
+            var selected = -1;
+            var bestPriority = Infinity;
+            for (var i = 0; i < tileRequests.length; ++i) {
                 var candidate = tileRequests[i];
                 var priority = isWalkingTile(candidate) ? 0 : candidate.detail ? 2 : 1;
                 if (activeTileRequests >= 3 && priority !== 0) continue;
