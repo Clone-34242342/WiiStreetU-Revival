@@ -1395,3 +1395,63 @@ On the post-power-on FTP check, the active save mount exposed
 `BaristaAccountSaveFile.dat` and the content mount exposed Wii U Menu
 region folders. This mount does not expose Wii Street U's WebKit save.
 A database read after launching Wii Street U is still needed.
+
+The background Cemu capture run registered all six packaged replacement
+encounters and retained the GamePad image after each tap. The Cape
+Agulhas lighthouse is visible in 012. The Kyoto and Times Square
+captures show the surrounding street, and 006 shows the Bangkok
+shopping street. The 017 and 025 captures show pavement rather than
+a recognizable view of the arch or the street's switchbacks. The
+fixture controls camera aim and some captures show significant roll,
+so these results verify the encounter and capture pipeline but leave
+normal clue-following camera behavior open.
+
+A follow-up fixture ends the title's training mode before turning gyro
+off. The JavaScript renderer reported zero roll for 017 and 025, and
+both taps still registered. The native panorama remained tilted in
+both screenshots. JavaScript marker projection and the visible native
+camera therefore need separate validation. Neither tilted screenshot
+can establish the landmark view from the recovered clue.
+
+The 017 render trace resolves the apparent simultaneous mismatch.
+The GamePad render was unfrozen and received zero roll immediately
+before the successful tap. The next render received 0.3338 turns of
+roll, and subsequent frames stayed near that value. The earlier
+screenshots were taken after a two-second delay and show the later
+pose. A pre-tap capture must be used for landmark comparison.
+
+A test-only pose override held both the renderer and marker camera
+level before touching 017 and 025. The 017 marker appears down a
+Paris street with the arch outside the frame. The 025 marker appears
+over the San Francisco skyline; the view shows a railing and foliage
+without the switchbacks. Both registered once. These captures establish
+that the current discovery views do not show their clue landmarks even
+with input drift removed. The test override is confined to the fixtures.
+
+All six packaged replacement encounters were rerun with the DualSense
+SDL input removed from each isolated Cemu profile. All six displayed and
+registered a tap. The captures largely face downward even with that
+input removed, so disconnecting the controller alone does not validate
+the landmarks. Normal-time landmark verification still requires a view
+that keeps the recovered marker and the clue subject in frame.
+
+A separate landmark-facing render at 353.9 degrees showed the Arc de
+Triomphe from the cached 017 panorama. The recovered clue preview faces
+north (`t1yaw: 0`), while the original discovery heading is 175 degrees.
+The two directions must be checked separately. The test kept the marker
+projection at its encounter heading while rendering the landmark heading,
+so apparent co-visibility in that screenshot is not evidence of normal
+play. A west-southwest render at 252.4 degrees from the 025 replacement
+still showed the nearby pavement; the switchbacks remain unverified.
+
+Traveler 025 now has a March 2011 capture on Lombard Street itself,
+replacing the Montclair Terrace capture. The fallback anchor was
+reprojected to preserve the recovered world position. Cemu resolved
+the original ID through the new fallback and rendered a recognizable
+brick switchback in the same frame as the marker, then registered the
+tap. This used a fixed-camera fixture with DualSense input removed.
+
+A subsequent Cemu launch used the rebuilt USA archive's catalog and
+scene assets directly, with only the camera fixture active. It
+displayed and registered Traveler 025. All 38 Lombard Street image
+files in the archive matched the verified candidate byte for byte.

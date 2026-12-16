@@ -95,7 +95,7 @@ RECORDS_FALLBACKS = {
         "panoid": "3SmsEx3f5vCCNXni0FXQQQ", "yaw": 174.534250, "len": 27.888668,
     },
     ("025", "nKd-f76UIuwPj7XDP9O8lQ"): {
-        "panoid": "MP-3AbAu_P4zoHdxqFwrJg", "yaw": 123.465176, "len": 51.739662,
+        "panoid": "rWiSemMGwFM9L32etsVjYQ", "yaw": 101.750217, "len": 60.912070,
     },
     ("008-01", "K8rEpk_amxn5LK1k6XfPUw"): {
         "panoid": "-fmztzkfLqI9IXeJYp16Cg", "yaw": 145.660236, "len": 47.235309,
