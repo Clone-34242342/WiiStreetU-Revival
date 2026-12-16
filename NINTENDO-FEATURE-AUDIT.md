@@ -1319,3 +1319,8 @@ The Chobe diagnostic reported an available fragment sprite but no
 panorama ID match in the Records update loop. The next control uses
 the packaged lookup and logs the ID match both at panorama display
 and in Records, so it can distinguish a lookup from a handoff issue.
+
+The Chobe retest with the packaged lookup confirmed that the display
+event reported the S100 ID and the active global catalog contained
+the matching replacement fragment. The marker update and tap remain
+separate checks.
