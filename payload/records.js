@@ -101,17 +101,18 @@
     }
 
     function visibleEncounter(record, panoramaId, camera, fov, width, height) {
-        if (record.panoid !== panoramaId || !camera || !(fov > 0 && fov < 90)) return null;
+        var placement = record.panoid === panoramaId ? record : record.fallback;
+        if (!placement || placement.panoid !== panoramaId || !camera || !(fov > 0 && fov < 90)) return null;
         var turns = 2 * Math.PI;
         if (!isFinite(camera.yaw) || !isFinite(camera.pitch) ||
                 (camera.roll != null && !isFinite(camera.roll))) return null;
         // Catalog headings use compass turns. The native camera's yaw
         // runs the other way. Pitch follows the native sprite transform.
-        var angle = (Number(record.yaw) / 360 + camera.yaw) * turns;
+        var angle = (Number(placement.yaw) / 360 + camera.yaw) * turns;
         var pitch = camera.pitch * turns;
         var roll = -(camera.roll || 0) * turns;
-        var right = Math.sin(angle) * Number(record.len);
-        var front = Math.cos(angle) * Number(record.len);
+        var right = Math.sin(angle) * Number(placement.len);
+        var front = Math.cos(angle) * Number(placement.len);
         var up = Number(record.posY);
         var depth = front * Math.cos(pitch) + up * Math.sin(pitch);
         if (!(depth > 0)) return null;

@@ -99,10 +99,17 @@ def recovered_records_catalog(data):
             for locale in ("US_French", "US_Spanish")
         }
         records.append(entry)
+    fragments = [dict(record) for record in data["nazo_obj"] if str(record.get("flag")) != "1"]
+    for fragment in fragments:
+        if fragment["id"] == "008-01" and fragment["panoid"] == "K8rEpk_amxn5LK1k6XfPUw":
+            # Preserve the recovered world anchor from the nearby archived camera.
+            fragment["fallback"] = {
+                "panoid": "-fmztzkfLqI9IXeJYp16Cg", "yaw": 145.660236, "len": 47.235309,
+            }
     label_ids = ("300", "400", "700", "712", "713")
     return {
         "records": records,
-        "fragments": [record for record in data["nazo_obj"] if str(record.get("flag")) != "1"],
+        "fragments": fragments,
         "date_format": label("hexagon_message", "714", ""),
         "touch_label": label("hexagon_message", "741", "Touch!"),
         "capture_label": label("hexagon_message", "740", ""),

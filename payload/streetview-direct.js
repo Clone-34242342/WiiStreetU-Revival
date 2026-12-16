@@ -612,7 +612,7 @@
         var walking = id && id === global.WSU_ORIGINAL.walkingDestination;
         if (coordinateMatch) id = coordinateMatch.panoid;
         var local = reefScene(id, lat, lng) || cachedRecommendation(id, lat, lng);
-        var encounter = id && encounters.some(function (row) { return row.panoid === id; });
+        var encounter = id && encounters.filter(function (row) { return row.panoid === id; })[0];
         if (encounter && (!local || local.Location.panoId !== id)) {
             // The recovered marker is anchored to this capture's camera position.
             // A historical substitute at the same coordinates cannot trigger it.
@@ -622,6 +622,8 @@
             } else {
                 metadataById(id, function (value) {
                     if (value && value.Location.panoId === id) callback(value);
+                    else if (encounter.fallback && local && local.Location.panoId === encounter.fallback.panoid)
+                        callback(JSON.parse(JSON.stringify(local)));
                     else if (nearby) callback(JSON.parse(JSON.stringify(nearby)));
                     else if (walking || coordinateMatch) metadataAt(lat, lng, radius, callback);
                     else callback(null);

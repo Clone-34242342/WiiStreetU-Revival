@@ -332,3 +332,15 @@ for (const walking of [false, true]) {
  assert.equal(arrival.Location.panoId,'nearby');
  assert.equal(e.jobs.size,1);
 }
+
+{
+ const e=environment(undefined,{
+  S100:{original:'old-fragment',lat:1,lng:2,scene:{Location:{panoId:'verified-fragment'}}}
+ });
+ e.window.WSU_RECORDS_CATALOG={fragments:[{panoid:'old-fragment',fallback:{panoid:'verified-fragment'}}]};
+ let arrival;
+ e.window.WSU_ORIGINAL.meta('?panoid=old-fragment',value=>arrival=value);
+ assert.equal(e.active()[0].key,'id/old-fragment');
+ e.complete(e.active()[0],null);
+ assert.equal(arrival.Location.panoId,'verified-fragment');
+}
