@@ -1227,7 +1227,9 @@ does not verify tile delivery.
 | IDs | Exact imagery evidence | Cemu encounter evidence |
 | --- | --- | --- |
 | 001 | Offline reef | Exact panorama, visible marker and successful tap on the stable-coordinate retry |
-| 002, 004, 006 | No usable original metadata in the live probe | Attempted startup; no panorama displayed in the test window |
+| 002 | No usable original metadata in the live probe | Original startup did not display a panorama; substitute rendered, tap pending |
+| 004 | Offline Times Square substitute | Adjusted marker accepted a tap in Cemu; packaged original-ID fallback test running |
+| 006 | Offline Bangkok substitute | Adjusted marker accepted a tap in Cemu; substitute is over 100 m from the original camera and needs clue-aligned visual verification |
 | 003 | Offline recommendation | Exact panorama, visible marker and successful tap |
 | 005 | Offline recommendation | Exact panorama, visible marker and successful tap; relaunch lost the discovery |
 | 007 | Offline recommendation | Exact panorama, visible marker and successful tap on targeted retry |
