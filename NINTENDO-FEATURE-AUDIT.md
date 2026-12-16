@@ -1308,3 +1308,9 @@ anchor (140° at 50 m from the recovered camera) projects to 145.66°
 at 47.24 m from S100. This uses the recovered coordinates and assumes
 equal camera elevation. The adjusted pose is test-only while the
 rendered landmark and touch placement are checked.
+
+The first Chobe substitute fixture displayed S100 but never reported
+a visible marker or accepted tap before the deadline. The follow-up
+also rendered S100. Its marker diagnostics are separate from the
+panorama-render event, so a successful render alone does not verify
+the proposed replacement placement.
