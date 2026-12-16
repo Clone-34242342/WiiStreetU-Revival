@@ -441,7 +441,14 @@ def install_panorama_detail_settings(app):
     insert_once(model, anchor, anchor + b'''var moveType=gm.models.SvModel.MOVE_TYPE;
 window.WSU_ORIGINAL.refiningPanorama=null;
 window.WSU_ORIGINAL.walkingDestination=
-    tag===moveType.ARROW||tag===moveType.ARROW1||tag===moveType.ARROW2?panoId:null;''')
+    tag===moveType.ARROW||tag===moveType.ARROW1||tag===moveType.ARROW2?panoId:null;
+if(window.WSU_ORIGINAL.walkingDestination)
+    if(_self.traceBalancePanorama)_self.traceBalancePanorama("walk-start",panoId,[level,Date.now()]);
+else if(tag!==moveType.REFRESH&&_self.traceBalancePanorama)
+    _self.traceBalancePanorama("area-start",panoId,[level,Date.now()]);''')
+    tiles_ready = b'_self.traceBalancePanorama("tiles-ready",tileList.panoId,[tileList.zoomLevel,tileList.tileCount]);'
+    if tiles_ready in model.read_bytes():
+        insert_once(model, tiles_ready, tiles_ready.replace(b'tileList.tileCount]', b'tileList.tileCount,Date.now()]'))
     anchor = b'this._downloadPanoramaDataByJSON=function(data,zoomLevel,isFirst,isCache){'
     insert_once(model, anchor, b'''var customArrival=null, initialShownLevel=2;
 var highDetailPending=false, refinementCeiling=5;
@@ -472,9 +479,14 @@ function arrivalZoom(data, level){
     refinementCeiling=5;
     window.WSU_ORIGINAL.refiningPanorama=null;
     var id=data.Location.panoId;
-    if(window.WSU_ORIGINAL.walkingDestination)window.WSU_ORIGINAL.walkingDestination=id;
+    var walking=!!window.WSU_ORIGINAL.walkingDestination;
+    if(walking)window.WSU_ORIGINAL.walkingDestination=id;
     if(level!==Config.StreetView.FIRST_LOAD_TILE_ZOOMLEVEL || offlinePanorama(data))return level;
-    var requested=supportedDetail(data,window.WSU_ORIGINAL.initialPanoramaDetail);
+    // Use completed base tiles when available. For a cold step, show the
+    // smaller level first and let the normal refinement timer sharpen it.
+    var initial=window.WSU_ORIGINAL.initialPanoramaDetail;
+    var directJump=_self._moveTagName===""&&_self._displayedTileList;
+    var requested=supportedDetail(data,walking||(directJump&&initial===2)?1:initial);
     if(requested>3&&_self._displayedTileList&&_self._displayedTileList.zoomLevel>3)return level;
     if(requested===level)return level;
     var sphere=_self._svPrecache.getSphere(id);
@@ -560,15 +572,33 @@ if(previous&&previous.zoomLevel>3)renderer.enableSphere(previous.zoomLevel,false
 renderer.enableSphere(zoomLevel,true);
 if(previous&&previous.zoomLevel>3&&previous.zoomLevel!==zoomLevel)renderer.releaseTileList(previous);
 highDetailPending=false''')
-    insert_once(model, b'function prepareNextPanorama(arrow){',
+    if b'function prepareNextPanorama(arrow){' in model.read_bytes():
+        insert_once(model, b'function prepareNextPanorama(arrow){',
                 b'''function prepareNextPanorama(arrow){
     if(highDetailPending||(_self._displayedTileList&&_self._displayedTileList.zoomLevel>3))return;''')
+    if b'if(now<warmAfter)return;' in model.read_bytes():
+        warm_wait = b'if(now<warmAfter)return;'
+        insert_once(model, warm_wait, warm_wait + b'''
+        if(!_self._isTrainingMode&&warmRequestedTarget!==arrow.panoId){
+            warmRequestedTarget=arrow.panoId;
+            warmRequestedUntil=now+2000;
+            _self._cacheArrow(arrow,Config.StreetView.FIRST_LOAD_TILE_ZOOMLEVEL);
+        }''')
+        warm_target = b'var warmTarget=null, warmAfter=0;'
+        insert_once(model, warm_target, warm_target + b'var warmRequestedTarget=null, warmRequestedUntil=0;')
+        reset_warm_target = b'    warmTarget=null;\n}'
+        insert_once(model, reset_warm_target, b'    warmTarget=null;warmRequestedTarget=null;\n}')
     anchor = b'_self._displayedTileList = tileList;\n_self._dispatchSuccessEvent(gm.models.SvModel.SUCCESS_NAME.QUALITY'
     insert_once(model, anchor, b'''_self._displayedTileList = tileList;
 window.WSU_ORIGINAL.refiningPanorama=null;
 _self._dispatchSuccessEvent(gm.models.SvModel.SUCCESS_NAME.QUALITY''')
 
     view = app / "js/gm/views/SvViewModel.js"
+    # Held input advances after the displayed step unlocks, using its prefetched neighbor.
+    for direction in (b"Front", b"Back"):
+        move = b"_self._model.goto" + direction + b"Panorama("
+        insert_once(view, move + b"Config.StreetView.FIRST_LOAD_TILE_ZOOMLEVEL,Config.StreetView.DASH_MODE_SKIP_COUNT)",
+                    move + b")")
     anchor = (b'var bFound=false;var listLength=_self._cachedPanoList.length;'
               b'for(var i=0;i<listLength;i++){if(arrow.panoId===_self._cachedPanoList[i]){bFound=true;break}}'
               b'if(!bFound)traceBoardGate("wait-cache",arrow.panoId);\n'
@@ -577,6 +607,23 @@ _self._dispatchSuccessEvent(gm.models.SvModel.SUCCESS_NAME.QUALITY''')
                 b'if(_self._model.gotoFrontPanorama()){')
     insert_once(view, b'else if(bFound){traceBoardGate("wait-renderer",arrow.panoId);}',
                 b'else{traceBoardGate("wait-renderer",arrow.panoId);}')
+    model_wait = b'this.loadHiQualityPanorama=function(settingsChanged){'
+    insert_once(model, model_wait, b'''this.isForwardPrefetchPending=function(){
+    if(typeof warmRequestedTarget==="undefined"||!warmRequestedTarget||Date.now()>warmRequestedUntil)return false;
+    var sphere=_self._svPrecache.getSphere(warmRequestedTarget);
+    var base=sphere&&sphere.tileLists[Config.StreetView.FIRST_LOAD_TILE_ZOOMLEVEL];
+    return !base||!base.isLoaded||
+        (base.tileCount>0&&base.tileCount<=8&&base.cachedCount!==base.tileCount);
+};''' + model_wait)
+    refine = b'_self._model.loadHiQualityPanorama()};this._loadCountryCode='
+    insert_once(view, refine, b'''if(_self._model.isForwardPrefetchPending()){
+    _self._lv3Timer.start();
+    return;
+}''' + refine)
+    displayed_trace = b'_self._model.traceBalancePanorama("pano-displayed",e.panoId,[e.data.Links?e.data.Links.length:0,_self._xFlag]);'
+    if displayed_trace in view.read_bytes():
+        insert_once(view, displayed_trace,
+                displayed_trace.replace(b'_self._xFlag]', b'_self._xFlag,Date.now()]'))
     anchor = b'case SvModel.SUCCESS_NAME.REFRESH:_self._onSvSuccessRefresh(e);break;'
     insert_once(view, anchor, anchor + b'''case SvModel.SUCCESS_NAME.QUALITY:
         if(window.WSU_ORIGINAL.gradualSharpening)_self._lv3Timer.start();

@@ -210,18 +210,21 @@
         // native HTTPS fetch must not be declared missing after 12 seconds.
         var timer = setTimeout(function () {
             if (global.WSU_TRACE)
-                global.WSU_TRACE.event("request-timeout", [route === "tile" ? 1 : 0, attempt]);
+                global.WSU_TRACE.event("request-timeout", [isPanoramaTile ? 1 : 0, attempt]);
             finish(null);
-        }, route === "tile" ? 30000 : 12000);
+        }, isPanoramaTile ? 30000 : 12000);
         function clearScript() {
             if (script && script.parentNode) script.parentNode.removeChild(script);
         }
         function finish(value, rings) {
             if (completed) return;
             clearScript();
+        var isPanoramaTile = route === "step" || route === "tile";
             if (value === false) {
                 clearTimeout(retry);
-                retry = setTimeout(load, Math.min(720, 180 * Math.pow(2, Math.min(attempt - 1, 2))));
+                var backoff = Math.pow(2, Math.min(attempt - 1, 3));
+                var delay = route === "step" ? Math.min(360, 80 * backoff) : Math.min(720, 180 * backoff);
+                retry = setTimeout(load, delay);
                 return;
             }
             completed = true;
@@ -253,6 +256,17 @@
             var selected = -1;
             var bestPriority = Infinity;
             for (var i = 0; i < tileRequests.length; ++i) {
+        return function () {
+            if (completed) return;
+            var cancel = document.createElement("script");
+            function cleanup() {
+                if (cancel.parentNode) cancel.parentNode.removeChild(cancel);
+            }
+            cancel.onload = cancel.onerror = cleanup;
+            cancel.src = service + "cancel." + name + ".1.tile.js";
+            document.getElementsByTagName("head")[0].appendChild(cancel);
+            finish(null);
+        };
                 var candidate = tileRequests[i];
                 var priority = isWalkingTile(candidate) ? 0 : candidate.detail ? 2 : 1;
                 if (activeTileRequests >= 3 && priority !== 0) continue;
@@ -272,12 +286,13 @@
         ++activeTileRequests;
         if (walking) ++activeStepRequests;
         if (job.detail) ++activeDetailRequests;
-        request(walking && stepTileRoute ? "step" : "tile", job.key, function (value) {
+        job.cancelActive = request(walking && stepTileRoute ? "step" : "tile", job.key, function (value) {
             --activeTileRequests;
             if (walking) --activeStepRequests;
             if (job.detail) --activeDetailRequests;
             job.callback(value);
-            pumpTileRequests();
+            if (job.canceling) setTimeout(pumpTileRequests, 0);
+            else pumpTileRequests();
         });
     }
     function queueTileRequest(key, detail, callback) {
@@ -285,7 +300,12 @@
         tileRequests.push(job);
         pumpTileRequests();
         return function () {
-            if (job.started) return false;
+            if (job.started) {
+                if (!job.detail) return false;
+                job.canceling = true;
+                job.cancelActive();
+                return true;
+            }
             var index = tileRequests.indexOf(job);
             if (index >= 0) tileRequests.splice(index, 1);
             return true;
@@ -569,6 +589,14 @@
         if (id && localMetadata[id]) {
             setTimeout(function () { finish(JSON.parse(JSON.stringify(localMetadata[id]))); }, 0);
             return;
+        // Preserve the links of the visible panorama when walking.
+        if (id && id === global.WSU_ORIGINAL.walkingDestination) {
+            metadataById(id, function (value) {
+                if (value && value.Location.panoId === id) callback(value);
+                else metadataAt(lat, lng, radius, callback);
+            });
+            return;
+        }
         }
         if (capture && eventMode === "on") {
             historicalCapture(capture, function (candidate, notify) {

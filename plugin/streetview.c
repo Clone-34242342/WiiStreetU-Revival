@@ -37,11 +37,11 @@ static _Alignas(32) uint8_t serviceStack[2][96 * 1024];
 static atomic_bool stopping;
 static bool threadStarted[2];
 static bool curlReady;
-static atomic_bool detailedLogging = true;
+static atomic_bool detailedLogging = false;
 static atomic_bool autoEnterStreetView = false;
 static atomic_bool historicalEvents = true;
-static atomic_bool preferPreV96 = false;
-static atomic_bool originalMenus = true;
+static atomic_bool preferPreV96 = true;
+static atomic_bool originalMenus = false;
 static atomic_int initialPanoramaDetail = 2;
 static atomic_int sharpenPanoramaDetail = 3;
 static atomic_bool gradualSharpening = false;
@@ -168,7 +168,7 @@ static WUPSConfigAPICallbackStatus configOpened(WUPSConfigCategoryHandle root) {
             tvMapAndSatelliteChanged, "On", "Off");
     if (status == WUPSCONFIG_API_RESULT_SUCCESS)
         status = WUPSConfigItemBoolean_AddToCategoryEx(
-            root, loggingKey, "Detailed logging", true, WSULoggingEnabled(), loggingChanged, "On", "Off");
+            root, loggingKey, "Detailed logging", false, WSULoggingEnabled(), loggingChanged, "On", "Off");
     if (status == WUPSCONFIG_API_RESULT_SUCCESS)
         status = WUPSConfigItemBoolean_AddToCategoryEx(
             root, autoEnterKey, "Auto-enter Street View", false,
@@ -181,12 +181,12 @@ static WUPSConfigAPICallbackStatus configOpened(WUPSConfigCategoryHandle root) {
             historicalEventsChanged, "On", "Off");
     if (status == WUPSCONFIG_API_RESULT_SUCCESS)
         status = WUPSConfigItemBoolean_AddToCategoryEx(
-            root, preferPreV96Key, "Prefer pre-v96 Google imagery", false,
+            root, preferPreV96Key, "Prefer pre-v96 Google imagery", true,
             atomic_load_explicit(&preferPreV96, memory_order_relaxed),
             preferPreV96Changed, "On", "Off");
     if (status == WUPSCONFIG_API_RESULT_SUCCESS)
         status = WUPSConfigItemBoolean_AddToCategoryEx(
-            root, originalMenusKey, "Original Game Asset Menus", true,
+            root, originalMenusKey, "Original Game Asset Menus", false,
             atomic_load_explicit(&originalMenus, memory_order_relaxed),
             originalMenusChanged, "True", "False");
     return status == WUPSCONFIG_API_RESULT_SUCCESS
@@ -232,6 +232,7 @@ struct Download {
     size_t length;
     size_t capacity;
     long httpStatus;
+    long newConnections;
 };
 
 static size_t receiveBody(char *bytes, size_t size, size_t count, void *context) {
@@ -258,17 +259,12 @@ static size_t receiveBody(char *bytes, size_t size, size_t count, void *context)
     return length;
 }
 
-static bool fetch(const char *url, const char *post, struct Download *body) {
-    CURL *curl = curl_easy_init();
-    if (!curl)
-        return false;
+static bool fetch(CURL *curl, const char *url, const char *post, struct Download *body) {
+    curl_easy_setopt(curl, CURLOPT_HTTPGET, 1L);
     struct curl_slist *headers = NULL;
     if (post) {
         headers = curl_slist_append(NULL, "Content-Type: application/json+protobuf");
-        if (!headers) {
-            curl_easy_cleanup(curl);
-            return false;
-        }
+        if (!headers) return false;
         curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
         curl_easy_setopt(curl, CURLOPT_POSTFIELDS, post);
     }
@@ -285,8 +281,15 @@ static bool fetch(const char *url, const char *post, struct Download *body) {
     CURLcode status = curl_easy_perform(curl);
     body->httpStatus = 0;
     curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &body->httpStatus);
-    curl_easy_cleanup(curl);
+    if (WSULoggingEnabled()) {
+        long opened = 0;
+        if (curl_easy_getinfo(curl, CURLINFO_NUM_CONNECTS, &opened) == CURLE_OK)
+            body->newConnections += opened;
+    }
+    curl_easy_setopt(curl, CURLOPT_HTTPHEADER, NULL);
+    curl_easy_setopt(curl, CURLOPT_POSTFIELDS, NULL);
     curl_slist_free_all(headers);
+    if (status == CURLE_ABORTED_BY_CALLBACK) return false;
     if (status != CURLE_OK || body->httpStatus != 200) {
         OSReport("[WSU Direct] Provider request failed: curl=%d HTTP=%ld\n", (int) status, body->httpStatus);
         return false;
@@ -306,7 +309,7 @@ static bool coordinate(const char *value, double limit, double *out) {
     return end != value && *end == '\0' && isfinite(*out) && fabs(*out) <= limit;
 }
 
-static bool fetchMetadata(const char *args, struct Download *body) {
+static bool fetchMetadata(CURL *curl, const char *args, struct Download *body) {
     if (strncmp(args, "id/", 3) == 0 && validId(args + 3)) {
         char url[640];
         snprintf(url, sizeof(url),
@@ -316,7 +319,7 @@ static bool fetchMetadata(const char *args, struct Download *body) {
                  "!1m3!1e2!2b1!3e2!1m3!1e2!2b0!3e3!1m3!1e3!2b1!3e2!1m3!1e3!2b0!3e3"
                  "!1m3!1e8!2b0!3e3!1m3!1e1!2b0!3e3!1m3!1e4!2b0!3e3!1m3!1e10!2b1!3e2"
                  "!1m3!1e10!2b0!3e3!11m2!3m1!4b1", args + 3);
-        return fetch(url, NULL, body);
+        return fetch(curl, url, NULL, body);
     }
     char lat[24], lng[24];
     double latitude, longitude;
@@ -340,11 +343,11 @@ static bool fetchMetadata(const char *args, struct Download *body) {
              "[[\"apiv3\",null,null,null,\"US\"],[[null,null,%.6f,%.6f],%u],"
              "[null,[\"en\",\"en\"],null,null,null,null,null,null,[%u],null,[[[%u,true,2]]]],"
              "[[1,2,3,4,6,8,12],null,null,null,[],[]]]", latitude, longitude, radius, type, type);
-    return fetch("https://maps.googleapis.com/$rpc/google.internal.maps.mapsjs.v1."
+    return fetch(curl, "https://maps.googleapis.com/$rpc/google.internal.maps.mapsjs.v1."
                  "MapsJsInternalService/SingleImageSearch", post, body);
 }
 
-static bool fetchTile(const char *args, struct Download *body) {
+static bool fetchTile(CURL *curl, const char *args, struct Download *body) {
     char id[97];
     unsigned level, x, y;
     int end = 0;
@@ -354,10 +357,10 @@ static bool fetchTile(const char *args, struct Download *body) {
     char url[280];
     snprintf(url, sizeof(url), "https://streetviewpixels-pa.googleapis.com/v1/tile?"
              "cb_client=maps_sv.tactile&panoid=%s&zoom=%u&x=%u&y=%u", id, level, x, y);
-    return fetch(url, NULL, body) && body->length >= 3 && memcmp(body->data, "\xff\xd8\xff", 3) == 0;
+    return fetch(curl, url, NULL, body) && body->length >= 3 && memcmp(body->data, "\xff\xd8\xff", 3) == 0;
 }
 
-static bool fetchThumbnail(const char *args, struct Download *body) {
+static bool fetchThumbnail(CURL *curl, const char *args, struct Download *body) {
     char id[97];
     unsigned width, height;
     int yaw, pitch, end = 0;
@@ -368,7 +371,7 @@ static bool fetchThumbnail(const char *args, struct Download *body) {
     char url[340];
     snprintf(url, sizeof(url), "https://streetviewpixels-pa.googleapis.com/v1/thumbnail?"
              "cb_client=maps_sv.tactile&w=%u&h=%u&pitch=%d&panoid=%s&yaw=%d", width, height, pitch, id, yaw);
-    return fetch(url, NULL, body) && body->length >= 3 && memcmp(body->data, "\xff\xd8\xff", 3) == 0;
+    return fetch(curl, url, NULL, body) && body->length >= 3 && memcmp(body->data, "\xff\xd8\xff", 3) == 0;
 }
 
 static void reportTile(const char *args, const struct Download *body, OSTime elapsed, bool ok) {
@@ -397,7 +400,7 @@ static void reportTile(const char *args, const struct Download *body, OSTime ela
              (unsigned)OSTicksToMilliseconds(elapsed));
 }
 
-static bool fetchSearch(const char *args, struct Download *body) {
+static bool fetchSearch(CURL *curl, const char *args, struct Download *body) {
     size_t len = strlen(args);
     if (!len || len > 186 || len % 2 || strspn(args, "0123456789abcdef") != len)
         return false;
@@ -409,10 +412,10 @@ static bool fetchSearch(const char *args, struct Download *body) {
         *out++ = args[i+1];
     }
     *out = '\0';
-    return fetch(url, NULL, body);
+    return fetch(curl, url, NULL, body);
 }
 
-static bool fetchDirections(const char *args, struct Download *body) {
+static bool fetchDirections(CURL *curl, const char *args, struct Download *body) {
     if ((args[0] != 'c' && args[0] != 'f') || args[1] != '/')
         return false;
     char url[384];
@@ -439,10 +442,10 @@ static bool fetchDirections(const char *args, struct Download *body) {
     static const char options[] = "?overview=full&geometries=geojson&steps=false&generate_hints=false&alternatives=true";
     if ((size_t)length + sizeof(options) > sizeof(url)) return false;
     memcpy(url + length, options, sizeof(options));
-    return fetch(url, NULL, body);
+    return fetch(curl, url, NULL, body);
 }
 
-static bool fetchLocalData(const char *args, struct Download *body, bool elevation) {
+static bool fetchLocalData(CURL *curl, const char *args, struct Download *body, bool elevation) {
     char lat[24], lng[24], url[370];
     int end = 0;
     double x, y;
@@ -451,15 +454,15 @@ static bool fetchLocalData(const char *args, struct Download *body, bool elevati
         return false;
     if (elevation) {
         snprintf(url, sizeof(url), "https://api.open-meteo.com/v1/elevation?latitude=%.3f&longitude=%.3f", x, y);
-        return fetch(url, NULL, body);
+        return fetch(curl, url, NULL, body);
     }
     snprintf(url, sizeof(url), "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f"
              "&current=temperature_2m,weather_code,relative_humidity_2m,wind_speed_10m"
              "&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=5&timezone=auto", x, y);
-    return fetch(url, NULL, body);
+    return fetch(curl, url, NULL, body);
 }
 
-static bool fetchMap(const char *args, struct Download *body) {
+static bool fetchMap(CURL *curl, const char *args, struct Download *body) {
     char provider, url[400];
     unsigned z, x, y;
     int end = 0;
@@ -476,7 +479,7 @@ static bool fetchMap(const char *args, struct Download *body) {
                  "*211m3*211e10*212b1*213e2*212b1*214b1!4m2!1ssvl!2s*211b1*212b1"
                  "!3m11!2sen!3sUS!12m4!1e68!2m2!1sset!2sRoadmap!12m3!1e37!2m1!1ssmartmaps!5m1!5f1", z, x, y);
         if (OSGetTime() >= rasterRetry) {
-            if (fetch(url, NULL, body) && body->length >= 8 &&
+            if (fetch(curl, url, NULL, body) && body->length >= 8 &&
                 !memcmp(body->data, "\x89PNG\r\n\x1a\n", 8))
                 return true;
             if (body->httpStatus == 403 || body->httpStatus == 429)
@@ -486,7 +489,7 @@ static bool fetchMap(const char *args, struct Download *body) {
         body->length = 0;
         snprintf(url, sizeof(url), "https://www.google.com/maps/photometa/ac/v1?"
                  "pb=!1m1!1smaps_sv.tactile!6m3!1i%u!2i%u!3i17!8b1", x, y);
-        return fetch(url, NULL, body) && body->length >= 5 &&
+        return fetch(curl, url, NULL, body) && body->length >= 5 &&
                !memcmp(body->data, ")]}'", 4);
     }
     if (provider == 'o')
@@ -502,7 +505,7 @@ static bool fetchMap(const char *args, struct Download *body) {
                  "USGSImageryOnly/MapServer/tile/%u/%u/%u?blankTile=false", z, y, x);
     else
         return false;
-    return fetch(url, NULL, body) && body->length >= 8 &&
+    return fetch(curl, url, NULL, body) && body->length >= 8 &&
            (!memcmp(body->data, "\xff\xd8\xff", 3) || !memcmp(body->data, "\x89PNG\r\n\x1a\n", 8));
 }
 
@@ -524,7 +527,9 @@ struct Job {
     char *response;
     OSTime lastAccess;
     OSTime queuedAt;
+    OSTime readyAt;
     bool delivered;
+    atomic_bool canceled;
 };
 static unsigned jobPriority(const struct Job *job) {
     if (!strcmp(job->route, "step")) return 0;
@@ -581,7 +586,7 @@ static bool parsePath(const char *path, char *route, char *callback, char *args,
     if (sscanf(name, "%7[^.].%23[^.].%u.%n", route, callback, poll, &offset) != 3 ||
         !offset || *poll > 99 || (serviceLane(route) && strcmp(route, "search") &&
                                   strcmp(route, "weather") && strcmp(route, "elev") && strcmp(route, "map") &&
-                                  strcmp(route, "thumb") && strcmp(route, "route")) ||
+                                  strcmp(route, "thumb") && strcmp(route, "route") && strcmp(route, "cancel")) ||
         strncmp(callback, "wsud", 4) || !isdigit((unsigned char) callback[4]) ||
         callback[4 + strspn(callback + 4, "0123456789")])
         return false;
@@ -669,6 +674,28 @@ static int getScript(const char *path, char **data, size_t *size) {
     if (!parsePath(path, route, callback, args, &poll))
         return -ENOENT;
     OSLockMutex(&jobLock);
+    if (!strcmp(route, "cancel")) {
+        if (data) {
+            for (size_t i = 0; i < sizeof(jobs) / sizeof(jobs[0]); ++i) {
+                struct Job *candidate = &jobs[i];
+                if (candidate->state == JOB_FREE || strcmp(candidate->callback, callback) ||
+                    !isTileRoute(candidate->route))
+                    continue;
+                if (candidate->state == JOB_RUNNING) {
+                    atomic_store(&candidate->canceled, true);
+                } else {
+                    free(candidate->response);
+                    candidate->response = NULL;
+                    candidate->state = JOB_FREE;
+                }
+                break;
+            }
+            *data = strdup("/* canceled */");
+        }
+        *size = sizeof("/* canceled */") - 1;
+        OSUnlockMutex(&jobLock);
+        return data && !*data ? -ENOMEM : 0;
+    }
     struct Job *job = NULL;
     struct Job *slot = NULL;
     struct Job *reclaim = NULL;
@@ -710,6 +737,8 @@ static int getScript(const char *path, char **data, size_t *size) {
     char status[48];
     const char *script = status;
     bool final = false;
+    bool logDelivery = false;
+    OSTime deliveryWait = 0;
     if (!job) {
         // The script client polls again when all slots are temporarily busy.
         snprintf(status, sizeof(status), "%s(false);", callback);
@@ -729,9 +758,16 @@ static int getScript(const char *path, char **data, size_t *size) {
     *size = strlen(script);
     if (data) {
         *data = strdup(script);
-        if (final && *data) job->delivered = true;
+        if (final && *data) {
+            logDelivery = !job->delivered && WSULoggingEnabled();
+            deliveryWait = now - job->readyAt;
+            job->delivered = true;
+        }
     }
     OSUnlockMutex(&jobLock);
+    if (logDelivery)
+        OSReport("[WSU Trace] request delivery route=%s wait=%ums polls=%u\n",
+                 route, (unsigned)OSTicksToMilliseconds(deliveryWait), poll);
     return data && !*data ? -ENOMEM : 0;
 }
 
@@ -808,9 +844,20 @@ static const ContentRedirectionDeviceABI device = {
     .stat = deviceStat,
 };
 
+static int checkJobCanceled(void *context, curl_off_t total, curl_off_t received,
+                            curl_off_t uploadTotal, curl_off_t uploaded) {
+    (void)total;
+    (void)received;
+    (void)uploadTotal;
+    (void)uploaded;
+    const struct Job *job = context;
+    return atomic_load(&job->canceled);
+}
+
 static int runService(int argc, const char **argv) {
     (void) argv;
     unsigned lane = (unsigned) argc;
+    CURL *curl = curlReady ? curl_easy_init() : NULL;
     while (!atomic_load(&stopping)) {
         OSWaitSemaphore(&jobReady[lane]);
         if (atomic_load(&stopping)) break;
@@ -825,25 +872,33 @@ static int runService(int argc, const char **argv) {
         OSUnlockMutex(&jobLock);
         if (!job) continue;
         struct Download body = {0};
+        if (curl) {
+            curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, checkJobCanceled);
+            curl_easy_setopt(curl, CURLOPT_XFERINFODATA, job);
+            curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+        }
         OSTime started = OSGetTime();
-        bool ok = curlReady && (!strcmp(job->route, "meta") ? fetchMetadata(job->args, &body) :
-                                isTileRoute(job->route) ? fetchTile(job->args, &body) :
-                                !strcmp(job->route, "thumb") ? fetchThumbnail(job->args, &body) :
-                                !strcmp(job->route, "search") ? fetchSearch(job->args, &body) :
-                                !strcmp(job->route, "route") ? fetchDirections(job->args, &body) :
-                                !strcmp(job->route, "weather") ? fetchLocalData(job->args, &body, false) :
-                                !strcmp(job->route, "elev") ? fetchLocalData(job->args, &body, true) :
-                                fetchMap(job->args, &body));
+        bool ok = curl && (!strcmp(job->route, "meta") ? fetchMetadata(curl, job->args, &body) :
+                                isTileRoute(job->route) ? fetchTile(curl, job->args, &body) :
+                                !strcmp(job->route, "thumb") ? fetchThumbnail(curl, job->args, &body) :
+                                !strcmp(job->route, "search") ? fetchSearch(curl, job->args, &body) :
+                                !strcmp(job->route, "route") ? fetchDirections(curl, job->args, &body) :
+                                !strcmp(job->route, "weather") ? fetchLocalData(curl, job->args, &body, false) :
+                                !strcmp(job->route, "elev") ? fetchLocalData(curl, job->args, &body, true) :
+                                fetchMap(curl, job->args, &body));
+        OSTime fetched = OSGetTime();
         char *rings = ok && !strcmp(job->route, "map") && job->args[0] == 'g' &&
                       body.length >= 8 && !memcmp(body.data, "\x89PNG\r\n\x1a\n", 8)
                       ? guideRings(body.data, body.length) : NULL;
         char *response = ok ? makeScript(job->callback, &body, rings) : NULL;
         free(rings);
+        OSTime prepared = OSGetTime();
         if (WSULoggingEnabled()) {
-            OSReport("[WSU Trace] request route=%s priority=%u queue=%ums fetch=%ums ok=%d\n",
+            OSReport("[WSU Trace] request route=%s priority=%u queue=%ums fetch=%ums encode=%ums ok=%d new_connections=%ld\n",
                      job->route, jobPriority(job),
                      (unsigned)OSTicksToMilliseconds(started - job->queuedAt),
-                     (unsigned)OSTicksToMilliseconds(OSGetTime() - started), (int)ok);
+                     (unsigned)OSTicksToMilliseconds(fetched - started),
+                     (unsigned)OSTicksToMilliseconds(prepared - fetched), (int)ok, body.newConnections);
             if (isTileRoute(job->route)) reportTile(job->args, &body, OSGetTime() - started, ok);
             if (!strcmp(job->route, "meta") && !strncmp(job->args, "sphere/", 7))
                 OSReport("[WSU Trace] guide sphere http=%ld bytes=%u delivered=%d\n",
@@ -862,10 +917,20 @@ static int runService(int argc, const char **argv) {
         }
         free(body.data);
         OSLockMutex(&jobLock);
-        job->response = response;
-        job->state = JOB_DONE;
+        bool canceled = atomic_load(&job->canceled);
+        if (canceled) {
+            free(response);
+            job->state = JOB_FREE;
+        } else {
+            job->response = response;
+            job->readyAt = OSGetTime();
+            job->state = JOB_DONE;
+        }
         OSUnlockMutex(&jobLock);
+        if (canceled && WSULoggingEnabled())
+            OSReport("[WSU Trace] canceled active panorama tile\n");
     }
+    if (curl) curl_easy_cleanup(curl);
     return 0;
 }
 

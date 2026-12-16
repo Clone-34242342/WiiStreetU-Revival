@@ -4,17 +4,15 @@ Wii Street U is a way to explore Street View on a Wii U. The TV can show a map w
 
 ## Download and install
 
-You’ll need Wii Street U **v144**, Aroma, and SDCafiine. Pick the download for the region of your installed game. The latest recovered complete release is **v0.4.16**.
+You’ll need Wii Street U **v144**, Aroma, and SDCafiine. Pick the download for the region of your installed game.
 
-| Game region | Standard | Archive | Update |
-| --- | --- | --- | --- |
-| North America | [Standard](https://github.com/Clone-34242342/WiiStreetU-Revival/releases/download/v0.4.16/Wii-Street-U-Revival-v0.4.16-Standard-USA.zip) | [Archive](https://github.com/Clone-34242342/WiiStreetU-Revival/releases/download/v0.4.16/Wii-Street-U-Revival-v0.4.16-Archive-USA.zip) | [Update](https://github.com/Clone-34242342/WiiStreetU-Revival/releases/download/v0.4.16/Wii-Street-U-Revival-v0.4.16-Update-USA.zip) |
-| Europe | [Standard](https://github.com/Clone-34242342/WiiStreetU-Revival/releases/download/v0.4.16/Wii-Street-U-Revival-v0.4.16-Standard-EUR.zip) | [Archive](https://github.com/Clone-34242342/WiiStreetU-Revival/releases/download/v0.4.16/Wii-Street-U-Revival-v0.4.16-Archive-EUR.zip) | [Update](https://github.com/Clone-34242342/WiiStreetU-Revival/releases/download/v0.4.16/Wii-Street-U-Revival-v0.4.16-Update-EUR.zip) |
-| Japan | [Standard](https://github.com/Clone-34242342/WiiStreetU-Revival/releases/download/v0.4.16/Wii-Street-U-Revival-v0.4.16-Standard-JPN.zip) | [Archive](https://github.com/Clone-34242342/WiiStreetU-Revival/releases/download/v0.4.16/Wii-Street-U-Revival-v0.4.16-Archive-JPN.zip) | [Update](https://github.com/Clone-34242342/WiiStreetU-Revival/releases/download/v0.4.16/Wii-Street-U-Revival-v0.4.16-Update-JPN.zip) |
+| Game region | Full Archive |
+| --- | --- |
+| United States | [USA ZIP](https://github.com/Clone-34242342/WiiStreetU-Revival/releases/latest/download/Wii-Street-U-Revival-Archive-USA.zip) |
+| Europe | [EUR ZIP](https://github.com/Clone-34242342/WiiStreetU-Revival/releases/latest/download/Wii-Street-U-Revival-Archive-EUR.zip) |
+| Japan | [JPN ZIP](https://github.com/Clone-34242342/WiiStreetU-Revival/releases/latest/download/Wii-Street-U-Revival-Archive-JPN.zip) |
 
-- **Standard** is the usual download. It includes the underwater panoramas and offline previews for Nintendo’s 96 recommended spots.
-- **Archive** also includes an arrival panorama for each recommended spot and each of the 28 documented Mysterious Traveler locations. A few spots use replacement imagery.
-- **Update** is the small download for anyone who already installed the v0.4.15 Standard or Archive pack. Your existing offline imagery stays on the card.
+Each archive includes the full regional overlay, the Aroma plugin, and offline imagery for the recommended spots and documented Mysterious Traveler locations. A few spots use replacement imagery.
 
 Extract the ZIP and merge its `wiiu` folder into the root of your SD card. If you’re updating, close Wii Street U first, allow matching files to be replaced, and reload Aroma so it picks up the new plugin. Launch the game and choose **Wii Street U Revival** in SDCafiine.
 
@@ -30,16 +28,14 @@ For the underwater tour, choose **Great Barrier Reef** for the original turtle p
 
 ### Aroma settings
 
-- **Original Game Asset Menus** is on by default. Turn it off to try the later menu recreation, Route View, and Slideshow. Relaunch Wii Street U after changing it.
+- **Original Game Asset Menus** is off by default. This enables the later menu recreation, Route View, and Slideshow. Relaunch Wii Street U after changing it.
 - **Initial Panorama Detail** and **Sharpen Panorama To** default to **2** and **3**. Try initial level **1** if uncached steps feel slow. **Gradual Sharpening** displays the levels in between. These settings can be changed while the app runs. [Panorama detail and GamePad zoom](PANORAMA-DETAIL.md)
 - **TV Street View Coverage** and **TV Map and Satellite** are on by default. Both can be disabled in the plugin settings.
-- **Historical event imagery** is on by default for known recommendation and Traveler locations. **Prefer pre-v96 Google imagery** is off by default. When enabled, it looks for captures before the September 18, 2013 Balance Board update. The link between that date and raw title version 96 is still unverified. Offline panoramas take priority. Relaunch after changing either setting. [Nintendo’s update history](https://www.nintendo.co.jp/wiiu/whxj/softupdateinfo/index.html)
+- **Historical event imagery** is on by default for known recommendation and Traveler locations. **Prefer pre-v96 Google imagery** is on by default. When enabled, it looks for captures before the September 18, 2013 Balance Board update. The link between that date and raw title version 96 is still unverified. Offline panoramas take priority. Relaunch after changing either setting. [Nintendo’s update history](https://www.nintendo.co.jp/wiiu/whxj/softupdateinfo/index.html)
 
 North American hardware has been used for gameplay tests. European v144 displayed a live Street View panorama in Cemu with the Revival Aroma plugin. Japanese v144 booted with the same plugin, delivered live map tiles, and displayed Japanese text after the Wii U system fonts were installed in the test profile. Both Cemu tests applied the regional content overlay to a temporary title copy. European and Japanese installs through SD Cafiine on physical hardware are still pending.
 
 ## Build or debug locally
-
-The ready-to-copy ZIPs are all you need for a normal install. The Python packages are for preparing your own layout or working on the patch. [North America](https://github.com/Clone-34242342/WiiStreetU-Revival/releases/download/v0.4.16/Wii-Street-U-Revival-v0.4.16-Python-USA.zip) · [Europe](https://github.com/Clone-34242342/WiiStreetU-Revival/releases/download/v0.4.16/Wii-Street-U-Revival-v0.4.16-Python-EUR.zip) · [Japan](https://github.com/Clone-34242342/WiiStreetU-Revival/releases/download/v0.4.16/Wii-Street-U-Revival-v0.4.16-Python-JPN.zip)
 
 Use a clean North American v96 dump for the original client scripts and a v144 dump for your target region. The v144 app originally downloaded those scripts from Nintendo’s CDN. The installer reads both dumps locally.
 
@@ -66,7 +62,7 @@ The output is `plugin/WiiStreetU-Direct.wps`. You can also run `make -C plugin` 
 
 For local checks, run `python3 tests/check_native_runtime.py`, `node tests/tile_request_queue.js`, and `node tests/route_playback.js`. The tile loader cancellation check also takes the path to the prepared app’s `js/gm/data/TileLoader.js`. In the custom Cemu adapter, `CEMU_WII_STREET_U_RESTORED_MENUS=1` enables the later menus.
 
-When publishing an update, put the regional Standard, Archive, Update, and Python ZIPs on the same release. Check the Update against both supported SD packs and state which release users need to have installed.
+Publish three full Archive ZIPs per release, one each for the United States, Europe, and Japan. Use the filenames in the download table so the latest links continue to work.
 
 ## Research and credits
 
