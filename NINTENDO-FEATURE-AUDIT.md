@@ -1230,7 +1230,8 @@ does not verify tile delivery.
 | 002, 004, 006 | No usable original metadata in the live probe | Attempted startup; no panorama displayed in the test window |
 | 003 | Offline recommendation | Exact panorama, visible marker and successful tap |
 | 005 | Offline recommendation | Exact panorama, visible marker and successful tap; relaunch lost the discovery |
-| 007, 009, 010 | Offline recommendation | Exact panorama displayed; tap pending |
+| 007 | Offline recommendation | Exact panorama, visible marker and successful tap on targeted retry |
+| 009, 010 | Offline recommendation | Exact panorama displayed; tap pending |
 | 008, 011, 013 | Offline recommendation | Exact panorama, visible marker and successful tap |
 | 014 | Offline recommendation | Exact panorama displayed; tap pending |
 | 015–016 | Offline recommendation | Exact panorama displayed; taps pending |
