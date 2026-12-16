@@ -34,7 +34,8 @@ const catalog = {
 const discoveryDate = new Date(2026, 0, 2, 3, 4);
 let saved = '{"002":{"getFlag":"4096","date":"2015/04/15 12:30"}}';
 const storage = {
-    load(key) {
+    load(key, fallback) {
+        if (key === "wsu-timed-travelers-anytime") return fallback;
         assert.equal(key, "wataru");
         return saved;
     },
@@ -118,6 +119,27 @@ for (const [range, hour, minute, expected] of [
 }
 
 console.log("PASS: timed Records discoveries follow inclusive local-clock windows");
+
+{
+    const values = {};
+    const storage = {
+        load: (key, fallback) => values[key] || fallback,
+        save: (key, value) => { values[key] = value; }
+    };
+    const catalog = { records: [{ id: "018", panoid: "timed", active: "17:00-23:00" }] };
+    const outsideHours = new Date(2026, 0, 2, 12, 0);
+    records.prepare(catalog, storage);
+    assert.equal(records.discover(catalog, storage, "018", "timed", outsideHours), false);
+    assert.equal(records.setTimedTravelersAnytime(storage, true), true);
+    records.prepare(catalog, storage);
+    assert.equal(records.discover(catalog, storage, "018", "wrong", outsideHours), false);
+    assert.equal(records.discover(catalog, storage, "018", "timed", outsideHours), true);
+    assert.equal(records.discover(catalog, storage, "018", "timed", outsideHours), false);
+    assert.equal(records.setTimedTravelersAnytime(storage, false), false);
+    assert.equal(records.read(catalog, storage)[0].completed, true);
+    console.log("PASS: optional anytime setting preserves location checks and progress");
+}
+
 
 window.WSU_ORIGINAL = { originalMenus: false };
 const encounterCatalog = {

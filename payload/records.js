@@ -70,7 +70,20 @@
         }
     }
 
+    var showTimedTravelersAnytime = false;
+
+    function timedTravelersAnytime(storage) {
+        return storage.load("wsu-timed-travelers-anytime", "off") === "on";
+    }
+
+    function setTimedTravelersAnytime(storage, enabled) {
+        storage.save("wsu-timed-travelers-anytime", enabled ? "on" : "off");
+        showTimedTravelersAnytime = timedTravelersAnytime(storage);
+        return showTimedTravelersAnytime;
+    }
+
     function activeAt(record, now) {
+        if (showTimedTravelersAnytime) return true;
         var range = /^(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2})$/.exec(record.active || "");
         if (!range) return true;
         var start = Number(range[1]) * 60 + Number(range[2]);
@@ -138,6 +151,7 @@
 
     function prepare(data, storage) {
         catalog = data;
+        showTimedTravelersAnytime = timedTravelersAnytime(storage);
         completed = {};
         read(data, storage).forEach(function (entry) {
             if (entry.completed) completed[entry.record.id] = true;
@@ -343,5 +357,6 @@
 
     global.WSU_RECORDS = {read: read, discover: discover, unread: unread, acknowledge: acknowledge,
         visibleEncounter: visibleEncounter, localizedLabels: localizedLabels,
+        timedTravelersAnytime: timedTravelersAnytime, setTimedTravelersAnytime: setTimedTravelersAnytime,
         prepare: prepare, panorama: setPanorama, update: update, touch: touch};
 }(window));

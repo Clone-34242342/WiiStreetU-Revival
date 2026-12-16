@@ -55,3 +55,22 @@
     margin-top: 4px;
     font-size: 0.88em;
 }
+
+#play-menu-header .wsu-records-timing {
+    position: absolute;
+    top: 19px;
+    right: 22px;
+    z-index: 1;
+    padding: 5px 12px;
+    border: 1px solid #267d68;
+    border-radius: 14px;
+    background: #fff;
+    color: #185647;
+    font: inherit;
+    cursor: pointer;
+}
+
+#play-menu-header .wsu-records-timing[aria-pressed="true"] {
+    background: #267d68;
+    color: #fff;
+}

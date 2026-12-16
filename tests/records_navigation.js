@@ -64,7 +64,14 @@ console.log("PASS: Records destination selection, alternate pose, and stale look
 
 
 window.WSU_RECORDS_CATALOG = catalog;
+let anytime = false;
 window.WSU_RECORDS = {
+    timedTravelersAnytime: () => anytime,
+    setTimedTravelersAnytime: (store, enabled) => {
+        assert.equal(store, storage);
+        anytime = enabled;
+        return anytime;
+    },
     localizedLabels: () => ({}),
     read: () => catalog.records.map(record => ({ record, completed: false })),
     acknowledge: () => {}
@@ -80,3 +87,12 @@ assert.equal(previews[0].fallbackCacheKey, "Traveler-17");
 assert.equal(map.hintId(), 6);
 assert.deepEqual(Array.from(map.hintMapPoint), [37.801934, -122.418669]);
 console.log("PASS: Records presents the recovered photo and map clue coordinates");
+assert.equal(view.timedTravelersAnytime(), false);
+view.toggleTimedTravelersAnytime();
+assert.equal(view.timedTravelersAnytime(), true);
+view._onHide("gp");
+view._onShow("gp");
+assert.equal(view.timedTravelersAnytime(), true);
+view.toggleTimedTravelersAnytime();
+assert.equal(view.timedTravelersAnytime(), false);
+console.log("PASS: Records toggles the anytime setting and restores the saved value on reopen");

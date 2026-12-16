@@ -1501,3 +1501,17 @@ Its retry displayed the replacement and registered Traveler 025.
 The first run hit a Cemu PPC interpreter crash during tile decoding
 before the marker appeared. This proves coordinate-based arrival and
 discovery on the retry; manual map interaction was not exercised.
+
+Coordinate-only Cemu controls now register all six replacement
+Travelers using the archive. The 004, 006, 012 and 017 controls
+passed at level pitch. The 002 control displayed its replacement at
+level pitch but registered only after aiming at the catalog-derived
+vertical offset. Together with the earlier 025 test, these runs cover
+arrival at all six recovered positions with no supplied panorama ID.
+The fixtures control camera aim and do not exercise manual clue solving.
+
+The closing-time Cemu fixtures for Traveler 018 both displayed the
+panorama. With stable marker projection, discovery registered at
+23:00 and the marker remained hidden at 23:01. These complement the
+earlier 16:00 hidden and 17:00 successful discovery checks. The
+opening and closing times come from the recovered Nintendo catalog.

@@ -32,6 +32,11 @@ define(["knockout", "gm/views/ViewModelBase2", "gm/data/SaveData"], function (ko
         this.odoValue = ko.observable("");
         this.answer = ko.observable(0);
         this.maxAnswer = ko.observable(0);
+        this.timedTravelersAnytime = ko.observable(false);
+        this.toggleTimedTravelersAnytime = function () {
+            view.timedTravelersAnytime(window.WSU_RECORDS.setTimedTravelersAnytime(
+                SaveData.getInstance(), !view.timedTravelersAnytime()));
+        };
         this.tops = ko.computed(function () { return view.top() + 190; });
         this.copyright = ko.observable("");
         this.goToPageTop = function () { view.top(0); };
@@ -57,6 +62,8 @@ define(["knockout", "gm/views/ViewModelBase2", "gm/data/SaveData"], function (ko
                     recordsLanguage = language;
                     refresh(data);
                 }
+                if (window.WSU_RECORDS && window.WSU_RECORDS.timedTravelersAnytime)
+                    view.timedTravelersAnytime(window.WSU_RECORDS.timedTravelersAnytime(SaveData.getInstance()));
                 view.loading(false);
                 acknowledgeDiscovery();
             }

@@ -594,6 +594,17 @@ def install_records_view(app, regional_app):
         '<img data-bind="attr: {src: hintMapUrl}" />',
         '<div data-bind="recordsClueMap: hintMapPoint" style="width:220px;height:140px"></div>',
     )
+    timing_button = (
+        '<button type="button" class="wsu-records-timing" '
+        'data-bind="click: toggleTimedTravelersAnytime, '
+        'attr: {&quot;aria-pressed&quot;: timedTravelersAnytime() ? \'true\' : \'false\'}">'
+        'Timed Travelers anytime <span data-bind="text: timedTravelersAnytime() ? \'On\' : \'Off\'">'
+        '</span></button>'
+    )
+    timing_anchor = '<div id="play-menu-header">'
+    if source.count(timing_anchor) != 1:
+        raise ValueError("Missing Records settings placement")
+    source = source.replace(timing_anchor, timing_anchor + timing_button, 1)
     (app / "views/play-menu-gp.html").write_text(source, encoding="utf-8")
     prompt_art = Path("img/sv/play")
     (app / prompt_art).mkdir(parents=True, exist_ok=True)
