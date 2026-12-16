@@ -29,7 +29,7 @@
     global.WSU_ORIGINAL.autoEnterStreetView = function () {
         return readSetting("auto-enter") === "on";
     };
-    global.WSU_ORIGINAL.originalMenus = readSetting("original-menus") !== "no";
+    global.WSU_ORIGINAL.originalMenus = readSetting("original-menus") === "on";
     function applyPanoramaSettings(value) {
         if (!/^[0-5]{2}[01]{3}$/.test(value)) return false;
         var options = global.WSU_ORIGINAL;
@@ -63,9 +63,9 @@
             xhr.send(null);
         } catch (error) { settingsPending = false; }
     };
-    var eventMode = readSetting("historical-events");
+    var eventMode = readSetting("historical-events") || "on";
     var stepTileRoute = readSetting("step-priority") === "on";
-    var preferPreV96 = readSetting("pre-v96-google") === "on";
+    var preferPreV96 = readSetting("pre-v96-google") !== "no";
     var nativeMapExport = readSetting("native-map-export") === "on";
     // Enable the new drawing surface only in the Cemu test adapter for now.
     // Nintendo dates the Balance Board update to September 18, 2013.
@@ -83,11 +83,22 @@
     var recommendationPreviews = global.WSU_RECOMMENDATION_PREVIEWS || {};
     var recommendationAliases = Object.create(null);
     var recommendationTiles = Object.create(null);
+    var recoveredAliases = Object.create(null);
     Object.keys(recommendationEntries).forEach(function (key) {
         var entry = recommendationEntries[key];
         var id = entry.scene.Location.panoId;
         recommendationAliases[entry.original] = entry.scene;
         recommendationAliases[entry.original.split("&")[0]] = entry.scene;
+        var recovered = (global.WSU_RECOVERED_RECOMMENDATIONS || {})[key];
+        if (recovered) {
+            var dy = (Number(recovered[1]) - Number(entry.lat)) * 111195;
+            var dx = (Number(recovered[2]) - Number(entry.lng)) * 111195 *
+                Math.cos(Number(entry.lat) * Math.PI / 180);
+            if (dx * dx + dy * dy <= 12 * 12) {
+                var recoveredId = recovered[0].split("&")[0];
+                if (!recoveredAliases[recoveredId]) recoveredAliases[recoveredId] = entry.scene;
+            }
+        }
         recommendationTiles[id] = key;
     });
     var capturesById = Object.create(null);
@@ -546,7 +557,8 @@
     function cachedRecommendation(id, lat, lng) {
         if (id) {
             return recommendationAliases[id] ||
-                (recommendationTiles[id] && recommendationEntries[recommendationTiles[id]].scene);
+                (recommendationTiles[id] && recommendationEntries[recommendationTiles[id]].scene) ||
+                recoveredAliases[id];
         }
         if (!isFinite(lat) || !isFinite(lng)) return null;
         var nearest = null, limit = 12 * 12;
@@ -579,6 +591,14 @@
             setTimeout(function () { callback(JSON.parse(JSON.stringify(local))); }, 0);
             return;
         }
+        // Preserve the links of the visible panorama when walking.
+        if (id && id === global.WSU_ORIGINAL.walkingDestination) {
+            metadataById(id, function (value) {
+                if (value && value.Location.panoId === id) callback(value);
+                else metadataAt(lat, lng, radius, callback);
+            });
+            return;
+        }
         var capture = eventCapture(id, lat, lng);
         function finish(value) {
             chooseGoogleArchive(value, function (selected) {
@@ -591,14 +611,6 @@
         if (id && localMetadata[id]) {
             setTimeout(function () { finish(JSON.parse(JSON.stringify(localMetadata[id]))); }, 0);
             return;
-        // Preserve the links of the visible panorama when walking.
-        if (id && id === global.WSU_ORIGINAL.walkingDestination) {
-            metadataById(id, function (value) {
-                if (value && value.Location.panoId === id) callback(value);
-                else metadataAt(lat, lng, radius, callback);
-            });
-            return;
-        }
         }
         if (capture && eventMode === "on") {
             historicalCapture(capture, function (candidate, notify) {
@@ -1079,7 +1091,13 @@
         var width = spot.width || 240, height = spot.height || 190;
         var lat = Number(spot.latsv), lng = Number(spot.lngsv);
         var cached = previewFromCache(spot);
-        if (cached) {
+        var clueKey = spot.preferViewAngle && spot.fallbackCacheKey;
+        if (!cached && clueKey && recommendationEntries[clueKey]) {
+            var scene = recommendationEntries[clueKey].scene;
+            if (scene && scene.cacheKey)
+                cached = "recommendation-cache/tiles/" + scene.cacheKey + "/preview.jpg";
+        }
+        if (cached && !spot.preferViewAngle) {
             setTimeout(function () { callback(cached); }, 0);
             return;
         }
@@ -1127,7 +1145,9 @@
                 load(id, notify);
             });
         }
-        if (preferPreV96) {
+        if (spot.preferViewAngle && validId(spot.panoidsv)) {
+            load(spot.panoidsv, function (image) { callback(image || cached || null); });
+        } else if (preferPreV96) {
             var url = "?panoid=" + encodeURIComponent(spot.panoidsv || "") +
                 "&ll=" + encodeURIComponent(lat + "," + lng) + "&radius=" + (spot.radius || 150);
             global.WSU_ORIGINAL.meta(url, function (meta) {

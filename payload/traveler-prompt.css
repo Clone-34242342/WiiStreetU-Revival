@@ -1,0 +1,57 @@
+.wsu-traveler-prompt {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+}
+
+.wsu-traveler-corner {
+    background: url("img/sv/play/drc_img_svnazo_1a.png") no-repeat;
+}
+
+.wsu-traveler-label {
+    position: absolute;
+    left: 0;
+    top: -185px;
+    -webkit-transform: translateX(-50%);
+    padding: 0 30px 6px;
+    color: white;
+    line-height: 26px;
+    font-size: 24px;
+    white-space: nowrap;
+    -webkit-border-image: url("img/sv/play/drc_bg_svnazo_1.png") 2;
+}
+
+.wsu-traveler-capturing {
+    -webkit-animation: wsu-traveler-capture 600ms ease-out forwards;
+}
+
+@-webkit-keyframes wsu-traveler-capture {
+    from { -webkit-transform: scale(1); opacity: 1; }
+    to { -webkit-transform: scale(0.45); opacity: 0; }
+}
+
+.wsu-traveler-confirmation {
+    position: absolute;
+    bottom: 74px;
+    left: 25%;
+    width: 50%;
+    padding: 10px 0;
+    text-align: center;
+    background: #172a37;
+    color: white;
+    border-radius: 5px;
+    z-index: 5;
+    pointer-events: none;
+}
+
+.wsu-traveler-confirmation img {
+    width: 48px;
+    height: 48px;
+    vertical-align: middle;
+    margin-right: 12px;
+}
+
+.wsu-traveler-capture-label {
+    margin-top: 4px;
+    font-size: 0.88em;
+}

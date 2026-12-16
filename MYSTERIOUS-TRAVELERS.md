@@ -4,7 +4,7 @@ Two player guides record the same 28 numbered destinations. A player in the arch
 
 ## Locations and panorama evidence
 
-The coordinates are the player-reported search targets. The panorama column records the closest period candidate found in Google's metadata or identified in a period source. Its distance is from the reported target. Every candidate marked with a date returned a nonblack Google JPEG at zoom 1, tile (0,0), on November 10, 2026. This establishes imagery availability. Nintendo's exact panorama attachment, sprite variant and orientation still need evidence for individual encounters. The panorama ID for #1 is separately confirmed by Nintendo's original recommendation data and Google's 2012 announcement. Its old tile endpoint returned black placeholders, but the complete original turtle photo sphere has since been recovered through Google Arts & Culture. The offline cache preserves this image; its traveler encounter definition is still missing.
+The coordinates are the player-reported search targets. The panorama column records the closest period candidate found in Google's metadata or identified in a period source. Its distance is from the reported target. Every candidate marked with a date returned a nonblack Google JPEG at zoom 1, tile (0,0), on November 10, 2026. This establishes imagery availability. Nintendo's exact panorama attachment, sprite variant and orientation still need evidence for individual encounters. The panorama ID for #1 is separately confirmed by Nintendo's original recommendation data and Google's 2012 announcement. Its old tile endpoint returned black placeholders, but the complete original turtle photo sphere has since been recovered through Google Arts & Culture. The offline cache preserves this image. The recovered SaveMii catalog confirms this panorama and supplies the traveler placement.
 
 | Secret | Location | Search latitude, longitude | Candidate panorama ID | Date / offset |
 | --- | --- | --- | --- | --- |
@@ -37,13 +37,13 @@ The coordinates are the player-reported search targets. The panorama column reco
 | 27 | Angkor Wat, Cambodia | `13.411860, 103.864023` | `d5WXLk7e69Lm7sevdTBPhg` | 2013-12 / 0.0 m |
 | 28 | Niagara Falls, Canada | `43.080032, -79.074482` | `AtDf_lt_32Yeq52aXm9NKA` | 2013-07 / 0.0 m |
 
-#18 is reported to be available from 5 p.m. through 11 p.m. The original timezone and endpoint behavior have not been recovered. Contemporary players also reported trouble finding #17 and #24 even after identifying Paris and the Taj Mahal. [Player guide](https://www.supercheats.com/wiiu/wii-street-u/303/secret-traveler-locations/) · [Archived Wii Street U community](https://web.archive.org/web/20171106164743/https://miiverse.nintendo.net/titles/14866558073007002252/14866558073007002257/diary)
+#18 is reported to be available from 5 p.m. through 11 p.m. The recovered sprite code uses local console time and includes both endpoints. Contemporary players also reported trouble finding #17 and #24 even after identifying Paris and the Taj Mahal. [Player guide](https://www.supercheats.com/wiiu/wii-street-u/303/secret-traveler-locations/) · [Archived Wii Street U community](https://web.archive.org/web/20171106164743/https://miiverse.nintendo.net/titles/14866558073007002252/14866558073007002257/diary)
 
 ## Half Moon Island encounter
 
 Nintendo's screenshot of the penguin colony shows a turquoise photographer with a touch prompt. The pose matches `10_sky_camera.png` in the regional title data, and the rock formation matches the view near heading 160° in `wh0K3pUCdcbN3F9yFSx8aw`. The Revival preview uses that panorama ID and the original character and stamp artwork. Look toward the penguins at `-62.595740, -59.901784` and tap the character on the GamePad. The preview stores the stamp locally and briefly displays it in Street View. [Nintendo's Traveler screenshot](https://www.nintendo.co.jp/nintendo_news/140806/wii_street_u/index.html)
 
-This research preview is disabled by default. It requires `window.WSU_ENABLE_TRAVELER_RECONSTRUCTION = true` in a separate test build. Placement and the unlock display are reconstructed from the screenshot and the available assets. Nintendo's original encounter table and Records save rules are still missing. The preview has passed JavaScript and installer checks. The GamePad interaction still needs a Wii U playthrough.
+This research preview is disabled by default. It requires `window.WSU_ENABLE_TRAVELER_RECONSTRUCTION = true` in a separate test build. Placement and the unlock display are reconstructed from the screenshot and the available assets. This preview predates recovery of the original encounter table and Records save rules. The preview has passed JavaScript and installer checks. The GamePad interaction still needs a Wii U playthrough.
 
 ## Walking routes from recommendations
 
@@ -57,7 +57,7 @@ The White House, Sambadrome, Waikīkī, Chobe, and Nintendo headquarters recomme
 - Nintendo's later GamePad pause menu uses message 700 for **Records**. The button opens `#play-menu-view`. The GamePad template at `views/play/play-menu-gp.html` shows distance walked, solved and total counts, numbered entries, discovery dates and clues. It reveals an entry's icon and **Go here** button when the entry is solved. The TV template displays map pins.
 - The later launcher registers `#play-menu-view` with `gm/views/play/PlayMenuViewModel` and lists `gm/models/play/PlayMenuModel` in its script load list. The retail title contains the HTML and artwork. The scripts that populate and persist the Records entries are absent from the local title data.
 - The original map and Street View templates both contain a dedicated stamp-acquired dialog under `getStampDialog`, using message 742. The dialog is separate from the Records screen.
-- The optional Revival preview now has a separate Records panel for the reconstructed photographer. It shows the recovered stamp after discovery and saves the discovery time for new unlocks. Older preview saves still count as discovered, with no date. The panel is a reconstruction and currently has one entry. Nintendo's original clue assignments, revisit behavior, save rules, and other encounter definitions still need recovery.
+- The optional Revival preview now has a separate Records panel for the reconstructed photographer. It shows the recovered stamp after discovery and saves the discovery time for new unlocks. Older preview saves still count as discovered, with no date. The panel is a reconstruction and currently has one entry. The later Records implementation uses the subsequently recovered clue assignments and encounter definitions. See the feature audit for current verification and remaining gaps.
 
 ## Nintendo and Miiverse evidence
 

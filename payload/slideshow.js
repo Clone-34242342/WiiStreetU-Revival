@@ -4,7 +4,9 @@
 
     var session = null;
     var slideDuration = 60000;
-    var panRamp = 1000;
+    var returnToTitleAfter = 30 * 60 * 1000;
+    var maxSpots = 50;
+    var panTurnsPerSlide = 0.8;
 
     function next(state) {
         state.index = (state.index + 1) % state.spots.length;
@@ -15,8 +17,7 @@
         if (!session || session.panStart == null) return null;
         var time = session.loading ? session.panEnd : Date.now();
         var elapsed = Math.max(0, time - session.panStart);
-        var travel = elapsed < panRamp ? elapsed * elapsed / (2 * panRamp) : elapsed - panRamp / 2;
-        return (session.panHeading + travel / slideDuration + 1) % 1;
+        return (session.panHeading + panTurnsPerSlide * elapsed / slideDuration + 1) % 1;
     }
 
     function schedule(state, delay) {
@@ -41,10 +42,16 @@
         if (!session) return;
         clearTimeout(session.timer);
         clearInterval(session.clock);
-        var yaw = cameraYaw();
+        clearTimeout(session.returnTimer);
+        var spot = session.spots[session.index];
         if (typeof session.gyro === "boolean" && view._model) view._model.setGyroMode(session.gyro);
-        if (destination === "street" && yaw !== null) view._model.realignGyroFixed(-yaw, 0, 0, 1, false);
+        if (destination === "street" && spot && spot.yawsv != null && spot.yawsv !== "") {
+            var heading = Number(spot.yawsv);
+            if (isFinite(heading)) view._model.realignGyroFixed(-heading / 360, 0, 0, 1, false);
+        }
         session = null;
+        window.document.documentElement.classList.remove("wsu-slideshow-running");
+        if (window.WSU_REFRESH_TV_MAPS) window.WSU_REFRESH_TV_MAPS();
         ["gp", "tv"].forEach(function (display) {
             var element = view.getElement(display);
             if (element) element.classList.remove("wsu-slideshow-active");
@@ -59,9 +66,13 @@
                 {cmd:"replace", id:"#calibration-drc-view", display:"tv"}
             ], "#fff");
         } else if (destination === "street") {
+            view._dispatchSoundEvent2("decide");
+            view._dispatchSoundEvent2("jump-map");
             view._dispatchSoundEvent2("main", true);
-            if (view.isDisplaySv()) view.requestReplaceView(null, null, "#map-view", "tv");
-            view.isDisplaySv(false);
+            var showPanorama = window.WSU_ORIGINAL.tvMapAndSatellite === false;
+            if (view.isDisplaySv() !== showPanorama)
+                view.requestReplaceView(null, null, showPanorama ? "#sv-view" : "#map-view", "tv");
+            view.isDisplaySv(showPanorama);
         }
     }
 
@@ -83,7 +94,7 @@
     function setPlace(state, spot) {
         var localizer = window.gm && window.gm.util && window.gm.util.LocalizationHandler;
         localizer = localizer && localizer.getInstance();
-        var translated = localizer && localizer.get("hexagon_spot." + spot.ID);
+        var translated = spot.ID && localizer && localizer.get("hexagon_spot." + spot.ID);
         var name = (translated || spot.name).replace(/\\n/g, "\n").split("\n");
         if (name.length === 1) state.place = ["", name[0]];
         else if (translated && localizer.getLanguageName() !== "JP_Japanese") {
@@ -91,12 +102,41 @@
         } else state.place = [name.shift(), name.join(" ")];
     }
 
+    function savedSpots() {
+        var saveData = window.gm && window.gm.data && window.gm.data.SaveData;
+        if (!saveData) return [];
+        var bookmarks;
+        try {
+            bookmarks = saveData.getInstance().getBookmarkList();
+        } catch (error) {
+            return [];
+        }
+        if (!Array.isArray(bookmarks)) return [];
+        return bookmarks.filter(function (bookmark) {
+            return bookmark && bookmark.panoid && bookmark.lat != null && bookmark.lng != null &&
+                isFinite(Number(bookmark.lat)) && isFinite(Number(bookmark.lng));
+        }).map(function (bookmark) {
+            return {name: bookmark.name || "", panoidsv: bookmark.panoid,
+                latsv: Number(bookmark.lat), lngsv: Number(bookmark.lng), yawsv: bookmark.yaw,
+                scene: bookmark.scene, se: "", zoom: 18, maptype: 0};
+        });
+    }
+
     window.WSU_SLIDESHOW = {
         begin: function (menu) {
             if (session) return;
-            var spots = (window.WSU_SLIDESHOW_SPOTS || []).slice();
+            var spots = (window.WSU_SLIDESHOW_SPOTS || []).concat(savedSpots());
+            for (var i = spots.length - 1; i > 0; i--) {
+                var j = Math.floor(Math.random() * (i + 1));
+                var spotAtEnd = spots[i];
+                spots[i] = spots[j];
+                spots[j] = spotAtEnd;
+            }
+            spots = spots.slice(0, maxSpots);
             if (!spots.length) return;
             session = {spots:spots, index:-1, loading:true, view:null};
+            window.document.documentElement.classList.add("wsu-slideshow-running");
+            if (window.WSU_REFRESH_TV_MAPS) window.WSU_REFRESH_TV_MAPS();
             var spot = next(session);
             setPlace(session, spot);
             menu._dispatchSoundEvent2("decide");
@@ -114,10 +154,13 @@
             if (display !== "gp") { updateClock(view); return; }
             if (session.view === view) return;
             session.view = view;
+            var state = session;
+            session.returnTimer = setTimeout(function () {
+                if (session === state) finish(view, "menu");
+            }, returnToTitleAfter);
             session.gyro = view._model.getGyroMode();
             view._model.setGyroMode(false);
             view._setUiFlag(view._enumUiFlag.SLIDESHOW);
-            view.isDisplaySv(false);
             updateClock(view);
             session.clock = setInterval(function () { updateClock(view); }, 10000);
         },
@@ -127,19 +170,36 @@
         displayed: function (view) {
             if (!session || session.view !== view || !session.loading) return;
             session.loading = false;
-            if (session.enterWhenReady) { finish(view, "street"); return; }
+            session.failedSpots = 0;
             var state = session;
+            if (!state.tvPresented && !state.enterWhenReady) {
+                state.tvPresented = true;
+                if (!view.isDisplaySv()) view.requestReplaceView(null, null, "#sv-view", "tv");
+                view.isDisplaySv(true);
+            }
             var spot = state.spots[state.index];
-            setPlace(state, spot);
-            updateClock(view);
             var heading = Number(spot.yawsv);
             state.panHeading = isFinite(heading) && Math.abs(heading) <= 360 ? heading / 360 : view._model.getLookAt().yaw;
             state.panStart = Date.now();
+            if (state.enterWhenReady) { finish(view, "street"); return; }
+            setPlace(state, spot);
+            updateClock(view);
             schedule(state, slideDuration);
         },
         failed: function (view) {
-            if (!session || session.view !== view) return;
-            schedule(session, 1000);
+            if (!session || session.view !== view) return false;
+            if (!session.loading) return true;
+            view._model.restoreDisplayedPanorama();
+            view._removeXFlag(view._enumXFlag.SV_MOVING | view._enumXFlag.TELOP);
+            view._removeUiFlag(view._enumUiFlag.TELOP | view._enumUiFlag.JUMPING);
+            view._dispatchJumpingEvent(false);
+            view._model.setTelopFlag(false);
+            session.failedSpots = (session.failedSpots || 0) + 1;
+            if (session.failedSpots >= session.spots.length)
+                finish(view, "menu");
+            else
+                schedule(session, 0);
+            return true;
         },
         enter: function (view) {
             if (!session || session.view !== view) return;

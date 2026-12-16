@@ -3,6 +3,7 @@
 
 import argparse
 from hashlib import sha256
+import html
 import json
 from math import ceil
 from pathlib import Path
@@ -74,6 +75,240 @@ def patched_files(stock_app):
             raise ValueError(f"Patch verification failed for {name}.")
         patched[name] = result
     return patched
+
+
+def install_recovered_catalog(app, source, title_id):
+    raw = source.read_bytes()
+    data = json.loads(raw)
+    for section in ("spot", "hidden_spot", "recommend_route", "lab_kun", "nazo_obj"):
+        if not isinstance(data[section], list):
+            raise ValueError(f"Invalid recovered catalog section: {section}")
+    language = {"Japan": "JP_Japanese", "North America": "US_English", "Europe": "EU_English"}[REGIONS[title_id]]
+
+    def label(section, key, fallback):
+        return data.get(section, {}).get(key, {}).get(language, {}).get("text", fallback)
+
+    card = app / "js/gm/resource/Recommend.json"
+    recommendations = json.loads(card.read_text(encoding="utf-8"))
+    spots = {}
+    hidden_ids = {spot["ID"] for spot in data["hidden_spot"]}
+    for section in ("spot", "hidden_spot"):
+        for spot in data[section]:
+            key = spot["ID"]
+            entry = dict(spot, name=label("hexagon_spot", key, spot["name"]))
+            if section == "hidden_spot":
+                entry["initial"] = False
+            spots[key] = entry
+    for puzzle in data["nazo_obj"]:
+        key = "WSU_PUZZLE_" + puzzle["id"]
+        lat, lng = map(float, puzzle["latlng"].split(","))
+        yaw = float(puzzle["yaw"])
+        spots[key] = dict(ID=key, name="Puzzle location " + puzzle["id"],
+                          lat=lat, lng=lng, latsv=lat, lngsv=lng, yaw=yaw, yawsv=yaw,
+                          pitch=0, scene=0, panoidsv=puzzle["panoid"], initial=False,
+                          zoom=18, maptype=1, balloon=0, se="")
+    recommendations["spot"] = list(spots.values())
+    recommendations["hiddenSpotIds"] = sorted(hidden_ids)
+    recovered_card = card.with_name("Recommend-recovered.json")
+    recovered_card.write_text(json.dumps(recommendations, ensure_ascii=False), encoding="utf-8")
+    recommend_data = app / "js/gm/data/RecommendData.js"
+    anchor = b'$.getJSON("js/gm/resource/Recommend.json",'
+    insert_once(recommend_data, anchor,
+                b'$.getJSON(window.WSU_ORIGINAL.originalMenus===false?'
+                b'"js/gm/resource/Recommend-recovered.json":"js/gm/resource/Recommend.json",')
+    load_spots = b'_self._data=_self._localizeSpotNames(data.spot);'
+    insert_once(recommend_data, load_spots, load_spots +
+                b'_self._hiddenSpotIds=data.hiddenSpotIds||[];')
+    get_recommendations = b'this.getData=function(){return _self._data.concat()};'
+    insert_once(recommend_data, get_recommendations,
+                b'this.getData=function(){if(window.WSU_ORIGINAL.originalMenus!==false)return _self._data.concat();'
+                b'return _self._data.filter(function(spot){'
+                b'return _self._hiddenSpotIds.indexOf(spot.ID)<0&&spot.ID.indexOf("WSU_PUZZLE_")!==0;'
+                b'})};')
+
+    routes = []
+    for route in data["recommend_route"]:
+        stops = []
+        for key in ("start", "wp1", "wp2", "wp3", "goal"):
+            value = route.get(key)
+            if not value:
+                stops.append(None)
+                continue
+            lat, lng = map(float, value.split(","))
+            if not (-90 <= lat <= 90 and -180 <= lng <= 180):
+                raise ValueError(f"Invalid route coordinates: {route['id']}")
+            stops.append(dict(query=value, name=value, lat=lat, lng=lng))
+        if not (stops[0] and stops[-1]):
+            raise ValueError(f"Missing route endpoints: {route['id']}")
+        routes.append(dict(name=label("hexagon_route", route["id"], route["name"]),
+                           mode="driving" if route["travel"] == "0" else "walking", stops=stops))
+    resource = app / "resource"
+    resource.mkdir(exist_ok=True)
+    (resource / "data.json").write_bytes(raw)
+    if title_id == STOCK_TITLE_ID:
+        records = []
+        for record in data["lab_kun"]:
+            if str(record.get("flag")) == "1":
+                continue
+            entry = dict(record)
+            for field in ("hinttext", "cleartext"):
+                key = record.get(field, "")
+                entry[field] = label("hexagon_nazo", key, key).replace(r"\n", "\n")
+            entry["translations"] = {
+                locale: {
+                    field: data["hexagon_nazo"][record[field]][locale]["text"].replace(r"\n", "\n")
+                    for field in ("hinttext", "cleartext")
+                    if record.get(field) in data["hexagon_nazo"]
+                    and locale in data["hexagon_nazo"][record[field]]
+                }
+                for locale in ("US_French", "US_Spanish")
+            }
+            records.append(entry)
+        label_ids = ("300", "400", "700", "712", "713")
+        (resource / "records.json").write_text(
+            json.dumps({
+                "records": records,
+                "fragments": [record for record in data["nazo_obj"] if str(record.get("flag")) != "1"],
+                "date_format": label("hexagon_message", "714", ""),
+                "touch_label": label("hexagon_message", "741", "Touch!"),
+                "capture_label": label("hexagon_message", "740", ""),
+                "labels": {
+                    locale: {
+                        **{key: data["hexagon_message"][key].get(locale,
+                            data["hexagon_message"][key]["US_English"])["text"] for key in label_ids},
+                        "date_format": data["hexagon_message"]["714"][locale]["text"],
+                        "touch_label": data["hexagon_message"]["741"][locale]["text"],
+                        "capture_label": data["hexagon_message"]["740"][locale]["text"],
+                    }
+                    for locale in ("US_English", "US_French", "US_Spanish")
+                    if all(locale in data["hexagon_message"][key] for key in ("714", "741", "740"))
+                },
+            }, ensure_ascii=False), encoding="utf-8"
+        )
+    (app / "recovered-routes.js").write_text(
+        "window.WSU_RECOMMENDED_ROUTES = " + json.dumps(routes) + ";\n" +
+        "window.WSU_RECOVERED_RECOMMENDATIONS = " + json.dumps({
+            spot["ID"]: [spot["panoidsv"], spot["latsv"], spot["lngsv"]]
+            for spot in data["spot"] if spot.get("panoidsv")
+        }) + ";\n", encoding="utf-8")
+    anchor = b'<script src="streetview-direct.js"></script>'
+    insert_once(app / "index.html", anchor, b'<script src="recovered-routes.js"></script>' + anchor)
+
+
+def install_recovered_menu_css(app, source):
+    """Load original menu rules only in the later menu mode."""
+    css = source.read_text(encoding="utf-8")
+    rules = []
+    selectors = re.compile(
+        r"^body\.gp\s+#(?:title-(?:mode[\w-]*|config-button|help-button|play-button|footer)"
+        r"|setting-(?:language-|miiverse-)?view|config-list-container"
+        r"|close-config-language|setting-language-list-container|setting-miiverse-(?:container|buttons)"
+        r"|help-menu-view|close-help)"
+        r"(?:[\s.:>+~#\w-]*)$"
+    )
+    settings_selectors = re.compile(
+        r"\.(?:close-setting|button-config|config-version-label|config-version-num|setting-miiverse-[\w-]+)"
+        r"(?:[\s.:>+~#\w-]*)"
+    )
+    records_selectors = re.compile(r"[.#]play-(?:menu-[\w-]+|content)(?:[\s.:>+~#\w-]*)")
+    for match in re.finditer(r"([^{}]+)\{([^{}]*)\}", re.sub(r"/\*.*?\*/", "", css, flags=re.S)):
+        header, declarations = match.groups()
+        selected = [selector.strip() for selector in header.split(",") if selectors.fullmatch(selector.strip())
+                    or settings_selectors.fullmatch(selector.strip().removeprefix("body.gp "))
+                    or records_selectors.fullmatch(selector.strip().removeprefix("body.gp "))
+                    or re.fullmatch(r"(?:body\.gp )?\.(?:title-mode-item(?:\.(?:left|center|right))?|title-mode-title|title-mode-caption(?:-selected)?|title-button(?:>span)?)",
+                                    selector.strip())]
+        if selected:
+            scoped = []
+            for selector in selected:
+                selector = selector.removeprefix("body.gp ")
+                if selector.startswith(".title-mode-"):
+                    selector = "#title-mode-list " + selector
+                if selector.startswith(".title-button"):
+                    selector = "#calibration " + selector
+                scoped.append("body.wsu-recovered-menus " + selector)
+            declarations = declarations.replace("file:///vol/content/app/HexagonRe_for_1.0j/", "")
+            rules.append(", ".join(scoped) + " {" + declarations + "}")
+    if not rules:
+        raise ValueError("Recovered network.css has no matching title menu rules.")
+    rules.append("body.wsu-recovered-menus #title-mode-list .title-mode-item "
+                 "{ opacity: 1; top: 0; left: 0; float: none; "
+                 "-webkit-transition: -webkit-transform 0.5s ease-out; }")
+    rules.append("body.wsu-recovered-menus #title-mode-list .title-mode-title, "
+                 "body.wsu-recovered-menus #title-mode-list .title-mode-caption "
+                 "{ position: static; }")
+    rules.append("body.wsu-recovered-menus #title-mode-container "
+                 "{ overflow: visible; z-index: 0; }")
+    rules.append("body.wsu-recovered-menus #title-mode-list .title-mode-caption "
+                 "{ position: relative; top: 4px; }")
+    rules.append("body.wsu-recovered-menus #calibration .title-button > span "
+                 "{ position: static; font-size: inherit; }")
+    rules.append("body.wsu-recovered-menus #title-config-button "
+                 "{ left: 0; bottom: 0; background-position: left bottom; background-size: auto; }")
+    rules.append("body.wsu-recovered-menus #title-help-button "
+                 "{ right: 0; bottom: 0; background-position: right bottom; background-size: auto; }")
+    rules.append("body.wsu-recovered-menus #title-footer "
+                 "{ position: absolute; left: 0; bottom: 0; }")
+    rules.append("body.wsu-recovered-menus #play-menu-view { z-index: 1001; }")
+    # The recovered TitleViewModel rotates three slots: left, center, right.
+    menu = app / "js/gm/views/CalibrationDrcViewModel.js"
+    anchor = b'if(list)list.style.left=(266-titleMode*322)+"px";'
+    insert_once(menu, anchor, b'if(list)list.style.left="0px";')
+    anchor = b'modes[i].classList[i===titleMode?"add":"remove"]("title-mode-selected");'
+    insert_once(menu, anchor, b'{modes[i].classList.remove("left");'
+                b'modes[i].classList.remove("center");modes[i].classList.remove("right");'
+                b'modes[i].classList.add(["center","right","left"][(i-titleMode+3)%3]);'
+                b'var caption=modes[i].querySelector(".title-mode-caption");'
+                b'if(caption)caption.classList[i===titleMode?"add":"remove"]("title-mode-caption-selected");'
+                + anchor + b'}')
+    for old, new in ((b'Math.max(0,titleMode-1)', b'(titleMode+2)%3'),
+                     (b'Math.min(2,titleMode+1)', b'(titleMode+1)%3')):
+        insert_once(menu, b'titleMode='+old+b';', b'cancelAutoEnter();'
+                    b'_self._dispatchSoundEvent2("switch");titleMode='+new+b';')
+    (app / "recovered-menu.css").write_text("\n".join(rules) + "\n", encoding="utf-8")
+    insert_once(app / "index-gp.html", b"</head>", b'<link rel="stylesheet" href="recovered-menu.css"></head>')
+    tv_rules = re.findall(r"body\.tv (#play-menu-[\w-]+)\s*\{([^{}]*)\}", css)
+    (app / "recovered-records-tv.css").write_text(
+        "\n".join("body.wsu-recovered-menus " + selector + " {" + body + "}"
+                  for selector, body in tv_rules), encoding="utf-8"
+    )
+    insert_once(app / "index.html", b"</head>",
+                b'<link rel="stylesheet" href="recovered-records-tv.css"></head>')
+    anchor = b'if(!root)return;var list=root.querySelector("#title-mode-list");'
+    insert_once(menu, anchor, b'if(!root)return;'
+                b'root.ownerDocument.body.classList.add("wsu-recovered-menus");'
+                b'var list=root.querySelector("#title-mode-list");')
+    index = app / "index.html"
+    anchor = b"function onReady() {"
+    insert_once(index, anchor, anchor + b"""
+    if (gamePadDocument && window.WSU_ORIGINAL.originalMenus === false)
+        gamePadDocument.body.classList.add("wsu-recovered-menus");
+    if (window.WSU_ORIGINAL.originalMenus === false)
+        document.body.classList.add("wsu-recovered-menus");
+""")
+
+
+def fix_gamepad_terms_labels(app):
+    """Keep localized labels visible above the GamePad's terms button art."""
+    view = app / "views/eula-gp.html"
+    for message, original, label in (
+        (7, '<!-- 同意しない (Cancel) -->', 'Exit'),
+        (6, '<!-- 同意する (OK) -->', 'Agree'),
+    ):
+        anchor = f'data-msg-id="hexagon_message.{message}">{original}'.encode()
+        insert_once(view, anchor, f'data-msg-id="hexagon_message.{message}">{label}'.encode())
+    with (app / "css/style-gp.css").open("a", encoding="utf-8") as css:
+        css.write("""
+#eula-view .button-back button .message {
+    position: absolute;
+    display: block;
+    top: 0;
+    left: 0;
+    right: 0;
+    line-height: 82px;
+    -webkit-transform: none;
+}
+""")
 
 
 def write_event_catalog(app):
@@ -202,8 +437,9 @@ def install_pause_menu_trace(app):
     manager = app / "js/gm/util/ViewManager.js"
     anchor = b'var url=el.dataset.view;'
     insert_once(manager, anchor, anchor +
+                b'if(window.WSU_ORIGINAL.originalMenus===false&&el.dataset.laterView)'
+                b'url=el.dataset.laterView;'
                 b'if(display==="gp"&&el.id==="pause-menu-view"){'
-                b'if(window.WSU_ORIGINAL.originalMenus===false)url="views/pause-menu-route-gp.html";'
                 b'WSU_MENU_TRACE("load",display);}')
     anchor = b'ko.applyBindings(vm,el);'
     insert_once(manager, anchor,
@@ -266,6 +502,98 @@ def install_miiverse_loading_timeout(app):
         b'catch(error){finish(false,"miiverse-failed",error)}'
     )
     insert_once(view, anchor, replacement)
+
+
+def install_later_view(app, view, content):
+    suffix = "-later.html"
+    later_name = view.removesuffix(".html") + suffix
+    (app / "views" / later_name).write_text(content, encoding="utf-8")
+    index = app / ("index-gp.html" if view.endswith("-gp.html") else "index.html")
+    anchor = f'data-view="views/{view}"'.encode()
+    insert_once(index, anchor, anchor + f' data-later-view="views/{later_name}"'.encode())
+
+
+def install_records_view(app, regional_app):
+    shutil.copytree(regional_app / "img/nazomenu", app / "img/nazomenu", dirs_exist_ok=True)
+    shutil.copyfile(regional_app / "img/title/drc_btn_title_05.png", app / "img/title/drc_btn_title_05.png")
+    sprites = app / "img/sprite/chara"
+    sprites.mkdir(parents=True, exist_ok=True)
+    icons = {}
+    for icon in sorted((regional_app / "img/sprite/chara").glob("[0-9][0-9]_*.png")):
+        shutil.copyfile(icon, sprites / icon.name)
+        icons[int(icon.name[:2])] = "img/sprite/chara/" + icon.name
+    catalog_path = app / "resource/records.json"
+    catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+    stamp_dir = Path("img/sprite/stamp")
+    (app / stamp_dir).mkdir(parents=True, exist_ok=True)
+    stamps = {}
+    for stamp in (regional_app / stamp_dir).glob("[0-9][0-9]_*_stamp.png"):
+        shutil.copyfile(stamp, app / stamp_dir / stamp.name)
+        stamps[int(stamp.name[:2])] = (stamp_dir / stamp.name).as_posix()
+    for record in catalog["records"]:
+        character = int(record.get("chrdata") or 0)
+        record["icon"] = icons.get(character, "")
+        record["stamp"] = stamps.get(character, "")
+    hints = app / "img/sprite/hint"
+    shutil.copytree(regional_app / "img/sprite/hint", hints, dirs_exist_ok=True)
+    hint_icons = {int(icon.name[:2]): "img/sprite/hint/" + icon.name
+                  for icon in hints.glob("[0-9][0-9]_*.png")}
+    for fragment in catalog["fragments"]:
+        fragment["icon"] = hint_icons.get(int(fragment.get("chrdata") or 0), "")
+    catalog_path.write_text(json.dumps(catalog, ensure_ascii=False), encoding="utf-8")
+    (app / "records-catalog.js").write_text(
+        "window.WSU_RECORDS_CATALOG = " + json.dumps(catalog) + ";\n", encoding="utf-8")
+    shutil.copyfile(ROOT / "payload/records.js", app / "records.js")
+    shutil.copyfile(ROOT / "payload/RecordsViewModel.js", app / "js/gm/views/RecordsViewModel.js")
+    source = (regional_app / "views/play/play-menu-gp.html").read_text(encoding="utf-8")
+    messages = json.loads((app / "resource/data.json").read_text(encoding="utf-8"))["hexagon_message"]
+    for key in ("300", "400", "712", "713"):
+        label = html.escape(messages[key]["US_English"]["text"])
+        source = re.sub(rf'<span class="message" data-msg-id="hexagon_message\.{key}">.*?</span>',
+                        lambda _: f'<span class="message" data-bind="text: $root.labels()[&quot;{key}&quot;] || $element.getAttribute(&quot;data-fallback&quot;)" data-fallback="{label}">{label}</span>',
+                        source, flags=re.S)
+    source = source.replace(
+        '<img data-bind="attr: {src: hintMapUrl}" />',
+        '<div data-bind="recordsClueMap: hintMapPoint" style="width:220px;height:140px"></div>',
+    )
+    (app / "views/play-menu-gp.html").write_text(source, encoding="utf-8")
+    prompt_art = Path("img/sv/play")
+    (app / prompt_art).mkdir(parents=True, exist_ok=True)
+    for name in ("drc_img_svnazo_1a.png", "drc_bg_svnazo_1.png"):
+        shutil.copyfile(regional_app / prompt_art / name, app / prompt_art / name)
+    shutil.copyfile(ROOT / "payload/traveler-prompt.css", app / "traveler-prompt.css")
+    for page in ("index-gp.html", "index.html"):
+        insert_once(app / page, b"</head>",
+                    b'<link rel="stylesheet" href="traveler-prompt.css"></head>')
+    tv = (regional_app / "views/play/play-menu-tv.html").read_text(encoding="utf-8")
+    tv = tv.replace('<div data-bind="append: bg"></div>',
+                    '<div id="play-menu-map" style="position:absolute;width:1280px;height:720px"></div>')
+    (app / "views/play-menu-tv.html").write_text(tv, encoding="utf-8")
+    index = app / "index-gp.html"
+    anchor = b"</body>"
+    insert_once(index, anchor, b'<div id="play-menu-view" class="view unloaded" '
+                b'data-view-model="gm/views/RecordsViewModel" data-view="views/play-menu-gp.html" '
+                b'data-bind="visible: $root.views.gp.visible"></div>' + anchor)
+    insert_once(app / "index.html", anchor, b'<div id="play-menu-view" class="view unloaded" '
+                b'data-view-model="gm/views/RecordsViewModel" data-view="views/play-menu-tv.html" '
+                b'data-bind="visible: $root.views.tv.visible"></div>' + anchor)
+    anchor = b'<script src="streetview-direct.js"></script>'
+    insert_once(app / "index.html", anchor, b'<script src="records-catalog.js"></script>'
+                b'<script src="records.js"></script>' + anchor)
+    anchor = b'case"SettingViewModel":vm.init();break;'
+    insert_once(app / "js/gm/Main.js", anchor, b'case"RecordsViewModel":' + anchor)
+    street_view = app / "js/gm/views/SvViewModel.js"
+    for anchor, addition in (
+        (b"this._initSpriteManager=function(renderer){",
+         b'if(window.WSU_ORIGINAL.originalMenus===false&&window.WSU_RECORDS_CATALOG)'
+         b'WSU_RECORDS.prepare(window.WSU_RECORDS_CATALOG,SaveData.getInstance());'),
+        (b"this._onSvSuccessBeforeUpdate=function(e){", b"WSU_RECORDS.panorama(null);"),
+        (b"this._onSvSuccessUpdate=function(e){", b"WSU_RECORDS.panorama(e.panoId);"),
+        (b"_self._model.update();_self._saveCurrentYaw();", b"WSU_RECORDS.update(_self);"),
+        (b"this._onControllerTouchUp=function(x,y){var model=_self._model;if(_self._xFlag==0){",
+         b'if(WSU_RECORDS.touch(x,y,SaveData.getInstance(),_self))return;'),
+    ):
+        insert_once(street_view, anchor, anchor + addition)
 
 
 def install_slideshow(app, regional_app, title_id):
@@ -333,21 +661,48 @@ def install_slideshow(app, regional_app, title_id):
                 "".join(mode_markup) + '</div></div>').encode())
     source = calibration.read_text(encoding="utf-8")
     source = re.sub(r'<div class="calibration-message-frame">.*?</div>', '', source, flags=re.S)
+    recovered_file = app / "resource/data.json"
+    if title_id == STOCK_TITLE_ID and recovered_file.is_file():
+        recovered_messages = json.loads(recovered_file.read_text(encoding="utf-8"))["hexagon_message"]
+        footer = re.search(r'<div id="title-footer".*?</div>', original_title, re.S).group()
+        footer_label = html.escape(recovered_messages["31"]["US_English"]["text"])
+        footer = re.sub(r'<span[^>]*>.*?</span>', lambda _: f"<span>{footer_label}</span>", footer)
+        source = re.sub(r'(?=<img id="button-init-menu-config")', lambda _: footer + "\n",
+                        source, count=1)
+        if (app / "views/play-menu-gp.html").is_file():
+            records = re.search(r'<div id="title-play-button".*?\n</div>', original_title, re.S).group()
+            records = records.replace('click: onClickPlayButton, css: {\'title-play-notice\': hasNotice}',
+                                      "click: openTitleRecords")
+            records = re.sub(
+                r'<span[^>]*>.*?</span>',
+                '<span class="message" data-msg-id="hexagon_message.700">Records</span>',
+                records,
+            )
+            source = re.sub(r'(?=<img id="button-init-menu-config")', lambda _: records + "\n",
+                            source, count=1)
+        for mode, title_id_, caption_id in (("wbc", "37", "38"), ("drc", "11", "12"),
+                                             ("slide-show", "40", "41")):
+            for css_class, message_id in (("title-mode-title", title_id_),
+                                          ("title-mode-caption", caption_id)):
+                label = html.escape(recovered_messages[message_id]["US_English"]["text"])
+                source = re.sub(
+                    rf'(<div id="title-mode-{mode}"[^>]*>.*?<div class="{css_class}[^"]*"[^>]*>)[^<]*',
+                    lambda match: match[1] + label, source, count=1, flags=re.S,
+                )
     for id_, action in (("config", "clickEx: {click: contents.CalibrationDrcGpConfigButton}"),
                         ("help", "show: {id: '#help-menu-view', display: 'gp'}")):
         button = re.search(rf'<div id="title-{id_}-button".*?(?=\n</div>)', original_title, re.S).group() + '\n</div>'
         button = re.sub(r'data-bind="[^"]*"', f'data-bind="{action}"', button, count=1)
         source = re.sub(rf'<img id="button-init-menu-{id_}"[^>]+/>', lambda _: button, source)
-    calibration.write_text('<!-- ko if: originalMenus -->' + stock_calibration + '<!-- /ko -->\n' +
-                           '<!-- ko ifnot: originalMenus -->' + source + '<!-- /ko -->\n',
-                           encoding="utf-8")
-    tv_calibration = views / "calibration-drc-tv.html"
-    tv_stock = tv_calibration.read_text(encoding="utf-8")
+    calibration.write_text(stock_calibration, encoding="utf-8")
+    install_later_view(app, calibration.name, source)
     tv_title = (originals / "title-tv.html").read_text(encoding="utf-8")
-    tv_calibration.write_text('<!-- ko if: originalMenus -->' + tv_stock + '<!-- /ko -->\n' +
-                              '<!-- ko ifnot: originalMenus --><div class="wsu-retail-title-tv">' +
-                              tv_title + '</div><!-- /ko -->\n',
-                              encoding="utf-8")
+    install_later_view(app, "calibration-drc-tv.html", '<div class="wsu-retail-title-tv">' + tv_title + '</div>')
+    if title_id == STOCK_TITLE_ID:
+        later_settings = (originals / "setting-gp.html").read_text(encoding="utf-8")
+        later_settings = later_settings.replace("id: '#title-view', button: 'B'",
+                                                "id: '#calibration-drc-view', button: 'B'", 1)
+        install_later_view(app, "setting-gp.html", later_settings)
 
     view = app / "js/gm/views/SvViewModel.js"
     insert_once(view, b"JUMPING:1024};", b"JUMPING:1024,SLIDESHOW:2048};")
@@ -355,7 +710,7 @@ def install_slideshow(app, regional_app, title_id):
         ('this._onHide=function(display){', 'WSU_SLIDESHOW.hidden(_self,display);'),
         ('this._onSvSuccessUpdate=function(e){', 'WSU_SLIDESHOW.displayed(_self);'),
         ('if (e.variation === SvModel.SUCCESS_NAME.QUALITY) return;',
-         'WSU_SLIDESHOW.failed(_self);'),
+         'if(WSU_SLIDESHOW.failed(_self))return;'),
         ('this._onControllerTouchUp=function(x,y){', 'if(WSU_SLIDESHOW.active())return;'),
         ('this._onControllerStick=function(left,right){', 'if(WSU_SLIDESHOW.active())return;'),
         ('this.onControllerGyro=function(yaw,pitch,roll){', 'if(WSU_SLIDESHOW.active())return;'),
@@ -386,11 +741,18 @@ def install_slideshow(app, regional_app, title_id):
                 b'WSU_SLIDESHOW.begin(_self);};' + anchor)
     insert_once(menu, b'this.init=function(){',
                 b'this.originalMenus=window.WSU_ORIGINAL.originalMenus;'
+                b'this.openTitleRecords=function(){var root=_self.getElement("gp");'
+                b'if(!root)return;root.setAttribute("data-wsu-records-origin","title");'
+                b'_self.requestShowView(null,null,"#play-menu-view","gp");};'
                 b'var titleMode=1;this.selectTitleMode=function(index){'
+                b'if(leaving||_self.originalMenus)return;cancelAutoEnter();'
                 b'if(index===titleMode){[ _self.startBalanceBoard,_self.startGamePad,_self.startSlideshow ][index]();return;}'
                 b'titleMode=index;_self.updateTitleMode();};'
                 b'this.updateTitleMode=function(){var root=_self.getElement("gp");if(!root)return;'
                 b'var list=root.querySelector("#title-mode-list");if(list)list.style.left=(266-titleMode*322)+"px";'
+                b'var recordsButton=root.querySelector("#title-play-button");'
+                b'if(recordsButton&&window.WSU_RECORDS){var notice=WSU_RECORDS.unread(SaveData.getInstance());'
+                b'recordsButton.classList[notice?"add":"remove"]("title-play-notice");}'
                 b'var modes=root.querySelectorAll(".title-mode-item");for(var i=0;i<modes.length;i++)'
                 b'modes[i].classList[i===titleMode?"add":"remove"]("title-mode-selected");};'
                 b'var showTitle=_self._onShow;this._onShow=function(display){showTitle(display);'
@@ -405,12 +767,29 @@ def install_slideshow(app, regional_app, title_id):
     shutil.copyfile(ROOT / "payload/slideshow.js", app / "slideshow.js")
     renderer = app / "js/gm/io/Renderer.js"
     anchor = b'yaw=lookAt.yaw;pitch=lookAt.pitch;roll=lookAt.roll;'
+    # The recovered slideshow passes +0.025 through setLookAt, which negates pitch.
     insert_once(renderer, anchor, anchor +
                 b'if(WSU_SLIDESHOW.active()){var slideYaw=WSU_SLIDESHOW.cameraYaw();'
-                b'if(slideYaw!==null)yaw=slideYaw;pitch=0;roll=0;}')
+                b'if(slideYaw!==null){yaw=slideYaw;pitch=-0.025;roll=0;}}')
+    gamepad_render = b'_self._render(_self._gamePadCanvas,yaw,pitch,roll,_self._fov,arrowAlpha,roadAlpha)'
+    insert_once(renderer, gamepad_render, gamepad_render.replace(
+        b',arrowAlpha,roadAlpha)', b',arrowAlpha,WSU_SLIDESHOW.active()?0:roadAlpha)'))
+    pause_menu = app / "js/gm/views/PauseMenuViewModel.js"
+    toggle_guide = b'this.trigSvAreaType=function(){'
+    insert_once(pause_menu, toggle_guide,
+                toggle_guide + b'if(WSU_SLIDESHOW.active())return;')
+    config_menu = app / "views/config-menu-gp.html"
+    if config_menu.is_file():
+        insert_once(config_menu, b'data-msg-id="hexagon_message.63"><!--ON--></span>',
+                    b'data-msg-id="hexagon_message.63"><!--ON--></span>'
+                    b'<span class="wsu-slideshow-guide-off message" '
+                    b'data-msg-id="hexagon_message.80">OFF</span>')
     shutil.copyfile(ROOT / "payload/slideshow.css", app / "slideshow.css")
-    spots = json.loads((app / "js/gm/resource/Recommend.json").read_text(encoding="utf-8"))["spot"]
-    spots = [spot for spot in spots if spot.get("panoidsv")]
+    catalog = app / "js/gm/resource/Recommend-recovered.json"
+    if not catalog.is_file():
+        catalog = catalog.with_name("Recommend.json")
+    spots = json.loads(catalog.read_text(encoding="utf-8"))["spot"]
+    spots = [spot for spot in spots if spot.get("panoidsv") and not spot["ID"].startswith("WSU_PUZZLE_")]
     (app / "slideshow-spots.js").write_text(
         "window.WSU_SLIDESHOW_SPOTS = " + json.dumps(spots, separators=(",", ":")) + ";\n",
         encoding="utf-8")
@@ -428,7 +807,7 @@ def install_panorama_detail_settings(app):
     for arguments in (b'yaw,0.05,0,_self._fov,0', b'yaw,pitch,0,_self._fov,arrowAlpha'):
         anchor = b'_self._render(_self._tvCanvas,' + arguments + b',roadAlpha)'
         insert_once(renderer, anchor, b'_self._render(_self._tvCanvas,' + arguments +
-                    b',window.WSU_ORIGINAL.tvStreetViewCoverage?roadAlpha:0)')
+                    b',window.WSU_ORIGINAL.tvStreetViewCoverage&&!WSU_SLIDESHOW.active()?roadAlpha:0)')
 
     anchor = b'if(added==false){return false}tile.tag=tag;'
     insert_once(renderer, anchor,
@@ -486,13 +865,12 @@ discardEarlyDetail();
 window.WSU_ORIGINAL.refiningPanorama=null;
 window.WSU_ORIGINAL.walkingDestination=
     tag===moveType.ARROW||tag===moveType.ARROW1||tag===moveType.ARROW2?panoId:null;
-if(window.WSU_ORIGINAL.walkingDestination&&_self.traceBalancePanorama)
+if(window.WSU_ORIGINAL.walkingDestination)
     _self.traceBalancePanorama("walk-start",panoId,[level,Date.now()]);
-else if(tag!==moveType.REFRESH&&_self.traceBalancePanorama)
+else if(tag!==moveType.REFRESH)
     _self.traceBalancePanorama("area-start",panoId,[level,Date.now()]);''')
     tiles_ready = b'_self.traceBalancePanorama("tiles-ready",tileList.panoId,[tileList.zoomLevel,tileList.tileCount]);'
-    if tiles_ready in model.read_bytes():
-        insert_once(model, tiles_ready, tiles_ready.replace(b'tileList.tileCount]', b'tileList.tileCount,Date.now()]'))
+    insert_once(model, tiles_ready, tiles_ready.replace(b'tileList.tileCount]', b'tileList.tileCount,Date.now()]'))
     anchor = b'this._downloadPanoramaDataByJSON=function(data,zoomLevel,isFirst,isCache){'
     insert_once(model, anchor, b'''var customArrival=null, initialShownLevel=2;
 var highDetailPending=false, refinementCeiling=5;
@@ -607,6 +985,8 @@ if(target>shown.zoomLevel||(settingsChanged&&target<shown.zoomLevel)){
         highDetailPending=true;
     }
     window.WSU_ORIGINAL.refiningPanorama=shown.panoId;
+    // Refine the capture on screen. A fresh metadata lookup can select a
+    // different historical capture, whose result the quality handler rejects.
     _self._moveTagName=gm.models.SvModel.MOVE_TYPE.QUALITY;
     _self._downloadPanoramaDataByJSON(shown.parent.data,target,false,false);
 }
@@ -618,29 +998,27 @@ if(previous&&previous.zoomLevel>3)renderer.enableSphere(previous.zoomLevel,false
 renderer.enableSphere(zoomLevel,true);
 if(previous&&previous.zoomLevel>3&&previous.zoomLevel!==zoomLevel)renderer.releaseTileList(previous);
 highDetailPending=false''')
-    if b'function prepareNextPanorama(arrow){' in model.read_bytes():
-        insert_once(model, b'function prepareNextPanorama(arrow){',
+    insert_once(model, b'function prepareNextPanorama(arrow){',
                 b'''function prepareNextPanorama(arrow){
     if(highDetailPending||(_self._displayedTileList&&_self._displayedTileList.zoomLevel>3))return;''')
-    if b'if(now<warmAfter)return;' in model.read_bytes():
-        warm_wait = b'if(now<warmAfter)return;'
-        insert_once(model, warm_wait, warm_wait + b'''
-        if(!_self._isTrainingMode&&warmRequestedTarget!==arrow.panoId){
-            warmRequestedTarget=arrow.panoId;
-            warmRequestedUntil=now+2000;
-            _self._cacheArrow(arrow,Config.StreetView.FIRST_LOAD_TILE_ZOOMLEVEL);
-        }''')
-        warm_target = b'var warmTarget=null, warmAfter=0;'
-        insert_once(model, warm_target, warm_target + b'var warmRequestedTarget=null, warmRequestedUntil=0;')
-        reset_warm_target = b'    warmTarget=null;\n}'
-        insert_once(model, reset_warm_target, b'    warmTarget=null;warmRequestedTarget=null;\n}')
+    warm_wait = b'if(now<warmAfter)return;'
+    insert_once(model, warm_wait, warm_wait + b'''
+    if(!_self._isTrainingMode&&warmRequestedTarget!==arrow.panoId){
+        warmRequestedTarget=arrow.panoId;
+        warmRequestedUntil=now+2000;
+        _self._cacheArrow(arrow,Config.StreetView.FIRST_LOAD_TILE_ZOOMLEVEL);
+    }''')
+    warm_target = b'var warmTarget=null, warmAfter=0;'
+    insert_once(model, warm_target, warm_target + b'var warmRequestedTarget=null, warmRequestedUntil=0;')
+    reset_warm_target = b'    warmTarget=null;\n}'
+    insert_once(model, reset_warm_target, b'    warmTarget=null;warmRequestedTarget=null;\n}')
     anchor = b'_self._setSphereTiles(sphere,tileList.zoomLevel);_self._enableSphere(tileList.zoomLevel);'
-    insert_once(model, anchor, b'''if(_self.traceBalancePanorama)_self.traceBalancePanorama("detail-decoded",tileList.panoId,[tileList.zoomLevel,Date.now()]);
+    insert_once(model, anchor, b'''_self.traceBalancePanorama("detail-decoded",tileList.panoId,[tileList.zoomLevel,Date.now()]);
 ''' + anchor)
     anchor = b'_self._displayedTileList = tileList;\n_self._dispatchSuccessEvent(gm.models.SvModel.SUCCESS_NAME.QUALITY'
     insert_once(model, anchor, b'''_self._displayedTileList = tileList;
 window.WSU_ORIGINAL.refiningPanorama=null;
-if(_self.traceBalancePanorama)_self.traceBalancePanorama("detail-displayed",tileList.panoId,[tileList.zoomLevel,Date.now()]);
+_self.traceBalancePanorama("detail-displayed",tileList.panoId,[tileList.zoomLevel,Date.now()]);
 _self._dispatchSuccessEvent(gm.models.SvModel.SUCCESS_NAME.QUALITY''')
 
     view = app / "js/gm/views/SvViewModel.js"
@@ -653,14 +1031,13 @@ _self._dispatchSuccessEvent(gm.models.SvModel.SUCCESS_NAME.QUALITY''')
               b'for(var i=0;i<listLength;i++){if(arrow.panoId===_self._cachedPanoList[i]){bFound=true;break}}'
               b'if(!bFound)traceBoardGate("wait-cache",arrow.panoId);\n'
               b'if(bFound&&_self._model.gotoFrontPanorama()){')
-    if anchor in view.read_bytes():
-        insert_once(view, anchor, b'var listLength=_self._cachedPanoList.length;\n'
-                    b'if(_self._model.gotoFrontPanorama()){')
-        insert_once(view, b'else if(bFound){traceBoardGate("wait-renderer",arrow.panoId);}',
-                    b'else{traceBoardGate("wait-renderer",arrow.panoId);}')
+    insert_once(view, anchor, b'var listLength=_self._cachedPanoList.length;\n'
+                b'if(_self._model.gotoFrontPanorama()){')
+    insert_once(view, b'else if(bFound){traceBoardGate("wait-renderer",arrow.panoId);}',
+                b'else{traceBoardGate("wait-renderer",arrow.panoId);}')
     model_wait = b'this.loadHiQualityPanorama=function(settingsChanged){'
     insert_once(model, model_wait, b'''this.isForwardPrefetchPending=function(){
-    if(typeof warmRequestedTarget==="undefined"||!warmRequestedTarget||Date.now()>warmRequestedUntil)return false;
+    if(!warmRequestedTarget||Date.now()>warmRequestedUntil)return false;
     var sphere=_self._svPrecache.getSphere(warmRequestedTarget);
     var base=sphere&&sphere.tileLists[Config.StreetView.FIRST_LOAD_TILE_ZOOMLEVEL];
     return !base||!base.isLoaded||
@@ -672,8 +1049,7 @@ _self._dispatchSuccessEvent(gm.models.SvModel.SUCCESS_NAME.QUALITY''')
     return;
 }''' + refine)
     displayed_trace = b'_self._model.traceBalancePanorama("pano-displayed",e.panoId,[e.data.Links?e.data.Links.length:0,_self._xFlag]);'
-    if displayed_trace in view.read_bytes():
-        insert_once(view, displayed_trace,
+    insert_once(view, displayed_trace,
                 displayed_trace.replace(b'_self._xFlag]', b'_self._xFlag,Date.now()]'))
     anchor = b'case SvModel.SUCCESS_NAME.REFRESH:_self._onSvSuccessRefresh(e);break;'
     insert_once(view, anchor, anchor + b'''case SvModel.SUCCESS_NAME.QUALITY:
@@ -779,16 +1155,25 @@ def install_route(app, regional_app, title_id):
                        (700, '記録' if japanese else 'Records')):
         original_pause = re.sub(rf'<span class="message" data-msg-id="hexagon_message\.{id_}">.*?</span>',
                                 f'<span>{label}</span>', original_pause)
-    original_pause = original_pause.replace('data-bind="sound: \'open-spot-list\', replace: {id: \'#play-menu-view\'}"',
-                                            'aria-disabled="true"')
-    recreated_pause = views / 'pause-menu-route-gp.html'
-    recreated_pause.write_text('<div class="wsu-late-pause">' + original_pause + '</div>',
-                               encoding='utf-8')
+    records_binding = 'data-bind="sound: \'open-spot-list\', replace: {id: \'#play-menu-view\'}"'
+    if (views / "play-menu-gp.html").is_file():
+        original_pause = original_pause.replace(
+            records_binding,
+            'data-bind="sound: \'open-spot-list\', show: {id: \'#play-menu-view\', display: \'gp\'}"',
+        )
+    else:
+        original_pause = original_pause.replace(records_binding, 'aria-disabled="true"')
+    guide_binding = 'data-bind="click: trigSvAreaType'
+    guide_class = ' wsu-guide-toggle" ' + guide_binding
+    original_pause = original_pause.replace('" ' + guide_binding, guide_class, 1)
+    pause_path = views / 'pause-menu-gp.html'
+    insert_once(pause_path, ('" ' + guide_binding).encode(), guide_class.encode())
     search = original_route_markup(regional_app, 'search-route-gp.html', japanese)
     picker = original_route_markup(regional_app, 'map-search-route-gp.html', japanese)
     loading = '読み込み中…' if japanese else 'Loading…'
-    with recreated_pause.open('a', encoding='utf-8') as output:
-        output.write('<div class="wsu-route-form">' + search +
+    install_later_view(app, 'pause-menu-gp.html',
+                     '<div class="wsu-late-pause">' + original_pause + '</div>' +
+                     '<div class="wsu-route-form">' + search +
                      '<div class="wsu-route-results"><div class="wsu-route-result-list"></div>'
                      '<img class="wsu-route-results-back" src="img/common/drc_btn_map_back.png"></div>'
                      '<div class="wsu-route-picker">' + picker + '</div>'
@@ -856,9 +1241,10 @@ def install_route(app, regional_app, title_id):
         (b'WSU_SLIDESHOW.show(_self,display);', b'WSU_ROUTE_PLAYBACK.show(_self,display);'),
         (b'WSU_SLIDESHOW.hidden(_self,display);', b'WSU_ROUTE_PLAYBACK.hidden(_self,display);'),
         (b'WSU_SLIDESHOW.displayed(_self);', b'WSU_ROUTE_PLAYBACK.displayed(_self);'),
-        (b'WSU_SLIDESHOW.failed(_self);', b'WSU_ROUTE_PLAYBACK.failed(_self);'),
+        (b'if(WSU_SLIDESHOW.failed(_self))return;', b'WSU_ROUTE_PLAYBACK.failed(_self);'),
         (b'this._onSvSuccessCache=function(e){', b'WSU_ROUTE_PLAYBACK.cached(_self,e.panoId);'),
-        (b'this._cachePanorama=function(data){', b'if(WSU_ROUTE_PLAYBACK.active())return;'),
+        (b'this._cachePanorama=function(data){',
+         b'if(WSU_ROUTE_PLAYBACK.active()||!_self._isTrainingMode)return;'),
     ):
         insert_once(street, anchor, anchor + addition)
     for anchor in (b'this._onControllerTouchUp=function(x,y){', b'this._showFirstGuide=function(){'):
@@ -1145,12 +1531,14 @@ def install_location_metadata(app, pack):
     insert_once(app / "index.html", anchor, b'<script src="location-metadata/metadata.js"></script>' + anchor)
 
 
-def prepare(stock, regional, plugin, output, offline_reef=None, recommendation_cache=None, location_metadata=None):
+def prepare(stock, regional, plugin, output, offline_reef=None, recommendation_cache=None, location_metadata=None, recovered_catalog=None, recovered_menu_css=None):
     if read_title(stock) != (STOCK_TITLE_ID, 96):
         raise ValueError("The script base must be the North American title version 96 (0060).")
     title_id, version = read_title(regional)
     if title_id not in REGIONS or version != 144:
         raise ValueError("The target must be a Japanese, European, or North American version 144 (0090) dump.")
+    if recovered_menu_css is not None and title_id != STOCK_TITLE_ID:
+        raise ValueError("The recovered menu stylesheet is for North American v144.")
     edition = ROOT / "release-region.json"
     if edition.is_file():
         expected = json.loads(edition.read_text(encoding="utf-8"))["title_id"]
@@ -1192,8 +1580,16 @@ def prepare(stock, regional, plugin, output, offline_reef=None, recommendation_c
             install_recommendation_cache(app, recommendation_cache)
         if location_metadata is not None:
             install_location_metadata(app, location_metadata)
+        if recovered_catalog is not None:
+            install_recovered_catalog(app, recovered_catalog, title_id)
+        if title_id == STOCK_TITLE_ID and recovered_menu_css is not None and recovered_catalog is not None:
+            install_records_view(app, regional_app)
         install_slideshow(app, regional_app, title_id)
         install_route(app, regional_app, title_id)
+        if title_id == STOCK_TITLE_ID:
+            fix_gamepad_terms_labels(app)
+        if recovered_menu_css is not None:
+            install_recovered_menu_css(app, recovered_menu_css)
         install_pause_menu_trace(app)
         install_search_keyboard_trace(app)
         install_miiverse_loading_timeout(app)
@@ -1217,6 +1613,8 @@ def main():
     parser.add_argument("--recommendation-cache", type=Path, help="Prepared local recommendation cache")
     parser.add_argument("--location-metadata", type=Path, help="Prepared arrival and immediate-neighbor metadata cache")
     parser.add_argument("--data-pack", type=Path, help="Standard or Archive imagery-only ZIP from build_offline_bundle.py")
+    parser.add_argument("--recovered-catalog", type=Path, help="Original data.json extracted from your Wii Street U save")
+    parser.add_argument("--recovered-menu-css", type=Path, help="Original network.css from a local SaveMii cache")
     parser.add_argument("--output", type=Path, required=True, help="New directory for the generated SD card layout")
     args = parser.parse_args()
     if args.data_pack and (args.offline_reef or args.recommendation_cache or args.location_metadata):
@@ -1238,10 +1636,10 @@ def main():
                         with archive.open(item) as source, path.open("xb") as target:
                             shutil.copyfileobj(source, target)
                 title_id = prepare(args.stock_v96, args.title, args.plugin, args.output,
-                                   *(root / folder for folder in folders))
+                                   *(root / folder for folder in folders), recovered_catalog=args.recovered_catalog, recovered_menu_css=args.recovered_menu_css)
         else:
             title_id = prepare(args.stock_v96, args.title, args.plugin, args.output,
-                               args.offline_reef, args.recommendation_cache, args.location_metadata)
+                               args.offline_reef, args.recommendation_cache, args.location_metadata, args.recovered_catalog, args.recovered_menu_css)
     except (BadZipFile, KeyError, OSError, ValueError, ElementTree.ParseError) as error:
         parser.exit(1, f"{error}\n")
     print(f"Prepared {REGIONS[title_id]} ({title_id}) in {args.output}.")

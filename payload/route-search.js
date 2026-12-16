@@ -51,14 +51,16 @@
         var panel = state.history;
         var list = panel.querySelector(".wsu-route-history-list");
         list.textContent = "";
-        var entries = historyEntries(state);
+        var recommended = window.WSU_ORIGINAL && window.WSU_ORIGINAL.originalMenus === false
+            ? window.WSU_RECOMMENDED_ROUTES || [] : [];
+        var entries = recommended.concat(historyEntries(state));
         var mode = state.element.querySelector(".wsu-route-mode");
         panel.querySelector(".wsu-route-history-empty").style.display = entries.length ? "none" : "block";
         entries.forEach(function (entry) {
             var button = state.element.ownerDocument.createElement("button");
             button.type = "button";
             button.className = "search-route-history-button";
-            button.textContent = entry.stops[0].name + " → " + entry.stops[4].name + " · " +
+            button.textContent = entry.name ? "Recommended · " + entry.name : entry.stops[0].name + " → " + entry.stops[4].name + " · " +
                 mode.querySelector('option[value="' + entry.mode + '"]').textContent +
                 (typeof entry.meters === "number" && isFinite(entry.meters) ?
                     " · " + (entry.meters / 1000).toFixed(1) + " km" : "");
@@ -67,6 +69,7 @@
                 entry.stops.forEach(function (stop, index) {
                     var field = fields[index];
                     field.routePlace = stop;
+                    if (index > 0 && index < 4) field.parentNode.style.display = stop ? "block" : "none";
                     field.setAttribute("data-value", stop ? stop.query : "");
                     field.textContent = stop ? stop.name : field.getAttribute("data-placeholder");
                 });

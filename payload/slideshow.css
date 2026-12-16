@@ -62,3 +62,28 @@
 .wsu-retail-title-tv #title-logo { position: absolute; top: 0; left: 200px; }
 .wsu-retail-title-tv #title-img { position: absolute; left: 300px; bottom: 0; }
 .wsu-retail-title-tv #title-caption { position: absolute; left: 264px; bottom: 42px; width: 751px; height: 136px; line-height: 92px; text-align: center; color: #fff; font-size: 25px; background: url("img/title/tv_btn_title_01.png") no-repeat; }
+
+.wsu-slideshow-running #config-menu-guide-button {
+    pointer-events: none;
+}
+.wsu-slideshow-running #config-menu-guide-button .value .state {
+    display: none;
+}
+.wsu-slideshow-running #config-menu-guide-button .wsu-slideshow-guide-off {
+    display: inline;
+}
+#config-menu-guide-button .wsu-slideshow-guide-off {
+    display: none;
+}
+.wsu-slideshow-running .wsu-guide-toggle {
+    pointer-events: none;
+}
+.wsu-slideshow-running .wsu-guide-toggle [data-msg-id="hexagon_message.63"],
+.wsu-slideshow-running .wsu-guide-toggle .y-button-sep {
+    display: none;
+}
+.wsu-slideshow-running .wsu-guide-toggle [data-msg-id="hexagon_message.64"] {
+    color: #17bfa5;
+    font-weight: bold;
+    opacity: 1;
+}

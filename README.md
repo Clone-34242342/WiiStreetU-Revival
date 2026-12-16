@@ -28,9 +28,10 @@ For the underwater tour, choose **Great Barrier Reef** for the original turtle p
 
 ### Aroma settings
 
-- **Original Game Asset Menus** is off by default. This enables the later menu recreation, Route View, and Slideshow. Relaunch Wii Street U after changing it.
-- **Initial Panorama Detail** and **Sharpen Panorama To** default to **2** and **3**. Try initial level **1** if uncached steps feel slow. **Gradual Sharpening** displays the levels in between. These settings can be changed while the app runs. [Panorama detail and GamePad zoom](PANORAMA-DETAIL.md)
+- **Original Game Asset Menus** is off by default, which loads the later menus with Route View and Slideshow. Turn it on to use the legacy menus. Relaunch Wii Street U after changing it.
+- **Initial Panorama Detail** and **Sharpen Panorama To** default to **2** and **3**. Try initial level **1** if uncached steps feel slow. **Gradual Sharpening** is off by default. When enabled, it displays the levels in between. These settings can be changed while the app runs. [Panorama detail and GamePad zoom](PANORAMA-DETAIL.md)
 - **TV Street View Coverage** and **TV Map and Satellite** are on by default. Both can be disabled in the plugin settings.
+- **Detailed logging** is off by default.
 - **Historical event imagery** is on by default for known recommendation and Traveler locations. **Prefer pre-v96 Google imagery** is on by default. When enabled, it looks for captures before the September 18, 2013 Balance Board update. The link between that date and raw title version 96 is still unverified. Offline panoramas take priority. Relaunch after changing either setting. [Nintendo’s update history](https://www.nintendo.co.jp/wiiu/whxj/softupdateinfo/index.html)
 
 North American hardware has been used for gameplay tests. European v144 displayed a live Street View panorama in Cemu with the Revival Aroma plugin. Japanese v144 booted with the same plugin, delivered live map tiles, and displayed Japanese text after the Wii U system fonts were installed in the test profile. Both Cemu tests applied the regional content overlay to a temporary title copy. European and Japanese installs through SD Cafiine on physical hardware are still pending.
@@ -42,6 +43,13 @@ Use a clean North American v96 dump for the original client scripts and a v144 d
 ```sh
 python3 prepare.py --stock-v96 /path/to/v96 --title /path/to/v144 --output ./sd-layout
 ```
+
+For the North American server-era menus, add
+`--recovered-catalog /path/to/resource/data.json` and
+`--recovered-menu-css /path/to/css/network.css` from your local SaveMii
+cache. Leave **Original Game Asset Menus** off and relaunch to load the later
+templates and catalog. See [the restoration audit](NINTENDO-FEATURE-AUDIT.md)
+for the recovered features and remaining gaps.
 
 Merge the generated `sd-layout/wiiu` folder into the SD card. To reuse a local imagery bundle, add `--data-pack /path/to/offline-bundle.zip`. The same imagery bundle works across regions. The [offline data guide](OFFLINE-DATA.md) covers preparing reef imagery, recommendation previews, panorama metadata, and neighboring links.
 
@@ -60,7 +68,7 @@ The output is `plugin/WiiStreetU-Direct.wps`. You can also run `make -C plugin` 
 | Europe | `0005000010132100` |
 | Japan | `000500001012D300` |
 
-For local checks, run `python3 tests/check_native_runtime.py`, `node tests/tile_request_queue.js`, and `node tests/route_playback.js`. The tile loader cancellation check also takes the path to the prepared app’s `js/gm/data/TileLoader.js`. In the custom Cemu adapter, `CEMU_WII_STREET_U_RESTORED_MENUS=1` enables the later menus.
+For local checks, run `python3 tests/check_native_runtime.py`, `node tests/tile_request_queue.js`, `node tests/route_playback.js`, and `node tests/records_persistence.js`. The tile loader cancellation check also takes the path to the prepared app’s `js/gm/data/TileLoader.js`. In the custom Cemu adapter, `CEMU_WII_STREET_U_RESTORED_MENUS=1` enables the later menus.
 
 Publish three full Archive ZIPs per release, one each for the United States, Europe, and Japan. Use the filenames in the download table so the latest links continue to work.
 
