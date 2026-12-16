@@ -1481,3 +1481,16 @@ control key and the Records flag were readable from WebKit in the
 same session. Neither reached disk during the 10-second observation,
 and guest filesystem logging showed no write. The behavior therefore
 also affects ordinary local-storage writes outside Records.
+
+The Cemu seed database passed SQLite integrity checks. Recreating it
+from its schema and rows in a new UTF-16BE database produced the same
+outcome in the control: both keys were readable in WebKit, but the
+new database fingerprint was unchanged after the tap and the
+10-second observation. The failure does not depend on the seed's
+original SQLite page layout.
+
+All 7,935 FSGetVolumeState responses in the rebuilt-database control
+were READY. Cemu's implementation returns that value unconditionally,
+so the guest volume state supplies no explanation for its missing
+WebKit write calls. The real Wii U endpoint was unreachable on this
+follow-up.
