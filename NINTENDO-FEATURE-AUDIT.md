@@ -1246,7 +1246,7 @@ does not verify tile delivery.
 | 026 | Offline recommendation | Exact panorama, visible marker and successful tap with steadier Cemu camera control |
 | 027 | Offline recommendation | Exact panorama, visible marker and successful tap on targeted retry |
 | 028 | Offline recommendation | Exact panorama, visible marker and successful tap |
-| 012 | Original metadata unavailable; offline Cape Agulhas substitute rendered | Adjusted marker accepted a tap in Cemu; substitute remains test-only |
+| 012 | Original metadata unavailable; offline Cape Agulhas substitute rendered | Packaged original-ID request selected the substitute and registered a discovery in Cemu |
 | 017 | Original metadata unavailable; offline Arc de Triomphe substitute | Adjusted marker accepted a tap in Cemu; the camera view still needs comparison with the recovered clue |
 | 025 | Original metadata unavailable; offline Lombard Street substitute | Adjusted marker accepted a tap in Cemu; blurred preview still requires a clue-aligned view check |
 | 018 | Exact live metadata and tiles | Hidden after aiming at 16:00; visible and accepted a tap at 17:00 in the Cemu clock fixtures |
