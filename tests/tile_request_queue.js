@@ -24,10 +24,10 @@ for (const setting of [undefined,'on','no']){
 }
 
 {
- const e=environment();for(let x=0;x<32;x++)e.image('detail',3,x,0,()=>{});assert.equal(e.active().length,1);
+ const e=environment();for(let x=0;x<32;x++)e.image('detail',3,x,0,()=>{});assert.equal(e.active().length,2);
  e.image('next',2,0,0,()=>{});e.image('next',2,1,0,()=>{});assert.equal(e.active().length,3);
  e.image('next',2,2,0,()=>{});e.complete(e.active().find(j=>j.key.startsWith('detail/')),'SlBFRw==');
- assert.ok(e.active().some(j=>j.key==='next/2/2/0'));assert.ok(e.active().length<=3);
+ assert.ok(e.active().some(j=>j.key==='next/2/1/0'));assert.ok(e.active().length<=3);
 }
 {
  const e=environment();let abandoned=0;

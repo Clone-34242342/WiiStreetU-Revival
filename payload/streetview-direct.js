@@ -272,7 +272,7 @@
                 var candidate = tileRequests[i];
                 var priority = isWalkingTile(candidate) ? 0 : candidate.detail ? 2 : 1;
                 if (activeTileRequests >= 3 && priority !== 0) continue;
-                if (priority === 2 && activeDetailRequests >= 1) continue;
+                if (priority === 2 && activeDetailRequests >= 2) continue;
                 if (priority < bestPriority) {
                     selected = i;
                     bestPriority = priority;
@@ -313,7 +313,7 @@
             return true;
         };
     }
-    trace("tile-queue-settings", [3, 1, 30000]);
+    trace("tile-queue-settings", [3, 2, 30000]);
 
     function parameter(url, name) {
         var field = new RegExp("[?&]" + name + "=([^&]+)").exec(url);
