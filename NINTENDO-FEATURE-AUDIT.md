@@ -1274,3 +1274,15 @@ They are candidates for landmark and placement verification before
 any can be used as a discoverable encounter. The existing 017
 preview fallback alone establishes neither the original camera
 position nor a valid discovery placement.
+
+The coordinate-only Cemu control started with an empty panorama ID
+and Merlion Park coordinates. It displayed the exact 005 panorama,
+found the marker at (433, 171), and registered one tap. The isolated
+test profile uses a longer RequireJS timeout to tolerate parallel
+emulator load. The search change itself is from the packaged overlay.
+
+A subsequent read-only FTP download of the physical Wii U WebKit
+database returned completed Records entries 003 and 005. This proves
+the hardware wrote the discoveries to disk. The console restart itself
+still needs confirmation before the database read can serve as a
+post-reboot observation.
