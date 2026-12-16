@@ -1238,10 +1238,10 @@ does not verify tile delivery.
 | 008, 011, 013 | Offline recommendation | Exact panorama, visible marker and successful tap |
 | 014 | Offline recommendation | Exact panorama, visible marker and successful tap with steadier Cemu camera control |
 | 015 | Offline recommendation | Exact panorama, visible marker and successful tap on targeted retry |
-| 016 | Offline recommendation | Exact panorama displayed; tap pending |
+| 016 | Offline recommendation | Exact panorama, visible marker and successful tap with steadier Cemu camera control |
 | 019 | Offline recommendation | Exact panorama, visible marker and successful tap on targeted retry |
 | 020 | Offline recommendation | Exact panorama, visible marker and successful tap on targeted retry |
-| 021 | Offline recommendation | Exact panorama displayed on targeted retry; tap pending |
+| 021 | Offline recommendation | Exact panorama, visible marker and successful tap with steadier Cemu camera control |
 | 022 | Offline recommendation | Exact panorama, visible marker and successful tap on targeted retry |
 | 026 | Offline recommendation | Exact panorama displayed; tap pending |
 | 027 | Offline recommendation | Exact panorama, visible marker and successful tap on targeted retry |
