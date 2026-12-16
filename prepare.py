@@ -596,6 +596,7 @@ def install_records_view(app, regional_app):
          b'WSU_RECORDS.prepare(window.WSU_RECORDS_CATALOG,SaveData.getInstance());'),
         (b"this._onSvSuccessBeforeUpdate=function(e){", b"WSU_RECORDS.panorama(null);"),
         (b"this._onSvSuccessUpdate=function(e){", b"WSU_RECORDS.panorama(e.panoId);"),
+        (b"this._onSvSuccessRefresh=function(e){", b"WSU_RECORDS.panorama(e.panoId);"),
         (b"_self._model.update();_self._saveCurrentYaw();", b"WSU_RECORDS.update(_self);"),
         (b"this._onControllerTouchUp=function(x,y){var model=_self._model;if(_self._xFlag==0){",
          b'if(WSU_RECORDS.touch(x,y,SaveData.getInstance(),_self))return;'),
