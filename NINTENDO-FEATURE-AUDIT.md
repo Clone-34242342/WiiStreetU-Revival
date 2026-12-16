@@ -1248,3 +1248,10 @@ Coordinate-only metadata requests within one metre of a recovered clue
 now try its exact panorama before nearby imagery. The regression test
 covers a closer unrelated recommendation and the normal coordinate
 fallback when the original is unavailable.
+
+The first full-title fragment batch contained a syntax error in its
+test-only destination logger. In those runs `WSU_RECORDS` did not
+initialize, so absent markers and failed taps are invalid as product
+results. The network traces still show that 007-01 delivered its
+exact metadata and tiles. The corrected batch validates the generated
+JavaScript before launch.
