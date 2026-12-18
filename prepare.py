@@ -130,7 +130,7 @@ def recovered_records_catalog(data):
         fallback = RECORDS_FALLBACKS.get((entry["id"], entry["panoid"]))
         if fallback is not None:
             entry["fallback"] = dict(fallback)
-    label_ids = ("300", "400", "700", "712", "713")
+    label_ids = ("300", "400", "700", "710", "712", "713")
     return {
         "records": records,
         "fragments": fragments,
@@ -324,6 +324,54 @@ def install_recovered_menu_css(app, source):
     if (window.WSU_ORIGINAL.originalMenus === false)
         document.body.classList.add("wsu-recovered-menus");
 """)
+
+
+    restore_title_controls(app, css)
+
+
+def restore_title_controls(app, css):
+    menu = app / "js/gm/views/CalibrationDrcViewModel.js"
+    controls = (ROOT / "payload/title-controls.js").read_bytes()
+    source = menu.read_bytes()
+    start = source.index(b'this.selectTitleMode=')
+    end = source.index(b'this.updateTitleMode=function(){', start)
+    source = source[:start] + controls + b"""
+this.selectTitleMode=chooseTitle;
+this.updateTitleMode=function(previous){""" + source[end+len(b'this.updateTitleMode=function(){'):]
+    start = source.index(b'if(button===ControllerButton.GAMEPAD_LEFT)', source.index(b'var titleDown='))
+    end = source.index(b'return titleDown(button);};', start)
+    source = source[:start] + b"""
+if(slideTimer||leaving)return;
+if(button===ControllerButton.GAMEPAD_LEFT)return moveTitle(-1);
+if(button===ControllerButton.GAMEPAD_RIGHT)return moveTitle(1);
+if(button===ControllerButton.GAMEPAD_A)return chooseTitle(titleMode);
+""" + source[end:]
+    menu.write_bytes(source)
+    insert_once(menu, b'if(!root)return;root.setAttribute("data-wsu-records-origin","title");',
+                b'if(!root)return;stopTitleTimers();_self._dispatchSoundEvent2("decide");'
+                b'_self._dispatchStopBgmEvent(500);root.setAttribute("data-wsu-records-origin","title");')
+    insert_once(menu, b'if(display==="gp"&&!_self.originalMenus)_self.updateTitleMode();',
+                b'if(display==="gp"&&!_self.originalMenus){_self._dispatchSoundEvent2("init",true);_self.updateTitleMode();}')
+    insert_once(menu, b'modes[i].classList.add(["center","right","left"][(i-titleMode+3)%3]);', b"""
+var positions=["center","right","left"], target=positions[(i-titleMode+3)%3];
+for(var a=0;a<3;a++)for(var b=0;b<3;b++)
+    modes[i].classList.remove(positions[a]+"-to-"+positions[b]);
+modes[i].classList.add(previous===undefined?target:positions[(i-previous+3)%3]+"-to-"+target);
+""")
+    insert_once(menu, b'_self._dispatchStopBgmEvent(200);CacheData',
+                b'_self._dispatchStopBgmEvent(1000);CacheData')
+    insert_once(menu, b'_self._dispatchSoundEvent2("calibration-a");',
+                b'if(_self.originalMenus)_self._dispatchSoundEvent2("calibration-a");')
+    insert_once(menu, b'_self._dispatchSoundEvent2("decide");_self.requestReplaceView("#calibration-wbc-view")',
+                b'if(_self.originalMenus)_self._dispatchSoundEvent2("decide");_self.requestReplaceView("#calibration-wbc-view")')
+    frames = re.findall(r'@-webkit-keyframes (?:left|right|center)-move-(?:left|right|center)-gp\s*\{(?:[^{}]|\{[^{}]*\})*\}', css)
+    moves = re.findall(r'body\.gp (\.title-mode-item\.\w+-to-\w+\s*\{[^}]*\})', css)
+    if len(frames)!=6 or len(moves)!=6:
+        raise ValueError("Incomplete title animations in cached CSS")
+    scope = "body.wsu-recovered-menus #title-mode-list "
+    with (app/"recovered-menu.css").open("a", encoding="utf-8") as out:
+        out.write(scope+".title-mode-item { -webkit-transition:none; }\n")
+        out.write("\n".join(frames+[scope+m for m in moves])+"\n")
 
 
 def fix_gamepad_terms_labels(app):
@@ -794,17 +842,6 @@ def install_records_view(app, regional_app):
         '<div data-bind="recordsClueMap: hintMapPoint" style="width:220px;height:140px"></div>',
     )
     source = source.replace('<div id="play-menu-mii">', '<div id="play-menu-mii" data-bind="visible: miiIcon">', 1)
-    timing_button = (
-        '<button type="button" class="wsu-records-timing" '
-        'data-bind="click: toggleTimedTravelersAnytime, '
-        'attr: {&quot;aria-pressed&quot;: timedTravelersAnytime() ? \'true\' : \'false\'}">'
-        'Timed Travelers anytime <span data-bind="text: timedTravelersAnytime() ? \'On\' : \'Off\'">'
-        '</span></button>'
-    )
-    timing_anchor = '<div id="play-menu-header">'
-    if source.count(timing_anchor) != 1:
-        raise ValueError("Missing Records settings placement")
-    source = source.replace(timing_anchor, timing_anchor + timing_button, 1)
     (app / "views/play-menu-gp.html").write_text(source, encoding="utf-8")
     prompt_art = Path("img/sv/play")
     (app / prompt_art).mkdir(parents=True, exist_ok=True)
@@ -1008,7 +1045,7 @@ def install_slideshow(app, regional_app, title_id):
                 b'this.originalMenus=window.WSU_ORIGINAL.originalMenus;'
                 b'this.openTitleRecords=function(){var root=_self.getElement("gp");'
                 b'if(!root)return;root.setAttribute("data-wsu-records-origin","title");'
-                b'_self.requestShowView(null,null,"#play-menu-view","gp");};'
+                b'_self.requestShowView(null,null,"#play-menu-view",null);};'
                 b'var titleMode=1;this.selectTitleMode=function(index){'
                 b'if(leaving||_self.originalMenus)return;cancelAutoEnter();'
                 b'if(index===titleMode){[ _self.startBalanceBoard,_self.startGamePad,_self.startSlideshow ][index]();return;}'
@@ -1580,7 +1617,7 @@ def use_installed_sound_bank(app):
                 b'if(window.WSU_SLIDESHOW&&WSU_SLIDESHOW.active())id="slideshow";'
                 b'else if(window.WSU_ROUTE_PLAYBACK&&WSU_ROUTE_PLAYBACK.active())id=WSU_ROUTE_PLAYBACK.music();}' )
     insert_once(sound, b'switch(id){case"init":',
-                b'switch(id){case"route-settings":_self._bgmSoundId=_self._soundPlayer.playSound("STRM_BGM_ROUTE_SETTINGS",1,2);break;'
+                b'switch(id){case"treasure-record":_self._bgmSoundId=_self._soundPlayer.playSound("STRM_BGM_TREASURE_RECORD",1,2);break;case"route-settings":_self._bgmSoundId=_self._soundPlayer.playSound("STRM_BGM_ROUTE_SETTINGS",1,2);break;'
                 b'case"route":_self._bgmSoundId=_self._soundPlayer.playSound("STRM_BGM_ROUTE",1,2);break;'
                 b'case"slideshow":_self._bgmSoundId=_self._soundPlayer.playSound("STRM_BGM_SIDESHOW",1,2);break;case"init":')
     source = sound.read_bytes().replace(b'_self._bgmId=id;_self.stopBgm(1000);',
@@ -1631,7 +1668,7 @@ def install_route(app, regional_app, title_id):
     if (views / "play-menu-gp.html").is_file():
         original_pause = original_pause.replace(
             records_binding,
-            'data-bind="sound: \'open-spot-list\', show: {id: \'#play-menu-view\', display: \'gp\'}"',
+            'data-bind="sound: \'open-spot-list\', show: {id: \'#play-menu-view\'}"',
         )
     else:
         original_pause = original_pause.replace(records_binding, 'aria-disabled="true"')
@@ -2037,6 +2074,7 @@ def prepare(stock, regional, plugin, output, offline_reef=None, recommendation_c
         shutil.copytree(regional_app / "img/translate", app / "img/translate", dirs_exist_ok=True)
         for name in ("maps-compat.js", "streetview-direct.js", "travelers.js", "weather-places.js"):
             shutil.copyfile(ROOT / "payload" / name, app / name)
+        shutil.copytree(ROOT / "payload/records-map-2025", app / "records-map-2025", dirs_exist_ok=True)
         preserve_street_view_names(app)
         install_tile_recovery(app)
         write_event_catalog(app)

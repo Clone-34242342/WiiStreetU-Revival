@@ -37,15 +37,40 @@ define(["knockout", "gm/views/ViewModelBase2", "gm/data/SaveData", "gm/models/Us
             view.timedTravelersAnytime(window.WSU_RECORDS.setTimedTravelersAnytime(
                 SaveData.getInstance(), !view.timedTravelersAnytime()));
         };
-        this.tops = ko.computed(function () { return view.top() + 190; });
+        this.tops = ko.observable(0);
+        // Nintendo's PlayMenuViewModel positions a window of rows around the scroll origin.
+        this._onScroll = function (top) {
+            var rows = view.data.data(), offset = top + 110;
+            var first = 0, last = rows.length - 1;
+            while (first < rows.length && offset + (first + 1) * 286 <= -150) first++;
+            for (var i = first + 1; i < rows.length; i++) {
+                if (offset + (i + 1) * 286 >= 330) { last = i; break; }
+            }
+            view.tops(offset + first * 286);
+            rows.forEach(function (row, index) {
+                row.visible(index >= first && index <= last);
+            });
+        };
         this.copyright = ko.observable("");
-        this.goToPageTop = function () { view.top(0); };
+        this.goToPageTop = function () { view._setScrollTop(0); };
         var center = {lat: 41.5, lng: -73.98497};
         var map = null;
         var gamePadShown = false;
         var visitRevision = 0;
         var userModel = null;
+        var miiName = "";
+        function updateTitle() {
+            var labels = view.labels();
+            var template = labels["710"];
+            view.miiname(miiName && template ?
+                template.replace("【user_name】", function () { return miiName; }) :
+                labels["700"] || "Records");
+        }
         function receiveMii(event) {
+            if (event.name) {
+                miiName = event.name;
+                updateTitle();
+            }
             if (event.icon) view.miiIcon(event.icon);
         }
         function requestMii() {
@@ -61,11 +86,12 @@ define(["knockout", "gm/views/ViewModelBase2", "gm/data/SaveData", "gm/models/Us
         this._onShow = function (display) {
             if (display === "gp") {
                 var handler = gm.util && gm.util.LocalizationHandler;
+                if (!gamePadShown) view._dispatchSoundEvent2("treasure-record", true);
                 gamePadShown = true;
                 var data = window.WSU_RECORDS_CATALOG;
                 var labels = data ? window.WSU_RECORDS.localizedLabels(data) : {};
                 view.labels(labels);
-                view.miiname(labels["700"] || (handler && handler.getInstance().get("hexagon_message.700")) || "Records");
+                updateTitle();
                 var language = handler && handler.getInstance().getLanguageName();
                 if (data && (!catalog || language !== recordsLanguage ||
                         savedProgress !== SaveData.getInstance().load("wataru", "{}"))) {
@@ -102,6 +128,7 @@ define(["knockout", "gm/views/ViewModelBase2", "gm/data/SaveData", "gm/models/Us
             visitRevision++;
             if (userModel) userModel.removeEventListener("mii", receiveMii);
             userModel = null;
+            miiName = "";
             if (map && map.dispose) map.dispose();
             map = null;
         };
@@ -110,10 +137,12 @@ define(["knockout", "gm/views/ViewModelBase2", "gm/data/SaveData", "gm/models/Us
             var title = gamePad && gamePad.ownerDocument.querySelector("#calibration-drc-view");
             if (title && title.getAttribute("data-wsu-records-origin") === "title") {
                 title.removeAttribute("data-wsu-records-origin");
-                view.requestReplaceView("#calibration-drc-view");
+                view._dispatchSoundEvent2("init", true);
+                view.requestHideView();
                 return;
             }
-            view.requestHideView("gp");
+            view._dispatchSoundEvent2("main", true);
+            view.requestHideView();
         };
         this.onClickItem = function (row) {
             if (!row.isChecked() || view._totalScrollAmount > 16) return;
@@ -154,7 +183,7 @@ define(["knockout", "gm/views/ViewModelBase2", "gm/data/SaveData", "gm/models/Us
                     var point = record.latlng.split(",");
                     var hintType = Number(record.hintid);
                     return {
-                        visible: true, num: record.num, date: row.date,
+                        visible: ko.observable(false), num: record.num, date: row.date,
                         isChecked: ko.observable(row.completed),
                         clearText: row.completionText,
                         iconUrl: record.icon || "img/nazomenu/drc_img_nazomenu_1.png",
@@ -197,6 +226,7 @@ define(["knockout", "gm/views/ViewModelBase2", "gm/data/SaveData", "gm/models/Us
                         top: (360 + northing(entry.lat) - northing(center.lat)) + "px"};
                 }));
                 view._maxScrollTop = -Math.max(0, rows.length * 286 - 110);
+                view._setScrollTop(0);
         }
         this.init = function () {
             view._initTouchScroll();

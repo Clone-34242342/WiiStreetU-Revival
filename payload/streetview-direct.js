@@ -942,19 +942,36 @@
             });
             pumpMap();
         }
-        request("map", key, function (value, rings) {
-            if (!value) { complete(null); return; }
-            var png = value.substr(0, 4) === "iVBO";
-            if (guide && !png) { complete(readCoverage(value, key)); return; }
-            var image = new Image();
-            image.onload = function () {
-                if (guide && image.width === 1 && image.height === 1) { complete([]); return; }
-                complete(image.width === 256 && image.height === 256 ?
-                    (guide ? {src: image.src, rings: rings ? rings.trim().split(" ").map(Number) : []} : image) : null);
-            };
-            image.onerror = function () { complete(null); };
-            image.src = "data:image/" + (png ? "png" : "jpeg") + ";base64," + value;
-        });
+        function download() {
+            request("map", key, function (value, rings) {
+                if (!value) { complete(null); return; }
+                var png = value.substr(0, 4) === "iVBO";
+                if (guide && !png) { complete(readCoverage(value, key)); return; }
+                var image = new Image();
+                image.onload = function () {
+                    if (guide && image.width === 1 && image.height === 1) { complete([]); return; }
+                    complete(image.width === 256 && image.height === 256 ?
+                        (guide ? {src: image.src, rings: rings ? rings.trim().split(" ").map(Number) : []} : image) : null);
+                };
+                image.onerror = function () { complete(null); };
+                image.src = "data:image/" + (png ? "png" : "jpeg") + ";base64," + value;
+            });
+        }
+        // The fixed Records world map covers all 4 x 4 tiles at zoom 2.
+        var tile = /^e\/2\/([0-3])\/([0-3])$/.exec(key);
+        if (!tile) { download(); return; }
+        var local = new Image(), settled = false;
+        function finishLocal(valid) {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            if (valid) complete(local);
+            else download();
+        }
+        var timer = setTimeout(function () { finishLocal(false); }, 3000);
+        local.onload = function () { finishLocal(local.width === 256 && local.height === 256); };
+        local.onerror = function () { finishLocal(false); };
+        local.src = "records-map-2025/" + tile[1] + "-" + tile[2] + ".jpg";
     }
     function mapImage(key, callback, wanted) {
         var cached = mapCache[key];
