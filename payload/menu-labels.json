@@ -1,0 +1,1484 @@
+{
+ "11": {
+  "JP_Japanese": {
+   "text": "ストリートビュー"
+  },
+  "US_English": {
+   "text": "Street View"
+  },
+  "EU_English": {
+   "text": "Street View"
+  },
+  "EU_French": {
+   "text": "Street View"
+  },
+  "US_French": {
+   "text": "Street View"
+  },
+  "EU_Spanish": {
+   "text": "Street View"
+  },
+  "US_Spanish": {
+   "text": "Street View"
+  },
+  "EU_German": {
+   "text": "Street View"
+  },
+  "EU_Italian": {
+   "text": "Street View"
+  },
+  "EU_Dutch": {
+   "text": "Street View"
+  },
+  "EU_Russian": {
+   "text": "Street View"
+  },
+  "EU_Portuguese": {
+   "text": "Street View"
+  }
+ },
+ "12": {
+  "JP_Japanese": {
+   "text": "Wii U GamePadで世界を旅しよう！"
+  },
+  "US_English": {
+   "text": "Travel the world with the Wii U GamePad!"
+  },
+  "EU_English": {
+   "text": "Travel the world with the\nWii U GamePad!"
+  },
+  "EU_French": {
+   "text": "Parcourez le monde grâce\nau Wii U GamePad !"
+  },
+  "US_French": {
+   "text": "Parcourez le monde grâce\nau Wii U GamePad!"
+  },
+  "EU_Spanish": {
+   "text": "¡Viaja por el mundo con\nel Wii U GamePad!"
+  },
+  "US_Spanish": {
+   "text": "¡Viaja por el mundo con\nel Wii U GamePad!"
+  },
+  "EU_German": {
+   "text": "Bereise die Welt mithilfe des\nWii U GamePads!"
+  },
+  "EU_Italian": {
+   "text": "Gira il mondo con il Wii U GamePad!"
+  },
+  "EU_Dutch": {
+   "text": "Reis de hele wereld over\nmet de Wii U GamePad!"
+  },
+  "EU_Russian": {
+   "text": "Путешествуйте по всему миру с помощью Wii U GamePad!"
+  },
+  "EU_Portuguese": {
+   "text": "Viaje pelo mundo com\no Wii U GamePad!"
+  }
+ },
+ "37": {
+  "JP_Japanese": {
+   "text": "ウォーキング"
+  },
+  "US_English": {
+   "text": "Walking"
+  },
+  "EU_English": {
+   "text": "Active View"
+  },
+  "EU_French": {
+   "text": "Marche"
+  },
+  "US_French": {
+   "text": "Marche"
+  },
+  "EU_Spanish": {
+   "text": "Trotamundos"
+  },
+  "US_Spanish": {
+   "text": "Trotamundos"
+  },
+  "EU_German": {
+   "text": "Laufansicht"
+  },
+  "EU_Italian": {
+   "text": "Modalità passeggiata"
+  },
+  "EU_Dutch": {
+   "text": "Active View"
+  },
+  "EU_Russian": {
+   "text": "Режим прогулки"
+  },
+  "EU_Portuguese": {
+   "text": "Vista Pedestre"
+  }
+ },
+ "38": {
+  "JP_Japanese": {
+   "text": "バランスWiiボードで世界をウォーキング！"
+  },
+  "US_English": {
+   "text": "Go for a walk with the Wii Balance Board!"
+  },
+  "EU_English": {
+   "text": "Go for a walk anywhere in the world\nwith the Wii Balance Board!"
+  },
+  "EU_French": {
+   "text": "Montez sur la Wii Balance Board\net partez au bout du monde !"
+  },
+  "US_French": {
+   "text": "Montez sur la Wii Balance Board\net partez au bout du monde!"
+  },
+  "EU_Spanish": {
+   "text": "¡Pasea por donde más te apetezca con la Wii Balance Board!"
+  },
+  "US_Spanish": {
+   "text": "¡Pasea por cualquier lugar del mundo con la Wii Balance Board!"
+  },
+  "EU_German": {
+   "text": "Spaziere mithilfe des Wii Balance\nBoards überall auf der Welt umher!"
+  },
+  "EU_Italian": {
+   "text": "Fai una passeggiata in giro per\nil mondo con la Wii Balance Board!"
+  },
+  "EU_Dutch": {
+   "text": "Maak wandelingen over de hele wereld met het Wii Balance Board!"
+  },
+  "EU_Russian": {
+   "text": "Прогуливайтесь по всему миру с помощью Wii Balance Board!"
+  },
+  "EU_Portuguese": {
+   "text": "Passeie por onde mais lhe apetecer\ncom a Wii Balance Board!"
+  }
+ },
+ "40": {
+  "JP_Japanese": {
+   "text": "スライドショー"
+  },
+  "US_English": {
+   "text": "Slideshow"
+  },
+  "EU_English": {
+   "text": "Slideshow"
+  },
+  "EU_French": {
+   "text": "Diaporama"
+  },
+  "US_French": {
+   "text": "Diaporama"
+  },
+  "EU_Spanish": {
+   "text": "Tours de muestra"
+  },
+  "US_Spanish": {
+   "text": "Tours de muestra"
+  },
+  "EU_German": {
+   "text": "Diashow"
+  },
+  "EU_Italian": {
+   "text": "Slideshow"
+  },
+  "EU_Dutch": {
+   "text": "Diavoorstelling"
+  },
+  "EU_Russian": {
+   "text": "Слайд-шоу"
+  },
+  "EU_Portuguese": {
+   "text": "Apresentação de Diapositivos"
+  }
+ },
+ "41": {
+  "JP_Japanese": {
+   "text": "世界の景色をのんびり眺める"
+  },
+  "US_English": {
+   "text": "Relax and enjoy the view"
+  },
+  "EU_English": {
+   "text": "Enjoy the view at your leisure"
+  },
+  "EU_French": {
+   "text": "Prenez le temps d'apprécier la vue."
+  },
+  "US_French": {
+   "text": "Prenez le temps d'apprécier la vue."
+  },
+  "EU_Spanish": {
+   "text": "¡Disfruta de recorridos al azar por todo el mundo!"
+  },
+  "US_Spanish": {
+   "text": "¡Disfruta de recorridos al azar por todo el mundo!"
+  },
+  "EU_German": {
+   "text": "Genieße die Aussicht."
+  },
+  "EU_Italian": {
+   "text": "Rilassati e goditi la vista!"
+  },
+  "EU_Dutch": {
+   "text": "Geniet op je gemak van de omgeving."
+  },
+  "EU_Russian": {
+   "text": "Смотрите на досуге!"
+  },
+  "EU_Portuguese": {
+   "text": "Desfrute calmamente da vista"
+  }
+ },
+ "300": {
+  "JP_Japanese": {
+   "text": "ここに行く"
+  },
+  "US_English": {
+   "text": "Go here"
+  },
+  "EU_English": {
+   "text": "Go Here"
+  },
+  "EU_French": {
+   "text": "Aller ici"
+  },
+  "US_French": {
+   "text": "Aller ici"
+  },
+  "EU_Spanish": {
+   "text": "Ir aquí"
+  },
+  "US_Spanish": {
+   "text": "Ir aquí"
+  },
+  "EU_German": {
+   "text": "Ziel auswählen"
+  },
+  "EU_Italian": {
+   "text": "Vai qui"
+  },
+  "EU_Dutch": {
+   "text": "Hiernaartoe gaan"
+  },
+  "EU_Russian": {
+   "text": "Цель"
+  },
+  "EU_Portuguese": {
+   "text": "Viajar"
+  }
+ },
+ "700": {
+  "JP_Japanese": {
+   "text": "記録"
+  },
+  "US_English": {
+   "text": "Records"
+  },
+  "EU_English": {
+   "text": "Records"
+  },
+  "EU_French": {
+   "text": "Archives"
+  },
+  "US_French": {
+   "text": "Archives"
+  },
+  "EU_Spanish": {
+   "text": "Registro"
+  },
+  "US_Spanish": {
+   "text": "Registro"
+  },
+  "EU_German": {
+   "text": "Statistiken"
+  },
+  "EU_Italian": {
+   "text": "Registro"
+  },
+  "EU_Dutch": {
+   "text": "Reisverslag"
+  },
+  "EU_Russian": {
+   "text": "Статистика"
+  },
+  "EU_Portuguese": {
+   "text": "Estatísticas"
+  }
+ },
+ "102": {
+  "JP_Japanese": {
+   "text": "ルートビュー"
+  },
+  "US_English": {
+   "text": "Route View"
+  },
+  "EU_English": {
+   "text": "Route View"
+  },
+  "EU_French": {
+   "text": "Vue de l'itinéraire"
+  },
+  "US_French": {
+   "text": "Vue de l'itinéraire"
+  },
+  "EU_Spanish": {
+   "text": "Vista de ruta"
+  },
+  "US_Spanish": {
+   "text": "Vista de ruta"
+  },
+  "EU_German": {
+   "text": "Routenansicht"
+  },
+  "EU_Italian": {
+   "text": "Percorso"
+  },
+  "EU_Dutch": {
+   "text": "Route View"
+  },
+  "EU_Russian": {
+   "text": "Режим маршрута"
+  },
+  "EU_Portuguese": {
+   "text": "Vista de Itinerário"
+  }
+ },
+ "100": {
+  "JP_Japanese": {
+   "text": "経由地を追加"
+  },
+  "US_English": {
+   "text": "Add a waypoint"
+  },
+  "EU_English": {
+   "text": "Add a Waypoint"
+  },
+  "EU_French": {
+   "text": "Ajoutez une étape."
+  },
+  "US_French": {
+   "text": "Ajouter une étape"
+  },
+  "EU_Spanish": {
+   "text": "Añade un punto intermedio de ruta"
+  },
+  "US_Spanish": {
+   "text": "Añade un punto intermedio de ruta"
+  },
+  "EU_German": {
+   "text": "Füge einen Wegpunkt hinzu."
+  },
+  "EU_Italian": {
+   "text": "Aggiungi una tappa"
+  },
+  "EU_Dutch": {
+   "text": "Voeg een tussenstop toe."
+  },
+  "EU_Russian": {
+   "text": "Добавьте промежуточную точку."
+  },
+  "EU_Portuguese": {
+   "text": "Adicione um ponto intermédio."
+  }
+ },
+ "104": {
+  "JP_Japanese": {
+   "text": "スタート地点を指定してください。"
+  },
+  "US_English": {
+   "text": "Assign a starting point"
+  },
+  "EU_English": {
+   "text": "Touch to assign a starting point."
+  },
+  "EU_French": {
+   "text": "Choisissez un point de départ."
+  },
+  "US_French": {
+   "text": "Choisissez un point de départ."
+  },
+  "EU_Spanish": {
+   "text": "Establece un punto de origen."
+  },
+  "US_Spanish": {
+   "text": "Establece un punto de origen."
+  },
+  "EU_German": {
+   "text": "Lege einen Ausgangspunkt fest."
+  },
+  "EU_Italian": {
+   "text": "Stabilisci un punto di partenza"
+  },
+  "EU_Dutch": {
+   "text": "Kies hier een beginpunt."
+  },
+  "EU_Russian": {
+   "text": "Укажите отправную точку."
+  },
+  "EU_Portuguese": {
+   "text": "Estabeleça um ponto de partida."
+  }
+ },
+ "105": {
+  "JP_Japanese": {
+   "text": "ゴール地点を指定してください。"
+  },
+  "US_English": {
+   "text": "Assign a destination"
+  },
+  "EU_English": {
+   "text": "Touch to assign a destination."
+  },
+  "EU_French": {
+   "text": "Choisissez une destination."
+  },
+  "US_French": {
+   "text": "Choisissez une destination."
+  },
+  "EU_Spanish": {
+   "text": "Establece un punto de destino."
+  },
+  "US_Spanish": {
+   "text": "Establece un punto de destino."
+  },
+  "EU_German": {
+   "text": "Lege einen Zielort fest."
+  },
+  "EU_Italian": {
+   "text": "Stabilisci una destinazione"
+  },
+  "EU_Dutch": {
+   "text": "Kies hier een bestemming."
+  },
+  "EU_Russian": {
+   "text": "Укажите пункт назначения."
+  },
+  "EU_Portuguese": {
+   "text": "Estabeleça um destino."
+  }
+ },
+ "106": {
+  "JP_Japanese": {
+   "text": "高速道路を使わない"
+  },
+  "US_English": {
+   "text": "Avoid highways"
+  },
+  "EU_English": {
+   "text": "Avoid highways"
+  },
+  "EU_French": {
+   "text": "Éviter les autoroutes"
+  },
+  "US_French": {
+   "text": "Éviter les autoroutes"
+  },
+  "EU_Spanish": {
+   "text": "Evitar autovías"
+  },
+  "US_Spanish": {
+   "text": "Evitar autopistas"
+  },
+  "EU_German": {
+   "text": "Autobahnen vermeiden"
+  },
+  "EU_Italian": {
+   "text": "Evita autostrade"
+  },
+  "EU_Dutch": {
+   "text": "Snelwegen vermijden"
+  },
+  "EU_Russian": {
+   "text": "Избегать магистралей"
+  },
+  "EU_Portuguese": {
+   "text": "Evitar autoestradas"
+  }
+ },
+ "107": {
+  "JP_Japanese": {
+   "text": "有料道路を使わない"
+  },
+  "US_English": {
+   "text": "Avoid tolls"
+  },
+  "EU_English": {
+   "text": "Avoid tolls"
+  },
+  "EU_French": {
+   "text": "Éviter les sections à péage"
+  },
+  "US_French": {
+   "text": "Éviter les sections à péage"
+  },
+  "EU_Spanish": {
+   "text": "Evitar peajes"
+  },
+  "US_Spanish": {
+   "text": "Evitar peajes"
+  },
+  "EU_German": {
+   "text": "Mautstraßen vermeiden"
+  },
+  "EU_Italian": {
+   "text": "Evita pedaggi"
+  },
+  "EU_Dutch": {
+   "text": "Tolwegen vermijden"
+  },
+  "EU_Russian": {
+   "text": "Избегать платных дорог"
+  },
+  "EU_Portuguese": {
+   "text": "Evitar portagens"
+  }
+ },
+ "108": {
+  "JP_Japanese": {
+   "text": "文字でさがす"
+  },
+  "US_English": {
+   "text": "Search by name"
+  },
+  "EU_English": {
+   "text": "Search by Name"
+  },
+  "EU_French": {
+   "text": "Chercher par nom"
+  },
+  "US_French": {
+   "text": "Chercher par nom"
+  },
+  "EU_Spanish": {
+   "text": "Usar teclado"
+  },
+  "US_Spanish": {
+   "text": "Usar teclado"
+  },
+  "EU_German": {
+   "text": "Nach Namen suchen"
+  },
+  "EU_Italian": {
+   "text": "Cerca per nome"
+  },
+  "EU_Dutch": {
+   "text": "Op naam zoeken"
+  },
+  "EU_Russian": {
+   "text": "Искать по названию"
+  },
+  "EU_Portuguese": {
+   "text": "Pesquisar por Nome"
+  }
+ },
+ "109": {
+  "JP_Japanese": {
+   "text": "ここにする"
+  },
+  "US_English": {
+   "text": "Here"
+  },
+  "EU_English": {
+   "text": "Here"
+  },
+  "EU_French": {
+   "text": "Ici"
+  },
+  "US_French": {
+   "text": "Ici"
+  },
+  "EU_Spanish": {
+   "text": "Aquí"
+  },
+  "US_Spanish": {
+   "text": "Aquí"
+  },
+  "EU_German": {
+   "text": "Hier"
+  },
+  "EU_Italian": {
+   "text": "Qui"
+  },
+  "EU_Dutch": {
+   "text": "Kiezen"
+  },
+  "EU_Russian": {
+   "text": "Здесь"
+  },
+  "EU_Portuguese": {
+   "text": "Aqui"
+  }
+ },
+ "110": {
+  "JP_Japanese": {
+   "text": "経由地点を指定してください。"
+  },
+  "US_English": {
+   "text": "Assign a waypoint"
+  },
+  "EU_English": {
+   "text": "Touch to assign a waypoint."
+  },
+  "EU_French": {
+   "text": "Ajoutez une étape."
+  },
+  "US_French": {
+   "text": "Ajoutez une étape."
+  },
+  "EU_Spanish": {
+   "text": "Establece el punto de ruta."
+  },
+  "US_Spanish": {
+   "text": "Establece el punto de ruta."
+  },
+  "EU_German": {
+   "text": "Lege einen Wegpunkt fest."
+  },
+  "EU_Italian": {
+   "text": "Stabilisci una tappa"
+  },
+  "EU_Dutch": {
+   "text": "Kies hier een tussenstop."
+  },
+  "EU_Russian": {
+   "text": "Укажите промежуточную точку."
+  },
+  "EU_Portuguese": {
+   "text": "Estabeleça um ponto intermédio."
+  }
+ },
+ "116": {
+  "JP_Japanese": {
+   "text": "履歴から選択"
+  },
+  "US_English": {
+   "text": "Select from Search History"
+  },
+  "EU_English": {
+   "text": "Select from Search History"
+  },
+  "EU_French": {
+   "text": "Choisir dans l'historique des recherches"
+  },
+  "US_French": {
+   "text": "Choisir dans l'historique des recherches"
+  },
+  "EU_Spanish": {
+   "text": "Elegir del historial de búsqueda"
+  },
+  "US_Spanish": {
+   "text": "Elegir del historial de búsqueda"
+  },
+  "EU_German": {
+   "text": "Aus Suchverlauf auswählen"
+  },
+  "EU_Italian": {
+   "text": "Seleziona dalla cronologia ricerca"
+  },
+  "EU_Dutch": {
+   "text": "Zoekgeschiedenis"
+  },
+  "EU_Russian": {
+   "text": "Выбрать из журнала поиска"
+  },
+  "EU_Portuguese": {
+   "text": "Selecionar a partir do Histórico"
+  }
+ },
+ "118": {
+  "JP_Japanese": {
+   "text": "決定"
+  },
+  "US_English": {
+   "text": "Select"
+  },
+  "EU_English": {
+   "text": "Select"
+  },
+  "EU_French": {
+   "text": "Sélectionner"
+  },
+  "US_French": {
+   "text": "Sélectionner"
+  },
+  "EU_Spanish": {
+   "text": "Confirmar"
+  },
+  "US_Spanish": {
+   "text": "Confirmar"
+  },
+  "EU_German": {
+   "text": "Auswählen"
+  },
+  "EU_Italian": {
+   "text": "Seleziona"
+  },
+  "EU_Dutch": {
+   "text": "Kiezen"
+  },
+  "EU_Russian": {
+   "text": "Выбрать"
+  },
+  "EU_Portuguese": {
+   "text": "Selecionar "
+  }
+ },
+ "119": {
+  "JP_Japanese": {
+   "text": "ルート情報を調べています。"
+  },
+  "US_English": {
+   "text": "Searching for information on the route."
+  },
+  "EU_English": {
+   "text": "Searching for route information..."
+  },
+  "EU_French": {
+   "text": "Recherche d'informations sur l'itinéraire..."
+  },
+  "US_French": {
+   "text": "Recherche d'informations sur l'itinéraire..."
+  },
+  "EU_Spanish": {
+   "text": "Buscando información de la ruta..."
+  },
+  "US_Spanish": {
+   "text": "Buscando información de la ruta..."
+  },
+  "EU_German": {
+   "text": "Informationen zu dieser Route werden gesucht..."
+  },
+  "EU_Italian": {
+   "text": "Ricerca informazioni sul percorso..."
+  },
+  "EU_Dutch": {
+   "text": "Bezig de route te zoeken..."
+  },
+  "EU_Russian": {
+   "text": "Идет поиск информации о маршруте..."
+  },
+  "EU_Portuguese": {
+   "text": "A procurar informações do itinerário..."
+  }
+ },
+ "122": {
+  "JP_Japanese": {
+   "text": "スタート"
+  },
+  "US_English": {
+   "text": "Start"
+  },
+  "EU_English": {
+   "text": "Start"
+  },
+  "EU_French": {
+   "text": "Départ"
+  },
+  "US_French": {
+   "text": "Départ"
+  },
+  "EU_Spanish": {
+   "text": "Origen"
+  },
+  "US_Spanish": {
+   "text": "Origen"
+  },
+  "EU_German": {
+   "text": "Start"
+  },
+  "EU_Italian": {
+   "text": "Partenza"
+  },
+  "EU_Dutch": {
+   "text": "Beginpunt"
+  },
+  "EU_Russian": {
+   "text": "Начало"
+  },
+  "EU_Portuguese": {
+   "text": "Origem"
+  }
+ },
+ "123": {
+  "JP_Japanese": {
+   "text": "ゴール"
+  },
+  "US_English": {
+   "text": "Destination"
+  },
+  "EU_English": {
+   "text": "Destination"
+  },
+  "EU_French": {
+   "text": "Arrivée"
+  },
+  "US_French": {
+   "text": "Arrivée"
+  },
+  "EU_Spanish": {
+   "text": "Destino"
+  },
+  "US_Spanish": {
+   "text": "Destino"
+  },
+  "EU_German": {
+   "text": "Ziel"
+  },
+  "EU_Italian": {
+   "text": "Destinazione"
+  },
+  "EU_Dutch": {
+   "text": "Bestemming"
+  },
+  "EU_Russian": {
+   "text": "Пункт назначения"
+  },
+  "EU_Portuguese": {
+   "text": "Destino"
+  }
+ },
+ "125": {
+  "JP_Japanese": {
+   "text": "ルートの移動距離"
+  },
+  "US_English": {
+   "text": "Travel distance for this route"
+  },
+  "EU_English": {
+   "text": "Travel distance for this route:"
+  },
+  "EU_French": {
+   "text": "Longueur de cet itinéraire :"
+  },
+  "US_French": {
+   "text": "Longueur de cet itinéraire :"
+  },
+  "EU_Spanish": {
+   "text": "Distancia de esta ruta:"
+  },
+  "US_Spanish": {
+   "text": "Distancia de esta ruta:"
+  },
+  "EU_German": {
+   "text": "Distanz für diese Route:"
+  },
+  "EU_Italian": {
+   "text": "Lunghezza di questo percorso:"
+  },
+  "EU_Dutch": {
+   "text": "Reisafstand voor deze route:"
+  },
+  "EU_Russian": {
+   "text": "Длина этого маршрута:"
+  },
+  "EU_Portuguese": {
+   "text": "Distância neste itinerário:"
+  }
+ },
+ "126": {
+  "JP_Japanese": {
+   "text": "スタート"
+  },
+  "US_English": {
+   "text": "Start"
+  },
+  "EU_English": {
+   "text": "Start"
+  },
+  "EU_French": {
+   "text": "Démarrer"
+  },
+  "US_French": {
+   "text": "Démarrer"
+  },
+  "EU_Spanish": {
+   "text": "Iniciar ruta"
+  },
+  "US_Spanish": {
+   "text": "Iniciar ruta"
+  },
+  "EU_German": {
+   "text": "Starten"
+  },
+  "EU_Italian": {
+   "text": "Avvia percorso"
+  },
+  "EU_Dutch": {
+   "text": "Beginnen"
+  },
+  "EU_Russian": {
+   "text": "Начать"
+  },
+  "EU_Portuguese": {
+   "text": "Iniciar"
+  }
+ },
+ "135": {
+  "JP_Japanese": {
+   "text": "この条件でさがす"
+  },
+  "US_English": {
+   "text": "Search with these filters."
+  },
+  "EU_English": {
+   "text": "Search With These Parameters"
+  },
+  "EU_French": {
+   "text": "Chercher selon\nces paramètres"
+  },
+  "US_French": {
+   "text": "Chercher selon\nces paramètres"
+  },
+  "EU_Spanish": {
+   "text": "Continuar"
+  },
+  "US_Spanish": {
+   "text": "Continuar"
+  },
+  "EU_German": {
+   "text": "Suche mit diesen Parametern"
+  },
+  "EU_Italian": {
+   "text": "Cerca con questi criteri"
+  },
+  "EU_Dutch": {
+   "text": "Met deze\ngegevens zoeken"
+  },
+  "EU_Russian": {
+   "text": "Искать с помощью этих параметров."
+  },
+  "EU_Portuguese": {
+   "text": "Pesquisar com Estes Parâmetros"
+  }
+ },
+ "140": {
+  "JP_Japanese": {
+   "text": "最初からみる"
+  },
+  "US_English": {
+   "text": "Resume"
+  },
+  "EU_English": {
+   "text": "View From Start"
+  },
+  "EU_French": {
+   "text": "Voir depuis le départ"
+  },
+  "US_French": {
+   "text": "Voir depuis le départ"
+  },
+  "EU_Spanish": {
+   "text": "Ver desde el principio"
+  },
+  "US_Spanish": {
+   "text": "Ver desde el principio"
+  },
+  "EU_German": {
+   "text": "Ab Ausgangspunkt ansehen"
+  },
+  "EU_Italian": {
+   "text": "Guarda dall'inizio"
+  },
+  "EU_Dutch": {
+   "text": "Vanaf het begin bekijken"
+  },
+  "EU_Russian": {
+   "text": "Смотреть с начала"
+  },
+  "EU_Portuguese": {
+   "text": "Ver do Início"
+  }
+ },
+ "141": {
+  "JP_Japanese": {
+   "text": "お気に入りに保存"
+  },
+  "US_English": {
+   "text": "Add to Favorites"
+  },
+  "EU_English": {
+   "text": "Add to Favourites"
+  },
+  "EU_French": {
+   "text": "Ajouter aux favoris"
+  },
+  "US_French": {
+   "text": "Ajouter aux favoris"
+  },
+  "EU_Spanish": {
+   "text": "Añadir a favoritos"
+  },
+  "US_Spanish": {
+   "text": "Añadir a favoritos"
+  },
+  "EU_German": {
+   "text": "Zu Favoriten"
+  },
+  "EU_Italian": {
+   "text": "Aggiungi ai preferiti"
+  },
+  "EU_Dutch": {
+   "text": "Als favoriet opslaan"
+  },
+  "EU_Russian": {
+   "text": "Добавить в избранное"
+  },
+  "EU_Portuguese": {
+   "text": "Adicionar aos Favoritos"
+  }
+ },
+ "142": {
+  "JP_Japanese": {
+   "text": "Miiverseに投稿する"
+  },
+  "US_English": {
+   "text": "Make a post on Miiverse"
+  },
+  "EU_English": {
+   "text": "Post to Miiverse"
+  },
+  "EU_French": {
+   "text": "Publier sur Miiverse"
+  },
+  "US_French": {
+   "text": "Publier dans Miiverse"
+  },
+  "EU_Spanish": {
+   "text": "Publicar en Miiverse"
+  },
+  "US_Spanish": {
+   "text": "Publicar en Miiverse"
+  },
+  "EU_German": {
+   "text": "Im Miiverse posten"
+  },
+  "EU_Italian": {
+   "text": "Pubblica su Miiverse"
+  },
+  "EU_Dutch": {
+   "text": "Op Miiverse posten"
+  },
+  "EU_Russian": {
+   "text": "Опубликовать в Miiverse"
+  },
+  "EU_Portuguese": {
+   "text": "Publicar no Miiverse"
+  }
+ },
+ "143": {
+  "JP_Japanese": {
+   "text": "ルートビューを終了する"
+  },
+  "US_English": {
+   "text": "End Route View"
+  },
+  "EU_English": {
+   "text": "Exit Route View"
+  },
+  "EU_French": {
+   "text": "Quitter la vue de l'itinéraire"
+  },
+  "US_French": {
+   "text": "Quitter la vue de l'itinéraire"
+  },
+  "EU_Spanish": {
+   "text": "Salir de la vista de ruta"
+  },
+  "US_Spanish": {
+   "text": "Salir de la vista de ruta"
+  },
+  "EU_German": {
+   "text": "Routenansicht beenden"
+  },
+  "EU_Italian": {
+   "text": "Chiudi Percorso"
+  },
+  "EU_Dutch": {
+   "text": "Route View beëindigen"
+  },
+  "EU_Russian": {
+   "text": "Прекратить просмотр маршрута"
+  },
+  "EU_Portuguese": {
+   "text": "Sair da Vista de Itinerário"
+  }
+ },
+ "144": {
+  "JP_Japanese": {
+   "text": "もう一度みる"
+  },
+  "US_English": {
+   "text": "View Again"
+  },
+  "EU_English": {
+   "text": "View Again"
+  },
+  "EU_French": {
+   "text": "Reprendre l'itinéraire"
+  },
+  "US_French": {
+   "text": "Reprendre l'itinéraire"
+  },
+  "EU_Spanish": {
+   "text": "Ver de nuevo"
+  },
+  "US_Spanish": {
+   "text": "Ver de nuevo"
+  },
+  "EU_German": {
+   "text": "Erneut ansehen"
+  },
+  "EU_Italian": {
+   "text": "Guarda di nuovo"
+  },
+  "EU_Dutch": {
+   "text": "Opnieuw bekijken"
+  },
+  "EU_Russian": {
+   "text": "Просмотреть еще раз"
+  },
+  "EU_Portuguese": {
+   "text": "Ver Novamente"
+  }
+ },
+ "145": {
+  "JP_Japanese": {
+   "text": "別のルートをさがす"
+  },
+  "US_English": {
+   "text": "Search for another route"
+  },
+  "EU_English": {
+   "text": "Search for Another Route"
+  },
+  "EU_French": {
+   "text": "Chercher un autre itinéraire"
+  },
+  "US_French": {
+   "text": "Chercher un autre itinéraire"
+  },
+  "EU_Spanish": {
+   "text": "Buscar otra ruta"
+  },
+  "US_Spanish": {
+   "text": "Buscar otra ruta"
+  },
+  "EU_German": {
+   "text": "Eine andere Route suchen"
+  },
+  "EU_Italian": {
+   "text": "Cerca un altro percorso"
+  },
+  "EU_Dutch": {
+   "text": "Andere route zoeken"
+  },
+  "EU_Russian": {
+   "text": "Искать другой маршрут"
+  },
+  "EU_Portuguese": {
+   "text": "Pesquisar Outro Itinerário"
+  }
+ },
+ "146": {
+  "JP_Japanese": {
+   "text": "一覧にもどる"
+  },
+  "US_English": {
+   "text": "Return to List"
+  },
+  "EU_English": {
+   "text": "Return to List"
+  },
+  "EU_French": {
+   "text": "Retourner à la liste"
+  },
+  "US_French": {
+   "text": "Retourner à la liste"
+  },
+  "EU_Spanish": {
+   "text": "Volver a la lista"
+  },
+  "US_Spanish": {
+   "text": "Volver a la lista"
+  },
+  "EU_German": {
+   "text": "Zurück"
+  },
+  "EU_Italian": {
+   "text": "Indietro"
+  },
+  "EU_Dutch": {
+   "text": "Terug naar de lijst"
+  },
+  "EU_Russian": {
+   "text": "Вернуться к списку"
+  },
+  "EU_Portuguese": {
+   "text": "Regressar à Lista"
+  }
+ },
+ "48": {
+  "JP_Japanese": {
+   "text": "撮影時期"
+  },
+  "US_English": {
+   "text": "Image date"
+  },
+  "EU_English": {
+   "text": "Image date:"
+  },
+  "EU_French": {
+   "text": "Date de la prise de vue :"
+  },
+  "US_French": {
+   "text": "Date de la prise de vue :"
+  },
+  "EU_Spanish": {
+   "text": "Fecha de la imagen:"
+  },
+  "US_Spanish": {
+   "text": "Fecha de la imagen:"
+  },
+  "EU_German": {
+   "text": "Erstellungsdatum des Fotos:"
+  },
+  "EU_Italian": {
+   "text": "Data immagine:"
+  },
+  "EU_Dutch": {
+   "text": "Fotodatum:"
+  },
+  "EU_Russian": {
+   "text": "Дата фотографии:"
+  },
+  "EU_Portuguese": {
+   "text": "Data da imagem:"
+  }
+ },
+ "52": {
+  "JP_Japanese": {
+   "text": "高度"
+  },
+  "US_English": {
+   "text": "Elevation"
+  },
+  "EU_English": {
+   "text": "Elevation:"
+  },
+  "EU_French": {
+   "text": "Altitude :"
+  },
+  "US_French": {
+   "text": "Altitude :"
+  },
+  "EU_Spanish": {
+   "text": "Altitud:"
+  },
+  "US_Spanish": {
+   "text": "Altitud:"
+  },
+  "EU_German": {
+   "text": "Höhe:"
+  },
+  "EU_Italian": {
+   "text": "Altitudine:"
+  },
+  "EU_Dutch": {
+   "text": "Hoogte:"
+  },
+  "EU_Russian": {
+   "text": "Высота:"
+  },
+  "EU_Portuguese": {
+   "text": "Altitude:"
+  }
+ },
+ "53": {
+  "JP_Japanese": {
+   "text": "m"
+  },
+  "US_English": {
+   "text": " m"
+  },
+  "EU_English": {
+   "text": "m"
+  },
+  "EU_French": {
+   "text": " m"
+  },
+  "US_French": {
+   "text": " m"
+  },
+  "EU_Spanish": {
+   "text": " m"
+  },
+  "US_Spanish": {
+   "text": " m"
+  },
+  "EU_German": {
+   "text": " m"
+  },
+  "EU_Italian": {
+   "text": " m"
+  },
+  "EU_Dutch": {
+   "text": " m"
+  },
+  "EU_Russian": {
+   "text": " м"
+  },
+  "EU_Portuguese": {
+   "text": " m"
+  }
+ },
+ "42": {
+  "JP_Japanese": {
+   "text": "利用規約"
+  },
+  "US_English": {
+   "text": "Terms of Use"
+  },
+  "EU_English": {
+   "text": "Terms of Use"
+  },
+  "EU_French": {
+   "text": "Conditions d'utilisation"
+  },
+  "US_French": {
+   "text": "Conditions d'utilisation"
+  },
+  "EU_Spanish": {
+   "text": "Términos de uso"
+  },
+  "US_Spanish": {
+   "text": "Términos de uso"
+  },
+  "EU_German": {
+   "text": "Nutzungsbedingungen"
+  },
+  "EU_Italian": {
+   "text": "Termini e condizioni d'uso"
+  },
+  "EU_Dutch": {
+   "text": "Gebruiksvoorwaarden"
+  },
+  "EU_Russian": {
+   "text": "Условия использования"
+  },
+  "EU_Portuguese": {
+   "text": "Termos de Utilização"
+  }
+ },
+ "43": {
+  "JP_Japanese": {
+   "text": "問題の報告"
+  },
+  "US_English": {
+   "text": "Report a Problem"
+  },
+  "EU_English": {
+   "text": "Report a problem"
+  },
+  "EU_French": {
+   "text": "Signaler un problème"
+  },
+  "US_French": {
+   "text": "Signaler un problème"
+  },
+  "EU_Spanish": {
+   "text": "Informar de un error"
+  },
+  "US_Spanish": {
+   "text": "Informar de un error"
+  },
+  "EU_German": {
+   "text": "Problem melden"
+  },
+  "EU_Italian": {
+   "text": "Segnala un problema"
+  },
+  "EU_Dutch": {
+   "text": "Een probleem melden"
+  },
+  "EU_Russian": {
+   "text": "Сообщить о проблеме"
+  },
+  "EU_Portuguese": {
+   "text": "Comunicar um problema"
+  }
+ },
+ "35": {
+  "JP_Japanese": {
+   "text": "おすすめ"
+  },
+  "US_English": {
+   "text": "Recommended"
+  },
+  "EU_English": {
+   "text": "Recommended"
+  },
+  "EU_French": {
+   "text": "Recommandés"
+  },
+  "US_French": {
+   "text": "Recommandés"
+  },
+  "EU_Spanish": {
+   "text": "Tours recomendados"
+  },
+  "US_Spanish": {
+   "text": "Tours recomendados"
+  },
+  "EU_German": {
+   "text": "Empfohlen"
+  },
+  "EU_Italian": {
+   "text": "Consigliati"
+  },
+  "EU_Dutch": {
+   "text": "Aanbevolen"
+  },
+  "EU_Russian": {
+   "text": "Рекомендовано"
+  },
+  "EU_Portuguese": {
+   "text": "Recomendados"
+  }
+ },
+ "115": {
+  "JP_Japanese": {
+   "text": "ルートを選択してください。"
+  },
+  "US_English": {
+   "text": "Select a route."
+  },
+  "EU_English": {
+   "text": "Select a route."
+  },
+  "EU_French": {
+   "text": "Sélectionnez un itinéraire."
+  },
+  "US_French": {
+   "text": "Sélectionnez un itinéraire."
+  },
+  "EU_Spanish": {
+   "text": "Elige una ruta."
+  },
+  "US_Spanish": {
+   "text": "Elige una ruta."
+  },
+  "EU_German": {
+   "text": "Wähle eine Route aus."
+  },
+  "EU_Italian": {
+   "text": "Scegli un percorso."
+  },
+  "EU_Dutch": {
+   "text": "Kies een route."
+  },
+  "EU_Russian": {
+   "text": "Выберите маршрут."
+  },
+  "EU_Portuguese": {
+   "text": "Selecione um itinerário.\n"
+  }
+ }
+}

@@ -33,7 +33,7 @@ WUPS_PLUGIN_LICENSE("GPL");
 WUPS_USE_STORAGE("wii_street_u_direct");
 
 enum { MAX_DOWNLOAD = 1024 * 1024 };
-enum { PANORAMA_LANE, MAP_LANE, WALK_LANE, WALK_HELPER, DETAIL_LANE, DETAIL_HELPER, DETAIL_THIRD, SERVICE_LANES };
+enum { PANORAMA_LANE, MAP_LANE, WALK_LANE, WALK_HELPER, DETAIL_LANE, DETAIL_HELPER, DETAIL_THIRD, LOCAL_DATA_LANE, SERVICE_LANES };
 static bool walkLaneReady;
 static OSThread serviceThread[SERVICE_LANES];
 static _Alignas(32) uint8_t serviceStack[SERVICE_LANES][96 * 1024];
@@ -302,9 +302,11 @@ static bool fetch(CURL *curl, const char *url, const char *post, struct Download
     // Cold tile connections can exceed 2.3 s on hardware. Keep the overall
     // five-second limit, including the handshake.
     const char tileHost[] = "https://streetviewpixels-pa.googleapis.com/v1/tile?";
+    const char localHost[] = "https://api.open-meteo.com/";
+    bool localData = !strncmp(url, localHost, sizeof(localHost)-1);
     curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT_MS,
-                     !strncmp(url, tileHost, sizeof(tileHost)-1) ? 3800L : 2300L);
-    curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, 5000L);
+                     localData ? 6500L : !strncmp(url, tileHost, sizeof(tileHost)-1) ? 3800L : 2300L);
+    curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, localData ? 9000L : 5000L);
     curl_easy_setopt(curl, CURLOPT_ACCEPT_ENCODING, "");
     const char *agent = strncmp(url, "https://mts.googleapis.com/vt?", sizeof("https://mts.googleapis.com/vt?") - 1) == 0
         ? "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36"
@@ -547,8 +549,7 @@ static bool fetchLocalData(CURL *curl, const char *args, struct Download *body, 
         return fetch(curl, url, NULL, body);
     }
     snprintf(url, sizeof(url), "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f"
-             "&current=temperature_2m,weather_code,relative_humidity_2m,wind_speed_10m"
-             "&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=5&timezone=auto", x, y);
+             "&current=temperature_2m,weather_code", x, y);
     return fetch(curl, url, NULL, body);
 }
 
@@ -621,7 +622,14 @@ static bool isTileRoute(const char *route) {
     return !strcmp(route, "tile") || !strcmp(route, "step") || !strcmp(route, "detail");
 }
 
+static unsigned workerLane(unsigned index) {
+    if (index == WALK_HELPER) return WALK_LANE;
+    if (index == DETAIL_HELPER || index == DETAIL_THIRD) return DETAIL_LANE;
+    return index;
+}
+
 static unsigned serviceLane(const char *route) {
+    if (!strcmp(route, "weather") || !strcmp(route, "elev")) return LOCAL_DATA_LANE;
     if (walkLaneReady && (!strcmp(route, "step") || !strcmp(route, "detail"))) return WALK_LANE;
     return !strcmp(route, "meta") || isTileRoute(route) ? PANORAMA_LANE : MAP_LANE;
 }
@@ -643,7 +651,13 @@ struct Job {
     bool dedicatedDetail;
     atomic_bool canceled;
 };
+static bool photoPreview(const char *route, const char *args) {
+    if (strcmp(route,"tile") || strncmp(args,"ugc/",4)) return false;
+    const char *level = strchr(args+4,'/');
+    return level && (!strcmp(level,"/1/0/0") || !strcmp(level,"/1/1/0"));
+}
 static unsigned jobPriority(const struct Job *job) {
+    if (photoPreview(job->route,job->args)) return 5;
     if ((!strcmp(job->route, "map") && job->args[0]=='h') ||
         (!strcmp(job->route, "meta") && !strncmp(job->args,"sphere/",7))) return 5;
     if (!strcmp(job->route, "step")) return 0;
@@ -792,7 +806,8 @@ static int getScript(const char *path, char **data, size_t *size) {
         return traceFile(name, data, size);
     char route[8], callback[24], args[190];
     unsigned poll;
-    if (!parsePath(path, route, callback, args, &poll))
+    if (!parsePath(path, route, callback, args, &poll) ||
+        (serviceLane(route) == LOCAL_DATA_LANE && !threadStarted[LOCAL_DATA_LANE]))
         return -ENOENT;
     OSLockMutex(&jobLock);
     if (!strcmp(route, "cancel")) {
@@ -857,7 +872,11 @@ static int getScript(const char *path, char **data, size_t *size) {
         strcpy(slot->args, args);
         job = slot;
         job->lane = serviceLane(route);
-        if (threadStarted[DETAIL_HELPER] && !strcmp(route, "detail")) {
+        if (threadStarted[DETAIL_HELPER] && photoPreview(route,args)) {
+            // Verify both halves concurrently behind foreground sharpening.
+            // Leave the metadata and walking connections available.
+            job->lane = DETAIL_LANE;
+        } else if (threadStarted[DETAIL_HELPER] && !strcmp(route, "detail")) {
             // Queue ahead on the dedicated pair without occupying a walk worker.
             job->lane = DETAIL_LANE;
         }
@@ -996,7 +1015,7 @@ static int runService(int argc, const char **argv) {
     (void) argv;
     // All walking workers consume the same counting semaphore and queue.
     // Claim under jobLock, then transfer on independent persistent handles.
-    unsigned lane = argc >= DETAIL_LANE ? DETAIL_LANE : argc == WALK_HELPER ? WALK_LANE : (unsigned) argc;
+    unsigned lane = workerLane(argc);
     CURL *primary = curlReady ? curl_easy_init() : NULL;
     // Keep the step connection idle during refinement, with independent handles.
     // Isolate Google coordinate searches from the other hosts and keep
@@ -1124,10 +1143,10 @@ ON_APPLICATION_START() {
     curlReady = curl_global_init(CURL_GLOBAL_DEFAULT) == CURLE_OK;
     for (int i = 0; i < SERVICE_LANES; ++i) {
         threadStarted[i] = false;
-        if (i >= WALK_HELPER && !threadStarted[i-1]) continue;
+        if (i >= WALK_HELPER && i != LOCAL_DATA_LANE && !threadStarted[i-1]) continue;
         threadStarted[i] = OSCreateThread(&serviceThread[i], runService, i, NULL,
                                          serviceStack[i] + sizeof(serviceStack[i]), sizeof(serviceStack[i]),
-                                         20, OS_THREAD_ATTRIB_AFFINITY_ANY);
+                                         i == LOCAL_DATA_LANE ? 23 : 20, OS_THREAD_ATTRIB_AFFINITY_ANY);
     }
     walkLaneReady = threadStarted[WALK_LANE];
     for (int i = 0; i < SERVICE_LANES; ++i)
@@ -1156,7 +1175,7 @@ ON_APPLICATION_ENDS() {
     for (int i = 0; i < SERVICE_LANES; ++i) {
         if (!threadStarted[i]) continue;
         // Wake every worker before joining any; wake order is unspecified.
-        OSSignalSemaphore(&jobReady[i >= DETAIL_LANE ? DETAIL_LANE : i == WALK_HELPER ? WALK_LANE : i]);
+        OSSignalSemaphore(&jobReady[workerLane(i)]);
     }
     for (int i = 0; i < SERVICE_LANES; ++i) {
         if (!threadStarted[i]) continue;

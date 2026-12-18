@@ -2,6 +2,176 @@
 (function (window) {
     "use strict";
 
+    var routeLabels = {
+    "English": [
+        "Recommended",
+        "Enter a start and destination.",
+        "Loading…",
+        "Place not found.",
+        "No route found.",
+        "Street View is unavailable here.",
+        "Choose a route",
+        "Choose a starting point",
+        "Choose a destination",
+        "Choose a waypoint",
+        "Enter a starting point",
+        "Enter a waypoint",
+        "Enter a destination",
+        "Driving",
+        "Walking",
+        "This service cannot exclude highways or toll roads."
+    ],
+    "Japanese": [
+        "おすすめ",
+        "出発地と目的地を入力してください。",
+        "読み込み中…",
+        "場所が見つかりません。",
+        "ルートが見つかりません。",
+        "ここではストリートビューを利用できません。",
+        "ルートを選択",
+        "出発地を選択",
+        "目的地を選択",
+        "経由地を選択",
+        "出発地を入力",
+        "経由地を入力",
+        "目的地を入力",
+        "車",
+        "徒歩",
+        "このサービスでは高速道路や有料道路を除外できません。"
+    ],
+    "French": [
+        "Recommandé",
+        "Indiquez un départ et une destination.",
+        "Chargement…",
+        "Lieu introuvable.",
+        "Aucun itinéraire trouvé.",
+        "Street View indisponible ici.",
+        "Choisir un itinéraire",
+        "Choisir un départ",
+        "Choisir une destination",
+        "Choisir une étape",
+        "Saisir le départ",
+        "Saisir une étape",
+        "Saisir la destination",
+        "En voiture",
+        "À pied",
+        "Ce service ne peut pas éviter les autoroutes ou les péages."
+    ],
+    "German": [
+        "Empfohlen",
+        "Start und Ziel eingeben.",
+        "Laden…",
+        "Ort nicht gefunden.",
+        "Keine Route gefunden.",
+        "Street View ist hier nicht verfügbar.",
+        "Route wählen",
+        "Start wählen",
+        "Ziel wählen",
+        "Zwischenziel wählen",
+        "Start eingeben",
+        "Zwischenziel eingeben",
+        "Ziel eingeben",
+        "Mit dem Auto",
+        "Zu Fuß",
+        "Autobahnen und Mautstraßen können nicht ausgeschlossen werden."
+    ],
+    "Italian": [
+        "Consigliato",
+        "Inserisci partenza e destinazione.",
+        "Caricamento…",
+        "Luogo non trovato.",
+        "Nessun percorso trovato.",
+        "Street View non è disponibile qui.",
+        "Scegli un percorso",
+        "Scegli la partenza",
+        "Scegli la destinazione",
+        "Scegli una tappa",
+        "Inserisci la partenza",
+        "Inserisci una tappa",
+        "Inserisci la destinazione",
+        "In auto",
+        "A piedi",
+        "Il servizio non può escludere autostrade o pedaggi."
+    ],
+    "Spanish": [
+        "Recomendado",
+        "Introduce el origen y el destino.",
+        "Cargando…",
+        "No se encontró el lugar.",
+        "No se encontró ninguna ruta.",
+        "Street View no está disponible aquí.",
+        "Elige una ruta",
+        "Elige el origen",
+        "Elige el destino",
+        "Elige una parada",
+        "Introduce el origen",
+        "Introduce una parada",
+        "Introduce el destino",
+        "En coche",
+        "A pie",
+        "Este servicio no permite evitar autopistas ni peajes."
+    ],
+    "Dutch": [
+        "Aanbevolen",
+        "Voer een startpunt en bestemming in.",
+        "Laden…",
+        "Plaats niet gevonden.",
+        "Geen route gevonden.",
+        "Street View is hier niet beschikbaar.",
+        "Kies een route",
+        "Kies een startpunt",
+        "Kies een bestemming",
+        "Kies een tussenstop",
+        "Voer een startpunt in",
+        "Voer een tussenstop in",
+        "Voer een bestemming in",
+        "Met de auto",
+        "Te voet",
+        "Deze dienst kan snelwegen en tolwegen niet vermijden."
+    ],
+    "Portuguese": [
+        "Recomendado",
+        "Introduz a partida e o destino.",
+        "A carregar…",
+        "Local não encontrado.",
+        "Não foi encontrado um percurso.",
+        "Street View indisponível aqui.",
+        "Escolhe um percurso",
+        "Escolhe a partida",
+        "Escolhe o destino",
+        "Escolhe uma paragem",
+        "Introduz a partida",
+        "Introduz uma paragem",
+        "Introduz o destino",
+        "De carro",
+        "A pé",
+        "Este serviço não permite evitar autoestradas ou portagens."
+    ],
+    "Russian": [
+        "Рекомендуем",
+        "Укажите начало и конец маршрута.",
+        "Загрузка…",
+        "Место не найдено.",
+        "Маршрут не найден.",
+        "Здесь недоступен Просмотр улиц.",
+        "Выберите маршрут",
+        "Выберите точку старта",
+        "Выберите пункт назначения",
+        "Выберите остановку",
+        "Введите точку старта",
+        "Введите остановку",
+        "Введите пункт назначения",
+        "На машине",
+        "Пешком",
+        "Сервис не позволяет исключить автомагистрали и платные дороги."
+    ]
+};
+    function labelFor(index) {
+        var handler = window.gm && window.gm.util && window.gm.util.LocalizationHandler;
+        var locale = handler && handler.getInstance().getLanguageName();
+        return (routeLabels[(locale || "").split("_")[1]] || routeLabels.English)[index];
+    }
+
     var form = null;
     var lastRoute = null;
     var resumeRoute = false, recommendedTrip = null;
@@ -60,7 +230,7 @@
             var button = state.element.ownerDocument.createElement("button");
             button.type = "button";
             button.className = "search-route-history-button";
-            button.textContent = entry.name ? "Recommended · " + entry.name : entry.stops[0].name + " → " + entry.stops[4].name + " · " +
+            button.textContent = entry.name ? labelFor(0) + " · " + entry.name : entry.stops[0].name + " → " + entry.stops[4].name + " · " +
                 mode.querySelector('option[value="' + entry.mode + '"]').textContent +
                 (typeof entry.meters === "number" && isFinite(entry.meters) ?
                     " · " + (entry.meters / 1000).toFixed(1) + " km" : "");
@@ -84,7 +254,7 @@
 
     function message(state, key) {
         var status = state.element.querySelector(".wsu-route-message");
-        var messages = {required:"Enter a start and destination.", searching:"Loading…", "no-place":"A place could not be found.", "no-route":"No route could be found.", "no-panoramas":"Street View is unavailable here."};
+        var messages = {required:labelFor(1), searching:labelFor(2), "no-place":labelFor(3), "no-route":labelFor(4), "no-panoramas":labelFor(5)};
         status.textContent = key ? messages[key] || "" : "";
     }
 
@@ -202,8 +372,8 @@
         };
         var title = state.picker.querySelector("#map-search-route-title");
         title.style.display = "block";
-        title.querySelector("li:last-child").textContent = route ? "Choose a route" :
-            field === 0 ? "Choose a starting point" : field === 4 ? "Choose a destination" : "Choose a waypoint";
+        title.querySelector("li:last-child").textContent = route ? labelFor(6) :
+            field === 0 ? labelFor(7) : field === 4 ? labelFor(8) : labelFor(9);
         var previewPanel = state.picker.querySelector("#map-search-route-preview");
         previewPanel.style.display = route ? "none" : "block";
         previewPanel.onclick = function () { confirmPicker(state); };
@@ -332,7 +502,7 @@
         state.history.appendChild(empty);
         state.picker = element.querySelector(".wsu-route-picker");
         state.fields = [];
-        var labels = ["Enter a starting point", "Enter a waypoint", "Enter a waypoint", "Enter a waypoint", "Enter a destination"];
+        var labels = [labelFor(10), labelFor(11), labelFor(11), labelFor(11), labelFor(12)];
         Array.prototype.forEach.call(element.querySelectorAll(".search-route-item"), function (row, index) {
             var field = row.querySelector(".search-route-text");
             field.classList.add("wsu-route-field");
@@ -363,7 +533,7 @@
         var mode = element.ownerDocument.createElement("select");
         mode.className = "wsu-route-mode";
         mode.style.display = "none";
-        mode.innerHTML = '<option value="driving">Driving</option><option value="walking">Walking</option>';
+        mode.innerHTML = '<option value="driving">' + labelFor(13) + '</option><option value="walking">' + labelFor(14) + '</option>';
         element.appendChild(mode);
         ["driving", "walking"].forEach(function (name) {
             element.querySelector("#search-route-travel-" + name).onclick = function () {
@@ -390,7 +560,7 @@
         var start = fields[0].getAttribute("data-value");
         var destination = fields[fields.length - 1].getAttribute("data-value");
         if (state.element.querySelector(".search-route-option-selected")) {
-            state.element.querySelector(".wsu-route-message").textContent = "The current routing service cannot apply highway or toll exclusions.";
+            state.element.querySelector(".wsu-route-message").textContent = labelFor(15);
             return;
         }
         if (!start || !destination) { message(state, "required"); return; }

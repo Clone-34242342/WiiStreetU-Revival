@@ -85,6 +85,27 @@
     }
     var recommendationEntries = global.WSU_RECOMMENDATION_CACHE || {};
     var localMetadata = global.WSU_LOCATION_METADATA || {};
+    var archivedScenes = Object.create(null);
+    Object.keys(reefScenes).forEach(function(id){archivedScenes[id]=reefScenes[id];});
+    Object.keys(localMetadata).forEach(function(id){
+        if(localMetadata[id].offlineTiles) archivedScenes[id]=localMetadata[id];
+    });
+    Object.keys(recommendationEntries).forEach(function(key){
+        var scene=recommendationEntries[key].scene;
+        if(scene && scene.cacheKey) archivedScenes[scene.Location.panoId]=scene;
+    });
+    // Draw only explicit links for which both endpoints have local images.
+    var archiveEdges=[], seenEdges=Object.create(null);
+    Object.keys(archivedScenes).forEach(function(id){
+        var scene=archivedScenes[id];
+        (scene.Links||[]).forEach(function(link){
+            var other=archivedScenes[link.panoId], key=[id,link.panoId].sort().join("/");
+            if(!other || other===scene || seenEdges[key])return;
+            seenEdges[key]=true;
+            archiveEdges.push([scene,other]);
+        });
+    });
+    global.WSU_ORIGINAL.archiveEdges=archiveEdges;
     var recommendationPreviews = global.WSU_RECOMMENDATION_PREVIEWS || {};
     var recommendationAliases = Object.create(null);
     var recommendationTiles = Object.create(null);
@@ -154,6 +175,7 @@
         }
     }
     function trace(stage, fields) {
+        if (!global.WSU_TRACE && traceTimer !== null) return;
         var breadcrumb = (++traceSequence) + "." + stage;
         for (var i = 0; i < fields.length; ++i) {
             var number = Number(fields[i]);
@@ -180,6 +202,9 @@
         event: trace,
         image: function (stage, image, tile, result) {
             if (image && !image._wsuTraceId) image._wsuTraceId = ++imageSequence;
+            // Keep failures and a sample of routine image events. Each trace opens
+            // a unique WebKit resource even though the native reply is two bytes.
+            if (image && image._wsuTraceId % 64 && stage !== "image-error") return;
             trace(stage, [image ? image._wsuTraceId : 0,
                 tile ? tile.zoomLevel : -1, tile ? tile.x : -1, tile ? tile.y : -1,
                 image ? image.naturalWidth || image.width : 0,
@@ -216,22 +241,57 @@
     }, false);
 
     function ignoreLateResponse() {}
+    // The plugin returns wsudN(false), wsudN(null) or wsudN("base64").
+    // Read these virtual files as data instead of compiling a script per poll.
+    var useDataBridge = true;
+    function readBridge(url, done, fallback) {
+        if (!useDataBridge) { fallback(); return null; }
+        var xhr = new XMLHttpRequest();
+        if (!("onload" in xhr)) { useDataBridge = false; fallback(); return null; }
+        var active = true;
+        function detach() { active = false; xhr.onload = xhr.onerror = xhr.onabort = null; }
+        function failed() {
+            if (!active) return;
+            detach();
+            useDataBridge = false;
+            fallback();
+        }
+        xhr.onerror = failed;
+        xhr.onload = function () {
+            if (!active) return;
+            var text = xhr.responseText;
+            if (!text) return failed();
+            detach();
+            done(text);
+        };
+        try {
+            xhr.open("GET", url, true);
+            xhr.send(null);
+        } catch (error) { failed(); return null; }
+        return function () { detach(); xhr.abort(); };
+    }
 
     function request(route, args, callback) {
         if (route === "meta" && global.WSU_TRACE) global.WSU_TRACE.event("meta-request", []);
         var name = "wsud" + (++nextRequest);
-        var script, retry, attempt = 0;
+        var script, retry, attempt = 0, abortRead = null;
         var completed = false;
         // Nintendo's original StreetView timeout is 30 seconds. A queued
         // native HTTPS fetch must not be declared missing after 12 seconds.
         var isPanoramaTile = route === "step" || route === "detail" || route === "tile";
+        var photoPreview = route === "tile" && /^ugc\/[^/]+\/1\/[01]\/0$/.test(args);
         var timer = setTimeout(function () {
             if (global.WSU_TRACE)
                 global.WSU_TRACE.event("request-timeout", [isPanoramaTile ? 1 : 0, attempt]);
             finish(null);
         }, isPanoramaTile ? 30000 : 12000);
         function clearScript() {
-            if (script && script.parentNode) script.parentNode.removeChild(script);
+            if (abortRead) { abortRead(); abortRead = null; }
+            if (script) {
+                script.onerror = ignoreLateResponse;
+                if (script.parentNode) script.parentNode.removeChild(script);
+                script = null;
+            }
         }
         function finish(value, rings) {
             if (completed) return;
@@ -246,7 +306,7 @@
                 var preview = route === "tile" && detailSlots === 4 &&
                     args.split("/", 1)[0] === global.WSU_ORIGINAL.forwardPreview;
                 var delay = Math.min(720, 180 * backoff);
-                if (preview || route === "step" || route === "detail" || route === "meta")
+                if (photoPreview || preview || route === "step" || route === "detail" || route === "meta")
                     delay = attempt <= 12 ? 100 : 360;
                 retry = setTimeout(load, delay);
                 return;
@@ -254,20 +314,37 @@
             completed = true;
             clearTimeout(timer);
             clearTimeout(retry);
-            global[name] = ignoreLateResponse;
+            if (global[name] === finish) {
+                global[name] = ignoreLateResponse;
+                setTimeout(function () { delete global[name]; }, 30000);
+            }
             callback(value, rings);
         }
         function load() {
             if (completed) return;
-            var current = script = document.createElement("script");
-            current.onerror = function () {
-                if (script === current && current.parentNode) finish(null);
-            };
-            script.src = service + route + "." + name + "." + (++attempt) + "." +
+            var url = service + route + "." + name + "." + (++attempt) + "." +
                 args.replace(/\//g, "~") + ".js";
-            document.getElementsByTagName("head")[0].appendChild(script);
+            function legacy() {
+                if (completed) return;
+                global[name] = finish;
+                var current = script = document.createElement("script");
+                current.onerror = function () {
+                    if (script === current && current.parentNode) finish(null);
+                };
+                current.src = url;
+                document.getElementsByTagName("head")[0].appendChild(current);
+            }
+            abortRead = readBridge(url, function (text) {
+                abortRead = null;
+                if (completed) return;
+                var prefix = name + "(";
+                if (text.indexOf(prefix) !== 0 || text.slice(-2) !== ");") return finish(null);
+                var body = text.slice(prefix.length, -2);
+                if (body === "false") return finish(false);
+                if (body.charAt(0) !== '"' || body.slice(-1) !== '"') return finish(null);
+                finish(body.slice(1,-1));
+            }, legacy);
         }
-        global[name] = finish;
         load();
         return function () {
             if (completed) return;
@@ -277,7 +354,9 @@
             }
             cancel.onload = cancel.onerror = cleanup;
             cancel.src = service + "cancel." + name + ".1.tile.js";
-            document.getElementsByTagName("head")[0].appendChild(cancel);
+            readBridge(cancel.src, function () {}, function () {
+                document.getElementsByTagName("head")[0].appendChild(cancel);
+            });
             finish(null);
         };
     }
@@ -585,21 +664,30 @@
     };
 
     // Keep mixed coverage separate from the actual painted road tiles.
-    // Only probe the settled GamePad viewport, one request at a time.
-    var selectedSphere = null, checkingDots = false, dotCache = {}, dotKeys = [];
+    // Only probe the settled GamePad viewport, two independent tiles at a time.
+    var selectedSphere = null, checkingDots = 0, dotCache = {}, dotKeys = [];
     function rememberDots(key, dots) {
         if (!dotCache[key]) dotKeys.push(key);
         dotCache[key] = {dots:dots, until:Date.now() + (dots.length ? 300000 : 60000)};
         if (dotKeys.length > 32) delete dotCache[dotKeys.shift()];
     }
+    // Cache only a successful two-half decode, never a failed probe or image bytes.
+    var verifiedIds=Object.create(null), verifiedOrder=[];
     function verifySphere(scene, wanted, done) {
         if (!scene || scene.Data.max_tile_zoom < 1 || !wanted()) return done(false);
         var id = scene.Location.panoId;
+        if(verifiedIds[id]>Date.now())return done(true);
         // Decode both halves of the same level-one preview used for walking.
         var remaining=2,failed=false;
         function complete(ok){
             if(!ok)failed=true;
-            if(--remaining===0)done(!failed && wanted());
+            if(--remaining!==0)return;
+            if(!failed && wanted()){
+                if(!verifiedIds[id])verifiedOrder.push(id);
+                verifiedIds[id]=Date.now()+300000;
+                if(verifiedOrder.length>128)delete verifiedIds[verifiedOrder.shift()];
+                done(true);
+            }else done(false);
         }
         function half(x) {
             global.WSU_ORIGINAL.image("?ugc=1&panoid="+id+"&zoom=1&x="+x+"&y=0", function (src) {
@@ -616,17 +704,31 @@
         half(0); half(1);
     }
     if (readSetting("verified-dots") === "on") {
-        var dotJobs = {}, dotTimer = null;
+        var dotJobs = {}, dotTimer = null, previews = 0;
         function pumpDots() {
-            if (checkingDots || dotTimer !== null) return;
-            var best=null, distance=Infinity;
+            // Overlap one metadata lookup with two previews, including inside
+            // one dense tile. Never increase the two-preview memory budget.
+            if (checkingDots >= 2 || previews >= 2 || dotTimer !== null) return;
+            var best=null, distance=Infinity, index=0;
             Object.keys(dotJobs).forEach(function(key){
                 var job=dotJobs[key];
                 job.views=job.views.filter(function(v){return v.wanted();});
-                if (!job.views.length) {delete dotJobs[key];return;}
+                if (job.busy) return;
+                if (!job.views.length || (job.pairs && job.pairs.length<2)) {
+                    if(job.pending)return;
+                    delete dotJobs[key];
+                    if(job.views.length&&!job.failed)rememberDots(key,job.dots);
+                    return;
+                }
                 job.views.forEach(function(v){
-                    var d=v.wanted.priority ? v.wanted.priority() : 0;
-                    if (d<distance) { best=job; distance=d; }
+                    var priority=v.wanted.priority, pairs=job.pairs;
+                    var bound=priority ? priority() : 0;
+                    if(bound>=distance)return;
+                    if(!pairs || !priority){best=job;distance=bound;index=0;return;}
+                    for(var i=0;i+1<pairs.length;i+=2){
+                        var d=priority(pairs[i],pairs[i+1]);
+                        if(d<distance){best=job;distance=d;index=i;}
+                    }
                 });
             });
             if (!best) return;
@@ -634,49 +736,65 @@
                 dotTimer=setTimeout(function(){dotTimer=null;pumpDots();},200);
                 return;
             }
-            checkingDots=true;
             var z=best.z, x=best.x, y=best.y, n=Math.pow(2,z);
             function wanted(){return best.views.some(function(v){return v.wanted();});}
             function show(){best.views.forEach(function(v){if(v.wanted())v.show(best.dots);});}
-            function next(){
-                if (!wanted() || best.pairs.length<2) {
-                    checkingDots=false;
-                    delete dotJobs[best.key];
-                    if(wanted()){if(!best.failed)rememberDots(best.key,best.dots);show();}
-                    pumpDots();
-                    return;
-                }
-                var u=best.pairs.shift()+0.5, v=best.pairs.shift()+0.5;
-                var lng=(x+u/256)*360/n-180;
-                var lat=Math.atan(Math.exp(Math.PI*(1-2*(y+v/256)/n)))*360/Math.PI-90;
-                global.WSU_ORIGINAL.isolatedGuideSphere(lat,lng,function(location,scene,failed){
-                    if(failed)best.failed=true;
-                    verifySphere(location && scene,wanted,function(ok){
-                        if(scene&&!ok)best.failed=true;
-                        if(ok){
-                            trace("guide-photo-ready",[z,Date.now()-best.created]);
-                            var pos=scene.Location, rad=pos.lat*Math.PI/180;
-                            best.dots.push({scene:scene,x:((pos.lng+180)*n/360-x)*256,
-                                y:((1-Math.log(Math.tan(rad)+1/Math.cos(rad))/Math.PI)*n/2-y)*256});
-                            show();
+            if(!best.pairs){
+                checkingDots++; best.busy=true;
+                request("map",best.key,function(encoded){
+                    best.pairs=[];
+                    try {
+                        if(!encoded)best.failed=true;
+                        else {
+                            var text=atob(encoded).trim();
+                            if(text)best.pairs=text.split(/\s+/).map(Number);
                         }
-                        checkingDots=false;
-                        dotTimer=setTimeout(function(){dotTimer=null;pumpDots();},0);
-                    });
-                },z===17?5:3);
+                    } catch (_) { best.failed=true; }
+                    checkingDots--; best.busy=false;
+                    pumpDots();
+                });
+                pumpDots();
+                return;
             }
-            if(best.pairs) return next();
-            request("map",best.key,function(encoded){
-                best.pairs=[];
-                try { if(encoded)best.pairs=atob(encoded).trim().split(/\s+/).map(Number); else best.failed=true; } catch (_) { best.failed=true; }
-                next();
-            });
+            if(previews+checkingDots>=2)return;
+            checkingDots++; best.busy=true;
+            var pair=best.pairs.splice(index,2);
+            var lng=(x+(pair[0]+0.5)/256)*360/n-180;
+            var lat=Math.atan(Math.exp(Math.PI*(1-2*(y+(pair[1]+0.5)/256)/n)))*360/Math.PI-90;
+            var started=Date.now();
+            global.WSU_ORIGINAL.isolatedGuideSphere(lat,lng,function(location,scene,failed){
+                checkingDots--; best.busy=false;
+                if(failed)best.failed=true;
+                if(!location || !scene || !wanted()){
+                    if(location&&!scene)best.failed=true;
+                    pumpDots();return;
+                }
+                var id=scene.Location.panoId;
+                if(best.ids[id]){pumpDots();return;}
+                best.ids[id]=true;
+                best.pending++; previews++;
+                verifySphere(scene,wanted,function(ok){
+                    previews--;best.pending--;
+                    if(!ok)best.failed=true;
+                    else {
+                        var now=Date.now();
+                        trace("guide-photo-ready",[z,now-best.created,now-started]);
+                        var pos=scene.Location, rad=pos.lat*Math.PI/180;
+                        best.dots.push({scene:scene,x:((pos.lng+180)*n/360-x)*256,
+                            y:((1-Math.log(Math.tan(rad)+1/Math.cos(rad))/Math.PI)*n/2-y)*256});
+                        show();
+                    }
+                    pumpDots();
+                });
+                pumpDots();
+            },z===17?5:3);
+            pumpDots();
         }
         global.WSU_ORIGINAL.checkGuideDots=function(z,x,y,wanted,show){
             if(z<17 || !wanted())return;
             var key=["h",z,x,y].join("/"), cached=dotCache[key];
             if(cached && cached.until>Date.now())return show(cached.dots);
-            var job=dotJobs[key] || (dotJobs[key]={key:key,z:z,x:x,y:y,views:[],dots:[],created:Date.now()});
+            var job=dotJobs[key] || (dotJobs[key]={key:key,z:z,x:x,y:y,views:[],dots:[],pending:0,ids:Object.create(null),created:Date.now()});
             job.views.push({wanted:wanted,show:show});
             if(job.dots.length)show(job.dots);
             pumpDots();
@@ -859,7 +977,7 @@
         var nearby = coordinateMatch && (reefScene("", lat, lng) || cachedRecommendation("", lat, lng));
         var walking = id && id === global.WSU_ORIGINAL.walkingDestination;
         if (coordinateMatch) id = coordinateMatch.panoid;
-        var local = reefScene(id, lat, lng) || cachedRecommendation(id, lat, lng);
+        var local = (id && archivedScenes[id]) || reefScene(id, lat, lng) || cachedRecommendation(id, lat, lng);
         var encounter = id && encounters.filter(function (row) { return row.panoid === id; })[0];
         if (encounter && (!local || local.Location.panoId !== id)) {
             // The recovered marker is anchored to this capture's camera position.
@@ -938,7 +1056,9 @@
     // A partial SD installation can have scene metadata without the JPEGs.
     // Keep the metadata for navigation and bypass missing tiles for this session.
     global.WSU_ORIGINAL.invalidateLocalTiles = function (url) {
-        delete recommendationTiles[parameter(url, "panoid")];
+        var id = parameter(url, "panoid");
+        delete recommendationTiles[id];
+        if (localMetadata[id]) localMetadata[id].offlineTiles = false;
     };
 
     global.WSU_ORIGINAL.image = function (url, callback) {
@@ -949,6 +1069,8 @@
         }
         var tile = [id, Number(parameter(url, "zoom")), Number(parameter(url, "x")),
             Number(parameter(url, "y"))];
+        if (localMetadata[id] && localMetadata[id].offlineTiles && tile[1] <= 3)
+            return deliverCachedTile(callback, "location-metadata/tiles/" + tile.join("/") + ".jpg");
         if (reefScenes[id]) {
             tile[1] = Math.min(3, tile[1]);
             var localTile = "offline-reef/tiles/" + tile.join("/") + ".jpg";
@@ -961,7 +1083,8 @@
             return deliverCachedTile(callback, cachedTile);
         }
         var contributed = parameter(url,"ugc")==="1" ||
-            (selectedSphere && selectedSphere.Location.panoId===id);
+            (localMetadata[id] && localMetadata[id].sourcePhoto) ||
+            (selectedSphere && selectedSphere.Location.panoId===id && !archivedScenes[id]);
         var key = (contributed ? "ugc/" : "") + tile.join("/");
         var cached = recentTiles[key];
         if (cached) {
@@ -1073,22 +1196,42 @@
         });
     };
 
+    // One persistent Open-Meteo worker. Start the bridge timeout only on dispatch.
+    var localQueue = [], localBusy = false;
+    function pumpLocal() {
+        if (localBusy || !localQueue.length) return;
+        var job = localQueue.shift();
+        localBusy = true;
+        request(job.route, job.args, function (value) {
+            try { job.done(value); }
+            finally { localBusy = false; pumpLocal(); }
+        });
+    }
+    function localRequest(route, args, done) {
+        var job = {route:route, args:args, done:done};
+        if (route === "elev") localQueue.unshift(job);
+        else localQueue.push(job);
+        // Drop obsolete positions after rapid scrolling without starving the map.
+        if (localQueue.length > 6) {
+            var stale = 0;
+            while (stale < localQueue.length && localQueue[stale].route !== "weather") stale++;
+            localQueue.splice(stale === localQueue.length ? localQueue.length - 1 : stale, 1)[0].done(null);
+        }
+        pumpLocal();
+    }
     global.WSU_ORIGINAL.weather = function (lat, lng, callback) {
-        request("weather", lat + "/" + lng, function (value) {
-            var data = decodeJson(value);
-            if (!data || !data.current || !data.daily || !data.daily.time) { callback(null); return; }
-            var daily = data.daily;
-            callback({temperature: data.current.temperature_2m, code: data.current.weather_code,
-                humidity: data.current.relative_humidity_2m, wind: data.current.wind_speed_10m,
-                days: daily.time.map(function (date, i) {
-                    return {date: date, code: daily.weather_code[i],
-                        high: daily.temperature_2m_max[i], low: daily.temperature_2m_min[i]};
-                })});
+        localRequest("weather", lat + "/" + lng, function (value) {
+            var data = decodeJson(value), current = data && data.current;
+            if (!current || typeof current.temperature_2m !== "number" ||
+                    typeof current.weather_code !== "number") { callback(null); return; }
+            trace("weather-current", [current.temperature_2m * 10, current.weather_code]);
+            callback({temperature:current.temperature_2m, code:current.weather_code});
         });
     };
     global.WSU_ORIGINAL.elevation = function (lat, lng, callback) {
-        request("elev", lat + "/" + lng, function (value) {
+        localRequest("elev", lat + "/" + lng, function (value) {
             var data = decodeJson(value);
+            if (data && data.elevation && typeof data.elevation[0] === "number") trace("elevation-metres", [data.elevation[0]]);
             callback(data && data.elevation && typeof data.elevation[0] === "number" ? data.elevation[0] : null);
         });
     };
@@ -1383,13 +1526,16 @@
     }
 
     function guidePreview(spot) {
-        if (!selectedSphere) return false;
+        if (!selectedSphere || archivedScenes[selectedSphere.Location.panoId]) return false;
         var loc = selectedSphere.Location;
         return spot.panoidsv ? spot.panoidsv === loc.panoId :
             Math.abs(spot.latsv-loc.lat)<0.000001 && Math.abs(wrapLongitude(spot.lngsv-loc.lng))<0.000001;
     }
     function previewFromCache(spot) {
         if (guidePreview(spot)) return null;
+        var saved=archivedScenes[spot.panoidsv];
+        if(saved && saved.offlineTiles)
+            return "location-metadata/tiles/"+spot.panoidsv+(Number(spot.width)===340?"/preview-tv.jpg":"/preview.jpg");
         var lat = Number(spot.latsv), lng = Number(spot.lngsv);
         var television = Number(spot.width) === 340 && Number(spot.height) === 251;
         var local = reefScene(spot.panoidsv, lat, lng);

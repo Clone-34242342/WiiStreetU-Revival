@@ -24,9 +24,9 @@ Press **A** at startup for GamePad mode or **X** for Wii Balance Board mode. Whi
 
 **Auto-enter Street View** skips the opening location banner and GamePad tutorials on the first Street View entry with the setting enabled. With the setting off, the usual prompts remain. Later destinations keep their location banners.
 
-The **Street View Guide** uses Google's coverage image, with panorama links as a fallback at zoom 17 and above. On both screens, isolated photo dots appear progressively from zoom 17 after both preview tiles decode. Tap a verified dot or center it and press A to open its exact panorama. Dotted Photo Paths are excluded from the guide. The guide prioritizes the center. Some photos may be missing, and higher-resolution tiles can still fail. Update the Aroma plugin and overlay together.
+The **Street View Guide** uses Google's coverage image, with panorama links as a fallback at zoom 17 and above. On both screens, isolated photo dots appear progressively from zoom 17 after both preview tiles decode. Tap a verified dot or center it and press A to open its exact panorama. Dotted Photo Paths are excluded from the guide. The guide checks candidates near the center first and reuses successful Photo Sphere checks for up to five minutes. Some photos may be missing, and higher-resolution tiles can still fail. Update the Aroma plugin and overlay together.
 
-**Hardware testing in progress.** Some Wii U systems report a certificate failure when looking up panoramas. The plugin retries through an alternate Google connection while verifying the original hostname. Street selection can also use nearby road coverage. Photo Sphere discovery still needs confirmation on affected consoles.
+**Hardware testing in progress.** Some Wii U systems report a certificate failure when looking up panoramas. The plugin retries through an alternate Google connection while verifying the original hostname. Street selection can also use nearby road coverage. The alternate connection succeeded during Wii U testing. Populating a dense map can still take time.
 
 For the underwater tour, choose **Great Barrier Reef** for the original turtle panorama or **Heron Reef survey dive (offline)** to move through 52 linked survey stops. The two recommendations open different parts of the reef. [Recovery notes and credits](LOCATION-EVENTS.md#heron-island-recovery)
 
@@ -38,7 +38,7 @@ For the underwater tour, choose **Great Barrier Reef** for the original turtle p
 - **Detailed logging** is off by default.
 - **Historical event imagery** is on by default for known recommendation and Traveler locations. **Prefer pre-v96 Google imagery** is on by default. When enabled, it looks for captures before the September 18, 2013 Balance Board update. The link between that date and raw title version 96 is still unverified. Offline panoramas take priority. Relaunch after changing either setting. [Nintendo’s update history](https://www.nintendo.co.jp/wiiu/whxj/softupdateinfo/index.html)
 
-North American hardware has been used for gameplay tests. European v144 displayed a live Street View panorama in Cemu with the Revival Aroma plugin. Japanese v144 booted with the same plugin, delivered live map tiles, and displayed Japanese text after the Wii U system fonts were installed in the test profile. Both Cemu tests applied the regional content overlay to a temporary title copy. European and Japanese installs through SD Cafiine on physical hardware are still pending.
+The USA, EUR and JPN v144 games have all run on a North American Wii U. The European game was tested with both standard SDCafiine and Cake. The latest Photo Sphere scheduling changes passed local tests. A matched console timing comparison is still pending.
 
 ## Build or debug locally
 
@@ -48,7 +48,7 @@ Use a clean North American v96 dump for the original client scripts and a v144 d
 python3 prepare.py --stock-v96 /path/to/v96 --title /path/to/v144 --output ./sd-layout
 ```
 
-For the North American server-era menus, add
+For the restored server-era menus in any of the three regions, add
 `--recovered-catalog /path/to/resource/data.json` and
 `--recovered-menu-css /path/to/css/network.css` from your local SaveMii
 cache. Leave **Original Game Asset Menus** off and relaunch to load the later

@@ -11,7 +11,7 @@ function Base(){
 }
 const ctx={gm,namespace(){},window:{WSU_ORIGINAL:{originalMenus:false}},nwf:{input:{ControllerButton:buttons}},
  setTimeout(fn,ms){timers.set(fn,ms);return fn},clearTimeout(fn){timers.delete(fn)},
- define(deps,f){f({observable(){}},{},{},{},{},{},Base)}};
+ define(deps,f){f({observable(value){return function(next){if(arguments.length)value=next;return value}}},{},{},{},{},{},Base)}};
 vm.runInNewContext(fs.readFileSync(process.argv[2],"utf8"),ctx);
 const v=new gm.views.CalibrationDrcViewModel();
 v._onShow("gp");v._onActive("gp");

@@ -122,7 +122,7 @@ def recovered_records_catalog(data):
                 if record.get(field) in data["hexagon_nazo"]
                 and locale in data["hexagon_nazo"][record[field]]
             }
-            for locale in ("US_French", "US_Spanish")
+            for locale in data["hexagon_message"]["714"] if locale != "US_English"
         }
         records.append(entry)
     fragments = [dict(record) for record in data["nazo_obj"] if str(record.get("flag")) != "1"]
@@ -146,7 +146,7 @@ def recovered_records_catalog(data):
                 "touch_label": data["hexagon_message"]["741"][locale]["text"],
                 "capture_label": data["hexagon_message"]["740"][locale]["text"],
             }
-            for locale in ("US_English", "US_French", "US_Spanish")
+            for locale in data["hexagon_message"]["714"]
             if all(locale in data["hexagon_message"][key] for key in ("714", "741", "740"))
         },
     }
@@ -220,8 +220,7 @@ def install_recovered_catalog(app, source, title_id):
     resource = app / "resource"
     resource.mkdir(exist_ok=True)
     (resource / "data.json").write_bytes(raw)
-    if title_id == STOCK_TITLE_ID:
-        (resource / "records.json").write_text(
+    (resource / "records.json").write_text(
             json.dumps(recovered_records_catalog(data), ensure_ascii=False), encoding="utf-8"
         )
     (app / "recovered-routes.js").write_text(
@@ -537,7 +536,7 @@ def restore_pause_menu(app, css):
         'this.trigWeatherType=function(){if(!_self.originalMenus)_self._dispatchSoundEvent2("switch");')
     labels = json.loads((app / "resource/data.json").read_text())["hexagon_spot"]
     translations = {key: {lang: value["text"] for lang, value in row.items()
-                           if lang.startswith("US_")} for key, row in labels.items()}
+                           if "text" in value} for key, row in labels.items()}
     code = code.replace('this.isInvisibleCountry=ko.computed(function(){return !_self.country();});',
         'var pauseSpotLabels=' + json.dumps(translations) + ';'
         'this.isInvisibleCountry=ko.computed(function(){return !_self.country()&&!_self.placeName();});')
@@ -589,17 +588,114 @@ modes[i].classList.add(previous===undefined?target:positions[(i-previous+3)%3]+"
         out.write("\n".join(frames+[scope+m for m in moves])+"\n")
 
 
+def install_regional_labels(app):
+    path = app / "js/gm/resource/messages.json"
+    data = json.loads(path.read_text())
+    catalog = app / "resource/data.json"
+    labels = (json.loads(catalog.read_text())["hexagon_message"] if catalog.exists()
+              else json.loads((ROOT / "payload/menu-labels.json").read_text()))
+    # v96 message 38 instructs the user to press X. The later caption
+    # reuses the number for a different purpose.
+    for key, translations in labels.items():
+        if key == "38":
+            key = "9902"
+            view = app / "views/calibration-drc-gp-later.html"
+            if view.exists():
+                view.write_text(view.read_text().replace('data-msg-id="hexagon_message.38"',
+                                                         'data-msg-id="hexagon_message.9902"'))
+        data["hexagon_message"].setdefault(key, {}).update(translations)
+    path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+
+def repair_menu_resources(app):
+    """Keep the legacy lookup working for both canvas and image controls."""
+    folder = app / "js/gm/resource"
+    buttons = folder / "imagebuttons.json"
+    table = json.loads(buttons.read_text())
+    for entry in table["close-post-menu"].values():
+        if not (app / entry["text"]).is_file():
+            entry["text"] = "img/common/drc_btn_rootSearch_4.png"
+    buttons.write_text(json.dumps(table, ensure_ascii=False))
+
+    # The v96 Settings/Help artwork bakes the label into the image. Use
+    # v144's text-free icons and localized spans if a regional PNG is absent.
+    view = app / "views/calibration-drc-gp.html"
+    for button, art, key in (("config", "03", "13"), ("help", "04", "82")):
+        name = "init-menu-" + button
+        if all((app / entry["text"]).is_file() for entry in table[name].values()):
+            continue
+        pattern = rf'<img id="button-{name}"[^>]*?(data-bind="[^"]*")[^>]*>'
+        replacement = (rf'<div id="button-{name}" class="anim-button wsu-legacy-action" \1>'
+                       f'<img src="img/title/drc_btn_title_{art}.png" />'
+                       f'<span class="message" data-msg-id="hexagon_message.{key}"></span></div>')
+        text, count = re.subn(pattern, replacement, view.read_text())
+        if count:
+            view.write_text(text)
+    with (app / "css/style-gp.css").open("a") as css:
+        css.write("""
+.wsu-legacy-action { width:114px; height:115px; text-align:center; color:#333; }
+.wsu-legacy-action img { width:100%; height:100%; -webkit-transform:scaleY(-1); }
+.wsu-legacy-action span { position:absolute; top:66px; left:0; width:100%; font-size:15px; }
+""")
+    messages = folder / "messages.json"
+    data = json.loads(messages.read_text())
+    # The original Japanese comment in common-tv.html supplies this missing prompt.
+    waits = dict(Japanese="しばらくお待ちください。", English="Please wait.",
+                 French="Veuillez patienter.", Spanish="Espera un momento.",
+                 German="Bitte warten.", Italian="Attendi.", Dutch="Even geduld.",
+                 Russian="Подождите.", Portuguese="Aguarde.")
+    group = data["hexagon_message"]
+    # v144 uses 115 for route selection. The legacy TV transition uses
+    # the same number for a map notice after a failed Street View lookup.
+    notice = app / "views/common-tv.html"
+    notice.write_text(notice.read_text().replace('data-msg-id="hexagon_message.115"',
+                                                 'data-msg-id="hexagon_message.9901"'))
+    map_note = dict(Japanese="の地図を表示します。", English="Showing the map.",
+                    French="Affichage de la carte.", Spanish="Mostrando el mapa.",
+                    German="Die Karte wird angezeigt.", Italian="Visualizzazione della mappa.",
+                    Dutch="De kaart wordt weergegeven.", Russian="Показ карты.",
+                    Portuguese="A mostrar o mapa.")
+    group["9901"] = {locale: {"text": map_note[locale.split("_")[-1].split("(")[0]]}
+                     for locale in group["13"] if locale.split("_")[-1].split("(")[0] in map_note}
+    if "300" not in group:
+        group["300"] = json.loads((ROOT / "payload/menu-labels.json").read_text())["300"]
+    row = group.setdefault("2", {})
+    for locale in group["13"]:
+        language = locale.split("_")[-1].split("(")[0]
+        if language in waits:
+            row.setdefault(locale, {"text": waits[language]})
+    messages.write_text(json.dumps(data, ensure_ascii=False))
+
+
+def restore_gamepad_back_buttons(app):
+    """Use v144's shared arrow where the legacy localized button is missing."""
+    arrow = "img/common/drc_btn_map_back.png"
+    if not (app / arrow).is_file():
+        raise FileNotFoundError(app / arrow)
+    for name in ("calibration-wbc", "check-wbc", "setting", "setting-language", "setting-miiverse"):
+        view = app / "views" / (name + "-gp.html")
+        # Keep each view's own touch, B and visibility bindings.
+        insert_once(view, b'class="message anim-button close-setting" data-msg-id="close-config"',
+                    f'class="anim-button close-setting" src="{arrow}"'.encode())
+
+
 def fix_gamepad_terms_labels(app):
     """Keep localized labels visible above the GamePad's terms button art."""
     view = app / "views/eula-gp.html"
-    for message, original, label in (
-        (7, '<!-- 同意しない (Cancel) -->', 'Exit'),
-        (6, '<!-- 同意する (OK) -->', 'Agree'),
-    ):
-        anchor = f'data-msg-id="hexagon_message.{message}">{original}'.encode()
-        insert_once(view, anchor, f'data-msg-id="hexagon_message.{message}">{label}'.encode())
+    # Preserve the game’s language lookup for the heading and both choices.
+    for key in ("16", "6", "7"):
+        if f'hexagon_message.{key}"' not in view.read_text():
+            raise ValueError("Missing GamePad terms message " + key)
     with (app / "css/style-gp.css").open("a", encoding="utf-8") as css:
         css.write("""
+#eula-view .title { height: 79px; }
+#eula-view .title span.message {
+    display: inline-block;
+    position: relative;
+    vertical-align: top;
+    z-index: 2;
+    -webkit-transform: none;
+}
 #eula-view .button-back button .message {
     position: absolute;
     display: block;
@@ -800,11 +896,21 @@ def preserve_street_view_names(app):
                 b'if(!country.trim()){return (region+" "+description).trim()}var placeName')
 
 
+def install_image_source_cleanup(app):
+    # Keep large data URLs out of DOM attributes and release the queue reference
+    # as soon as the decoder owns the URL.
+    loader = app / "js/gm/data/ImageLoader.js"
+    insert_once(loader, b"image.dataset.source = url;", b"image._wsuSource = url;")
+    insert_once(loader, b"image.dataset.source.length", b"image._wsuSource.length")
+    insert_once(loader, b"image.src=image.dataset.source;",
+                b"image.src=image._wsuSource; image._wsuSource=null;")
+
+
 def install_tile_recovery(app):
     loader = app / "js/gm/data/TileLoader.js"
     # Preserve the Google request across a failed SD decode and any later retry.
     insert_once(loader, b"tile.url = data;", b"""
-        var local = data.indexOf("recommendation-cache/tiles/") === 0;
+        var local = data.indexOf("recommendation-cache/tiles/") === 0 || data.indexOf("location-metadata/tiles/") === 0;
         if (!local) tile.url = data;""")
     insert_once(loader, b"generation: requestGeneration}", b"generation: requestGeneration, local: local}")
     insert_once(loader, b"tile.isLoaded=false;_self._dispatchErrorEvent", b"""
@@ -1166,7 +1272,8 @@ def install_slideshow(app, regional_app, title_id):
     controls = re.sub(r'data-bind="[^"]+"',
                       "data-bind=\"sound: 'decide', clickEx: {click: enterSlideshow}\"",
                       go.group(), count=1)
-    controls = re.sub(r'<span class="message".*?</span>', f"<span>{enter}</span>", controls)
+    if title_id == STOCK_TITLE_ID:
+        controls = re.sub(r'<span class="message".*?</span>', f"<span>{enter}</span>", controls)
     controls += re.sub(r'data-bind="[^"]+"',
                        "data-bind=\"sound: 'cancel', clickEx: {click: leaveSlideshow}\"",
                        back.group().replace("anim-button dn", "anim-button"), count=1)
@@ -1200,6 +1307,11 @@ def install_slideshow(app, regional_app, title_id):
         original_mode = re.search(rf'<div id="title-mode-{mode}".*?(?=\n\t\t</div>)',
                                   original_title, re.S).group() + "\n\t\t</div>"
         original_mode = re.sub(r'data-bind="[^"]*"', '', original_mode)
+        if title_id != STOCK_TITLE_ID:
+            original_mode = original_mode.replace('class="title-mode-item"',
+                f'class="title-mode-item" data-bind="click: function(){{selectTitleMode({len(mode_markup)});}}"')
+            mode_markup.append(original_mode)
+            continue
         original_mode = re.sub(r'data-msg-id="[^"]*"', '', original_mode)
         original_mode = original_mode.replace('class="title-mode-item"',
             f'class="title-mode-item" data-bind="click: function(){{selectTitleMode({len(mode_markup)});}}"')
@@ -1217,11 +1329,12 @@ def install_slideshow(app, regional_app, title_id):
     source = calibration.read_text(encoding="utf-8")
     source = re.sub(r'<div class="calibration-message-frame">.*?</div>', '', source, flags=re.S)
     recovered_file = app / "resource/data.json"
-    if title_id == STOCK_TITLE_ID and recovered_file.is_file():
+    if recovered_file.is_file():
         recovered_messages = json.loads(recovered_file.read_text(encoding="utf-8"))["hexagon_message"]
         footer = re.search(r'<div id="title-footer".*?</div>', original_title, re.S).group()
         footer_label = html.escape(recovered_messages["31"]["US_English"]["text"])
-        footer = re.sub(r'<span[^>]*>.*?</span>', lambda _: f"<span>{footer_label}</span>", footer)
+        if title_id == STOCK_TITLE_ID:
+            footer = re.sub(r'<span[^>]*>.*?</span>', lambda _: f"<span>{footer_label}</span>", footer)
         source = re.sub(r'(?=<img id="button-init-menu-config")', lambda _: footer + "\n",
                         source, count=1)
         if (app / "views/play-menu-gp.html").is_file():
@@ -1235,8 +1348,9 @@ def install_slideshow(app, regional_app, title_id):
             )
             source = re.sub(r'(?=<img id="button-init-menu-config")', lambda _: records + "\n",
                             source, count=1)
-        for mode, title_id_, caption_id in (("wbc", "37", "38"), ("drc", "11", "12"),
-                                             ("slide-show", "40", "41")):
+        mode_labels = (("wbc", "37", "38"), ("drc", "11", "12"), ("slide-show", "40", "41"))
+        # Other regions keep the original message bindings for console language changes.
+        for mode, title_id_, caption_id in (mode_labels if title_id == STOCK_TITLE_ID else ()):
             for css_class, message_id in (("title-mode-title", title_id_),
                                           ("title-mode-caption", caption_id)):
                 label = html.escape(recovered_messages[message_id]["US_English"]["text"])
@@ -1253,7 +1367,7 @@ def install_slideshow(app, regional_app, title_id):
     install_later_view(app, calibration.name, source)
     tv_title = (originals / "title-tv.html").read_text(encoding="utf-8")
     install_later_view(app, "calibration-drc-tv.html", '<div class="wsu-retail-title-tv">' + tv_title + '</div>')
-    if title_id == STOCK_TITLE_ID:
+    if recovered_file.is_file() or title_id == STOCK_TITLE_ID:
         later_settings = (originals / "setting-gp.html").read_text(encoding="utf-8")
         later_settings = later_settings.replace("id: '#title-view', button: 'B'",
                                                 "id: '#calibration-drc-view', button: 'B'", 1)
@@ -1880,8 +1994,10 @@ def use_installed_sound_bank(app):
     sound.write_bytes(source)
 
 
-def original_route_markup(regional_app, name, japanese):
+def original_route_markup(regional_app, name, japanese, localized=False):
     source = (regional_app / 'views/route' / name).read_text(encoding='utf-8')
+    if localized:
+        return source.replace('data-bind=', 'data-source-bind=')
     labels = {
         100: 'Add a waypoint', 104: 'Enter a starting point', 105: 'Enter a destination',
         106: 'Avoid highways', 107: 'Avoid toll roads', 108: 'Search for a place',
@@ -1913,7 +2029,8 @@ def install_route(app, regional_app, title_id):
     original_pause = (regional_app / 'views/pause-menu-gp.html').read_text(encoding='utf-8')
     original_pause = original_pause.replace('clas="abs-tl"', 'class="abs-tl"')
     original_pause = original_pause.replace('hexagon_message.108', 'hexagon_message.36')
-    for id_, label in ((102, 'ルートビュー' if japanese else 'Route View'),
+    localized = title_id != STOCK_TITLE_ID
+    for id_, label in () if localized else ((102, 'ルートビュー' if japanese else 'Route View'),
                        (700, '記録' if japanese else 'Records')):
         original_pause = re.sub(rf'<span class="message" data-msg-id="hexagon_message\.{id_}">.*?</span>',
                                 f'<span>{label}</span>', original_pause)
@@ -1930,8 +2047,8 @@ def install_route(app, regional_app, title_id):
     original_pause = original_pause.replace('" ' + guide_binding, guide_class, 1)
     pause_path = views / 'pause-menu-gp.html'
     insert_once(pause_path, ('" ' + guide_binding).encode(), guide_class.encode())
-    search = original_route_markup(regional_app, 'search-route-gp.html', japanese)
-    picker = original_route_markup(regional_app, 'map-search-route-gp.html', japanese)
+    search = original_route_markup(regional_app, 'search-route-gp.html', japanese, localized)
+    picker = original_route_markup(regional_app, 'map-search-route-gp.html', japanese, localized)
     loading = '読み込み中…' if japanese else 'Loading…'
     install_later_view(app, 'pause-menu-gp.html',
                      '<div class="wsu-late-pause">' + original_pause + '</div>' +
@@ -1940,19 +2057,19 @@ def install_route(app, regional_app, title_id):
                      '<img class="wsu-route-results-back" src="img/common/drc_btn_map_back.png"></div>'
                      '<div class="wsu-route-picker">' + picker + '</div>'
                      '<div class="wsu-route-message"></div></div>')
-    route_source = original_route_markup(regional_app, 'sv-route-gp.html', japanese)
+    route_source = original_route_markup(regional_app, 'sv-route-gp.html', japanese, localized)
     controls = re.search(r'<div id="route-menu-button".*?<div id="route-pause-button"[^>]*></div>',
                          route_source, re.S).group()
     summary = re.search(r'<div class="route-start".*?(?=\n\s*<div class="route-play-button-area")',
                         route_source, re.S).group()
     play = re.search(r'<div class="route-play-button-area".*?(?=\n\s*<img id="route-back-button")',
                      route_source, re.S).group()
-    route_menu = original_route_markup(regional_app, 'pause-route-menu-gp.html', japanese)
+    route_menu = original_route_markup(regional_app, 'pause-route-menu-gp.html', japanese, localized)
     with (views / 'sv-gp.html').open('a', encoding='utf-8') as output:
         output.write('<div class="wsu-route-controls">' + controls + '</div>' +
                      '<div class="wsu-route-summary">' + summary + play + '</div>' +
                      '<div class="wsu-route-menu">' + route_menu + '</div>')
-    tv_source = original_route_markup(regional_app, 'map-route-tv.html', japanese)
+    tv_source = original_route_markup(regional_app, 'map-route-tv.html', japanese, localized)
     tv_summary = re.search(r'<div class="route-start".*?(?=\n\s*<div class="route-title)',
                            tv_source, re.S).group()
     with (views / 'map-tv.html').open('a', encoding='utf-8') as output:
@@ -2279,6 +2396,14 @@ def install_location_metadata(app, pack):
     for pano_id, scene in scenes.items():
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,96}", pano_id) or scene["Location"]["panoId"] != pano_id:
             raise ValueError("Invalid cached metadata panorama ID.")
+        if scene.get("offlineTiles"):
+            folder = pack / "tiles" / pano_id
+            required = [folder / "preview.jpg", folder / "preview-tv.jpg"]
+            for level in range(4):
+                required.extend(folder / str(level) / str(x) / f"{y}.jpg"
+                                for x in range(2 ** level) for y in range(2 ** max(0, level - 1)))
+            if not all(tile.is_file() for tile in required):
+                raise ValueError(f"Incomplete offline panorama {pano_id}")
         point, data = scene["Location"], scene["Data"]
         if not (-90 <= point["lat"] <= 90 and -180 <= point["lng"] <= 180 and
                 0 < data["image_width"] <= 32768 and 0 < data["image_height"] <= 16384 and
@@ -2299,8 +2424,6 @@ def prepare(stock, regional, plugin, output, offline_reef=None, recommendation_c
     title_id, version = read_title(regional)
     if title_id not in REGIONS or version != 144:
         raise ValueError("The target must be a Japanese, European, or North American version 144 (0090) dump.")
-    if recovered_menu_css is not None and title_id != STOCK_TITLE_ID:
-        raise ValueError("The recovered menu stylesheet is for North American v144.")
     edition = ROOT / "release-region.json"
     if edition.is_file():
         expected = json.loads(edition.read_text(encoding="utf-8"))["title_id"]
@@ -2329,6 +2452,7 @@ def prepare(stock, regional, plugin, output, offline_reef=None, recommendation_c
             shutil.copyfile(ROOT / "payload" / name, app / name)
         shutil.copytree(ROOT / "payload/records-map-2025", app / "records-map-2025", dirs_exist_ok=True)
         preserve_street_view_names(app)
+        install_image_source_cleanup(app)
         install_tile_recovery(app)
         write_event_catalog(app)
         if REGIONS[title_id] == "Japan":
@@ -2348,18 +2472,20 @@ def prepare(stock, regional, plugin, output, offline_reef=None, recommendation_c
             install_location_metadata(app, location_metadata)
         if recovered_catalog is not None:
             install_recovered_catalog(app, recovered_catalog, title_id)
-        if title_id == STOCK_TITLE_ID and recovered_menu_css is not None and recovered_catalog is not None:
+        if recovered_menu_css is not None and recovered_catalog is not None:
             install_records_view(app, regional_app)
         install_slideshow(app, regional_app, title_id)
         install_route(app, regional_app, title_id)
-        if title_id == STOCK_TITLE_ID:
-            fix_gamepad_terms_labels(app)
+        restore_gamepad_back_buttons(app)
+        fix_gamepad_terms_labels(app)
+        if title_id != STOCK_TITLE_ID:
+            install_regional_labels(app)
         if recovered_menu_css is not None:
             install_recovered_menu_css(app, recovered_menu_css)
             if recovered_catalog is not None:
                 restore_recommended_routes(app, regional_app, recovered_menu_css.read_text())
-                if title_id == STOCK_TITLE_ID:
-                    restore_entry_prompt(app, regional_app, recovered_menu_css.read_text())
+                restore_entry_prompt(app, regional_app, recovered_menu_css.read_text())
+        repair_menu_resources(app)
         install_pause_menu_trace(app)
         install_search_keyboard_trace(app)
         install_miiverse_loading_timeout(app)
@@ -2372,7 +2498,7 @@ def prepare(stock, regional, plugin, output, offline_reef=None, recommendation_c
         defer_street_view_guide(app)
         install_quiet_auto_entry(app)
         install_favorite_thumbnail(app)
-        if title_id == STOCK_TITLE_ID and recovered_menu_css and recovered_catalog:
+        if recovered_menu_css and recovered_catalog:
             install_street_controls(app, regional_app, recovered_menu_css.read_text())
         plugins = sd / "environments/aroma/plugins"
         plugins.mkdir(parents=True)

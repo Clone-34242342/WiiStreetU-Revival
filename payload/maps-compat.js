@@ -180,10 +180,11 @@
         surface.style.display="block";
         var offsetX=Math.round(x*size-l), offsetY=Math.round(y*size-t);
         surface.style.webkitTransform="translate("+offsetX+"px,"+offsetY+"px)";
-        if(guide)map._guideGrid={x:x,y:y,size:size,offsetX:offsetX,offsetY:offsetY};
+        if(guide)map._guideGrid={x:x,y:y,size:size,offsetX:offsetX,offsetY:offsetY,width:w,height:h};
         var tag=[z,x,y,right,bottom].join("/");
         if(tag===map[tagKey]){if(croppedRaster&&map._creditLayer!==kind)showRasterCredits();return;}
         map[tagKey]=tag;
+        if(guide)drawArchive(map,z,x*size,y*size,(right-x)*size,(bottom-y)*size);
         if(kind==="road"&&global.WSU_TRACE&&Date.now()-(map._roadTraceTime||0)>750){
             map._roadTraceTime=Date.now();
             global.WSU_TRACE.event("road-grid",[z,x,y,right-x,bottom-y]);
@@ -247,7 +248,7 @@
             }
             stillWanted.priority=function(){return tile._gridDistance;};
             tile._gridPending=true;
-            if(guide)checkDots(map,tile,sourceZoom,col,row,wanted);
+            if(guide)checkDots(map,tile,sourceZoom,col,row,wanted,key);
             var request=global.WSU_ORIGINAL[kind+"Tile"];
             request(sourceZoom,col,row,function(data){
                 tile._gridPending=false;
@@ -420,11 +421,28 @@
         }
         this._guideCredit.style.display="block";
     };
-    function checkDots(map, tile, z, col, row, wanted) {
+    function checkDots(map, tile, z, col, row, wanted, key) {
         if (!global.WSU_ORIGINAL.checkGuideDots || z<17) return;
         setTimeout(function(){
             function visible(){return wanted() && map.div.offsetWidth && map.div.offsetHeight;}
-            visible.priority=function(){return tile._gridDistance;};
+            // Use the translated grid even when a small pan keeps the same tiles.
+            var gridCol=Number(key.split("/")[1]);
+            visible.priority=function(u,v){
+                var grid=map._guideGrid, size=grid.size;
+                var dx=gridCol-grid.x+(grid.offsetX-grid.width/2)/size;
+                var dy=row-grid.y+(grid.offsetY-grid.height/2)/size;
+                if(u===undefined){
+                    // Nearest possible point on a still-unread tile.
+                    dx=Math.max(0,dx,-1-dx);
+                    dy=Math.max(0,dy,-1-dy);
+                }else{
+                    dx+=(u+0.5)/256;
+                    dy+=(v+0.5)/256;
+                    if(Math.abs(dx)*size>grid.width/2+8 || Math.abs(dy)*size>grid.height/2+8)
+                        return 1000+dx*dx+dy*dy;
+                }
+                return dx*dx+dy*dy;
+            };
             if(!visible())return;
             global.WSU_ORIGINAL.checkGuideDots(z,col,row,visible,function(dots){
                 if(!visible())return;
@@ -442,6 +460,32 @@
             });
         },televisionMapHost(map)?650:240);
     }
+    // Coordinates are relative to the translated guide grid, including during pans.
+    function drawArchive(map,z,left,top,width,height){
+        var surface=map._guideLayer, world=256*Math.pow(2,z);
+        (map._archiveLines||[]).forEach(function(line){surface.removeChild(line.node);});
+        map._archiveLines=[];
+        if(z<12)return;
+        function project(scene){
+            var loc=scene.Location, rad=loc.lat*Math.PI/180;
+            var x=(loc.lng+180)*world/360-left;
+            x+=Math.round((width/2-x)/world)*world;
+            return {x:x,y:(1-Math.log(Math.tan(rad)+1/Math.cos(rad))/Math.PI)*world/2-top,scene:scene};
+        }
+        (global.WSU_ORIGINAL.archiveEdges||[]).forEach(function(edge){
+            var a=project(edge[0]),b=project(edge[1]);
+            if(Math.max(a.x,b.x)<-4||Math.min(a.x,b.x)>width+4||
+               Math.max(a.y,b.y)<-4||Math.min(a.y,b.y)>height+4)return;
+            var dx=b.x-a.x,dy=b.y-a.y,len=Math.sqrt(dx*dx+dy*dy);
+            if(!len||len>world/2)return;
+            var node=map.div.ownerDocument.createElement("div");
+            node.style.cssText="position:absolute;pointer-events:none;z-index:1;height:4px;border-radius:2px;"+
+                "background:#119fba;box-shadow:0 0 0 1px #a5edfa;-webkit-transform-origin:0 50%;"+
+                "left:"+a.x+"px;top:"+(a.y-2)+"px;width:"+len+"px;-webkit-transform:rotate("+Math.atan2(dy,dx)+"rad)";
+            surface.appendChild(node);
+            map._archiveLines.push({a:a,b:b,node:node});
+        });
+    }
     Map.prototype.guideCenterScene=function(){
         var hit=this.guideTapPoint(new Point(this.div.clientWidth/2,this.div.clientHeight/2));
         return hit.scene||null;
@@ -449,6 +493,18 @@
     Map.prototype.guideTapPoint=function(point){
         if(!this._guideVisible||!this._guideTiles||!this._guideGrid)return point;
         var grid=this._guideGrid, size=grid.size, closest=12*12, hit=point;
+        (this._archiveLines||[]).forEach(function(line){
+            var a=line.a,b=line.b,dx=b.x-a.x,dy=b.y-a.y;
+            var px=point.x-grid.offsetX-a.x,py=point.y-grid.offsetY-a.y;
+            var t=Math.max(0,Math.min(1,(px*dx+py*dy)/(dx*dx+dy*dy)));
+            var ex=px-t*dx,ey=py-t*dy,d=ex*ex+ey*ey;
+            if(d<closest && d<=49){
+                closest=d;
+                var endpoint=t<0.5?a:b;
+                hit=new Point(endpoint.x+grid.offsetX,endpoint.y+grid.offsetY);
+                hit.scene=endpoint.scene;
+            }
+        });
         for(var key in this._guideTiles){
             var tile=this._guideTiles[key], dots=tile._verifiedDots;
             if(!dots||!dots.length)continue;
@@ -666,9 +722,8 @@
         this.unit=options.temperatureUnits;
         this.render();
     };
-    // Nintendo describes a regional, zoomed-out weather layer. The retired
-    // Google layer's exact zoom cutoff is unknown.
-    var weatherMaxZoom=11;
+    // Recovered MargeFile10.js, gm.util.Config.Map.WEATHER_ZOOM_LEVEL.
+    var weatherMaxZoom=12;
     WeatherLayer.prototype.setMap=function(map){
         if(this._map===map)return;
         if(this._map)this._map._weatherLayer=null;
@@ -773,6 +828,7 @@
                 marker.forecast=forecast&&typeof forecast.temperature==="number"&&
                     isFinite(forecast.temperature)?forecast:null;
                 marker.expires=Date.now()+(marker.forecast?600000:60000);
+                if(marker.forecast&&global.WSU_TRACE)global.WSU_TRACE.event("weather-marker",[map.getZoom(),layer.unit]);
                 layer.render();
             });
         });

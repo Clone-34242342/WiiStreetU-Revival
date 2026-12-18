@@ -1,9 +1,10 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'../payload/streetview-direct.js'),'utf8');
-function environment(previews, recommendations, stepPriority, recovered, menuSetting, verified){
+function environment(previews, recommendations, stepPriority, recovered, menuSetting, verified, extra){
  let now=0,nextTimer=0;const timers=new Map(),jobs=new Map(),canceled=[];
  const window={WSU_ORIGINAL:{},WSUMaps:{},WSU_RECOMMENDATION_PREVIEWS:previews,WSU_RECOMMENDATION_CACHE:recommendations,WSU_RECOVERED_RECOMMENDATIONS:recovered};
+ Object.assign(window,extra);
  const google={maps:{LatLng:function(lat,lng){this.lat=lat;this.lng=lng;}}};
  const head={appendChild(s){s.parentNode=head;const m=/\/(\w+)\.(wsud\d+)\.(\d+)\.(.*)\.js$/.exec(s.src);assert.ok(m,s.src);if(m[1]==='cancel'){canceled.push(m[2]);s.onload();return;}let j=jobs.get(m[2]);if(!j){j={callback:m[2],route:m[1],key:m[4].replace(/~/g,'/'),done:false};jobs.set(m[2],j);}j.script=s;s.job=j;},removeChild(s){s.parentNode=null;}};
  class XHR{open(method,url){this.url=url;}send(){if(verified&&/(verified-dots|link-graph)\.txt$/.test(this.url)){this.responseText="on";return;}if(this.url.endsWith('settings.original-menus.txt')){this.responseText=menuSetting||'';return;}this.responseText=(this.url.endsWith('settings.coverage.txt') || (stepPriority && this.url.endsWith('settings.step-priority.txt') || ['parallel','four','pipe'].includes(stepPriority) && this.url.endsWith('settings.parallel-detail.txt') || stepPriority==='pipe' && this.url.endsWith('settings.pipelined-detail.txt') || ['four','pipe'].includes(stepPriority) && this.url.endsWith('settings.four-detail.txt'))) ? 'on' : 'no';}}
@@ -578,4 +579,100 @@ for (const mode of ['cancel','denied','loaded']) {
  check();
  assert.ok(rings(),'transport failure must not cache an empty coverage result');
  console.log('PASS: photo verification overlaps map traffic and retries failed coverage');
+}
+
+{
+ const e=environment(), api=e.window.WSU_ORIGINAL, results=[];
+ const json=obj=>Buffer.from(JSON.stringify(obj)).toString('base64');
+ api.weather(35,139,v=>results.push(v.temperature));
+ api.weather(36,140,v=>results.push(v));
+ api.elevation(35,139,v=>results.push(v));
+ assert.equal(e.active().length,1);
+ e.advance(8200);
+ e.complete(e.active()[0],json({current:{temperature_2m:0,weather_code:0}}));
+ assert.equal(e.active()[0].route,'elev');
+ e.advance(8200);
+ e.complete(e.active()[0],json({elevation:[0]}));
+ assert.equal(e.active()[0].route,'weather');
+ e.complete(e.active()[0],json({current:{temperature_2m:null}}));
+ assert.deepEqual(results,[0,0,null]);
+}
+{
+ const e=environment(null,null,null,null,null,true),api=e.window.WSU_ORIGINAL;
+ for(let x=0;x<4;x++) api.checkGuideDots(19,x,1,()=>true,()=>{});
+ assert.equal(e.active().length,2);
+ while(e.active().length)e.complete(e.active()[0],Buffer.from(' ').toString('base64'));
+ assert.equal(e.jobs.size,4);
+}
+if(process.argv[2]){
+ const app=process.argv[2], extra={};
+ for(const file of ['recommendation-cache/scenes.js','offline-reef/reef.js','location-metadata/metadata.js'])
+  vm.runInNewContext(fs.readFileSync(path.join(app,file),'utf8'),{window:extra});
+ const e=environment(null,extra.WSU_RECOMMENDATION_CACHE,null,null,null,true,extra),api=e.window.WSU_ORIGINAL;
+ const origin=extra.WSU_RECOMMENDATION_CACHE.S049.scene;
+ for(const link of origin.Links){
+  const id=link.panoId;
+  api.walkingDestination=id;
+  let scene;
+  api.meta('?panoid='+id,v=>scene=v);e.advance(0);
+  assert.ok(scene.Links.some(l=>l.panoId===origin.Location.panoId));
+  for(let z=2;z<=3;z++)for(let x=0;x<2**z;x++)for(let y=0;y<2**(z-1);y++){
+   let src;e.image(id,z,x,y,v=>src=v);e.advance(0);
+   assert.ok(fs.existsSync(path.join(app,src)),src);
+  }
+ }
+ assert.equal(e.jobs.size,0);
+ api.guideTile=()=>{};delete api.checkGuideDots;
+ vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../payload/maps-compat.js'),'utf8'),{window:e.window});
+ const maps=e.window.google.maps,map=Object.create(maps.Map.prototype);
+ const el=()=>({style:{},appendChild(){},removeChild(){}});
+ Object.assign(map,{div:{ownerDocument:{createElement:el}},pane:{insertBefore(){}},_guideVisible:true});
+ function draw(scene,z){
+  const p=scene.Location,w=256*2**z,r=p.lat*Math.PI/180;
+  map._drawTileGrid('guide',z,(p.lng+180)*w/360-400,(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)*w/2-200,800,400);
+  assert.equal(map.guideTapPoint(new maps.Point(400,200)).scene.Location.panoId,p.panoId);
+ }
+ draw(origin,18);assert.equal(map._archiveLines.length,2);
+ draw(extra.WSU_OFFLINE_REEF.scenes[extra.WSU_OFFLINE_REEF.dive],18);
+ console.log('PASS Apo Island both neighbors, 80 local tiles, Apo and Heron guide hits');
+}
+
+{
+ const e=environment(null,null,null,null,null,true),api=e.window.WSU_ORIGINAL;
+ const calls=[],dots=[],wanted=()=>true;
+ let center=120;
+ wanted.priority=(x,y)=>x===undefined?0:(x-center)**2;
+ api.isolatedGuideSphere=(lat,lng,cb)=>calls.push({lat,lng,cb});
+ const encode=t=>Buffer.from(t).toString('base64');
+ const check=x=>api.checkGuideDots(18,x,90166,wanted,v=>dots.push(v.length));
+ check(132743);
+ e.complete(e.active()[0],encode('10 45 225 45 121 45 110 45'));
+ const pixel=i=>Math.round(((calls[i].lng+180)*2**18/360-132743)*256-.5);
+ assert.equal(pixel(0),121);
+ function respond(i,id){
+   const {lat,lng,cb}=calls[i];
+   cb(true,{Location:{panoId:id,lat,lng},Data:{max_tile_zoom:1}});
+ }
+ center=225;
+ respond(0,'near');
+ assert.equal(pixel(1),225);
+ respond(1,'next');
+ assert.equal(calls.length,2,'at most two previews in flight');
+ assert.equal(dots.length,0);
+ for(let k=0;k<2;k++)e.complete(e.active()[0],'a');
+ assert.equal(pixel(2),110);
+ respond(2,'near');
+ assert.equal(pixel(3),10);
+ calls[3].cb(null);
+ while(e.active().length)e.complete(e.active()[0],'a');
+ assert.deepEqual(dots,[1,2]);
+ check(132743);
+ assert.equal(calls.length,4);
+ assert.equal(dots.at(-1),2);
+ check(132744);
+ e.complete(e.active()[0],encode('1 45'));
+ respond(4,'near');
+ assert.equal(e.active().length,0,'reuse decoded panorama ID');
+ assert.equal(dots.at(-1),1);
+ console.log('PASS dense tile: live center priority, overlap, two-preview bound, deduplication and reuse');
 }
