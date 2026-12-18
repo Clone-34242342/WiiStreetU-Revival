@@ -1,12 +1,12 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'../payload/streetview-direct.js'),'utf8');
-function environment(previews, recommendations, stepPriority, recovered, menuSetting){
+function environment(previews, recommendations, stepPriority, recovered, menuSetting, verified){
  let now=0,nextTimer=0;const timers=new Map(),jobs=new Map(),canceled=[];
  const window={WSU_ORIGINAL:{},WSUMaps:{},WSU_RECOMMENDATION_PREVIEWS:previews,WSU_RECOMMENDATION_CACHE:recommendations,WSU_RECOVERED_RECOMMENDATIONS:recovered};
  const google={maps:{LatLng:function(lat,lng){this.lat=lat;this.lng=lng;}}};
  const head={appendChild(s){s.parentNode=head;const m=/\/(\w+)\.(wsud\d+)\.(\d+)\.(.*)\.js$/.exec(s.src);assert.ok(m,s.src);if(m[1]==='cancel'){canceled.push(m[2]);s.onload();return;}let j=jobs.get(m[2]);if(!j){j={callback:m[2],route:m[1],key:m[4].replace(/~/g,'/'),done:false};jobs.set(m[2],j);}j.script=s;s.job=j;},removeChild(s){s.parentNode=null;}};
- class XHR{open(method,url){this.url=url;}send(){if(this.url.endsWith('settings.original-menus.txt')){this.responseText=menuSetting||'';return;}this.responseText=(this.url.endsWith('settings.coverage.txt') || (stepPriority && this.url.endsWith('settings.step-priority.txt') || ['parallel','four','pipe'].includes(stepPriority) && this.url.endsWith('settings.parallel-detail.txt') || stepPriority==='pipe' && this.url.endsWith('settings.pipelined-detail.txt') || ['four','pipe'].includes(stepPriority) && this.url.endsWith('settings.four-detail.txt'))) ? 'on' : 'no';}}
+ class XHR{open(method,url){this.url=url;}send(){if(verified&&/(verified-dots|link-graph)\.txt$/.test(this.url)){this.responseText="on";return;}if(this.url.endsWith('settings.original-menus.txt')){this.responseText=menuSetting||'';return;}this.responseText=(this.url.endsWith('settings.coverage.txt') || (stepPriority && this.url.endsWith('settings.step-priority.txt') || ['parallel','four','pipe'].includes(stepPriority) && this.url.endsWith('settings.parallel-detail.txt') || stepPriority==='pipe' && this.url.endsWith('settings.pipelined-detail.txt') || ['four','pipe'].includes(stepPriority) && this.url.endsWith('settings.four-detail.txt'))) ? 'on' : 'no';}}
  class Image{set src(value){this._src=value;this.width=this.height=256;this.onload();}get src(){return this._src;}}
  const context={window,google,document:{createElement:()=>({}),getElementsByTagName:()=>[head]},XMLHttpRequest:XHR,Image,atob:s=>Buffer.from(s,'base64').toString('binary'),setTimeout(fn,delay){const id=++nextTimer;timers.set(id,{at:now+delay,fn});return id;},clearTimeout:id=>timers.delete(id),console:{log(){}},Date:{now:()=>now}};
  vm.createContext(context);vm.runInContext(source,context);
@@ -494,4 +494,88 @@ console.log('PASS: retry only missing preview tile once on current walk');
  for(let i=0;i<2;i++)e.image('next',1,i,0,()=>{});
  assert.equal(e.active().filter(j=>j.route==='step').length,2);
  assert.equal(e.active().length,7);
+}
+{
+ // Waikiki at z17. Never turn a lone point or non-road panorama into a road.
+ const e=environment();
+ let tile;
+ e.window.WSU_ORIGINAL.guideTile(17,8074,57606,value=>tile=value,()=>true);
+ const row=(type,lon,links)=>[[[type,'id'],null,[[null,null,21.273711,lon]]],links];
+ const rows=[row(2,-157.82387,[1,2]),row(2,-157.82381,[0]),row(3,-157.8236,[0]),row(2,-157.8235,[])];
+ e.complete(e.active()[0],Buffer.from(")]}'\n"+JSON.stringify([null,[null,rows]])).toString('base64'));
+ assert.equal(tile.length,1);
+ assert.ok(tile[0][2]>tile[0][0]);
+ assert.equal(tile[0][1],tile[0][3]);
+ console.log('PASS: Waikiki fallback draws one linked road, no duplicate, isolated or sphere markers');
+}
+for (const mode of ['cancel','denied','loaded']) {
+ const e=environment(null,null,null,null,null,true), api=e.window.WSU_ORIGINAL;
+ let active=true, dots=[];
+ api.checkGuideDots(19,32296,230424,()=>active,v=>dots=v);
+ e.complete(e.active()[0],Buffer.from('119 43 ').toString('base64'));
+ if(mode==='cancel')active=false;
+ const response=[[0],[]], p=response[1];
+ p[1]=[10,'exact_id'];
+ p[2]=[null,null,null,[[[[256,512]],[[512,1024]]],[512,512]]];
+ p[5]=[[null,[[null,null,21.273910,-157.823776]]]];
+ e.complete(e.active()[0],Buffer.from(JSON.stringify(response)).toString('base64'));
+ if(active) {
+   assert.deepEqual(e.active().map(j=>j.key),['ugc/exact_id/1/0/0','ugc/exact_id/1/1/0']);
+   e.complete(e.active()[0],mode==='loaded'?'abc':null);
+   assert.equal(dots.length,0);
+   if(mode==='denied')e.complete(e.active()[0],'abc');
+ }
+ if(mode==='loaded'){
+   assert.equal(e.active()[0].key,'ugc/exact_id/1/1/0');
+   e.complete(e.active()[0],'abc');
+   assert.equal(dots.length,1);
+   api.selectGuideDot(dots[0].scene);
+   let result;
+   api.meta('?ll=21.273910,-157.823776',s=>result=s);
+   e.advance(0);
+   assert.equal(result.Location.panoId,'exact_id');
+   api.preview({panoidsv:'exact_id',width:110,height:110},v=>result=v);
+   assert.equal(e.active()[0].key,'ugc/exact_id/110/110/0/0');
+   e.complete(e.active()[0],'a'.repeat(1024));
+   assert.match(result,/^data:image/);
+ }else assert.equal(dots.length,0);
+ assert.equal(e.active().length,0);
+ console.log('PASS: sphere '+mode);
+}
+{
+ const e=environment(null,null,null,null,null,true),api=e.window.WSU_ORIGINAL;
+ const encode=data=>Buffer.from(JSON.stringify(data)).toString('base64');
+ const results=[],lookup=()=>api.meta('?ll=21.273711,-157.82387&radius=10',s=>results.push(s));
+ lookup();lookup();
+ assert.equal(e.active().length,1);
+ e.complete(e.active()[0],null);
+ const row=(id,type,lat)=>[[[type,id],null,[[null,null,lat,-157.82387]]],[1]];
+ const rows=[row('far',2,21.28),row('sphere',10,21.273711),row('road',2,21.27373)];
+ for(const j of e.active()){
+   assert.match(j.key,/^v\/17\//);
+   e.complete(j,encode([null,[null,rows]]));
+ }
+ assert.equal(e.active()[0].key,'id/road');
+ const pano=[[1],[2,'road'],[null,null,null,[[[[6656,13312]]],[512,512]]],
+   null,null,[[null,[[null,null,21.27373,-157.82387]]]]];
+ e.complete(e.active()[0],encode([null,[pano]]));
+ lookup();e.advance(0);
+ assert.equal(results.length,3);
+ assert.ok(results.every(r=>r.Location.panoId==='road'));
+ assert.notEqual(results[0],results[1]);
+ assert.equal(e.active().length,0);
+ console.log('PASS: coverage fallback, isolated sphere exclusion, coalesced previews and entry');
+}
+{
+ const e=environment(null,null,null,null,null,true),api=e.window.WSU_ORIGINAL;
+ const check=()=>api.checkGuideDots(19,32296,230424,()=>true,()=>{});
+ api.guideTile(19,32296,230424,()=>{},()=>true);
+ check();
+ const rings=()=>e.active().find(j=>j.key==='h/19/32296/230424');
+ assert.ok(rings(),'visible guide probes must not wait for the entire map');
+ e.complete(rings(),Buffer.from('119 43 ').toString('base64'));
+ e.complete(e.active().find(j=>j.key.startsWith('sphere/')),null);
+ check();
+ assert.ok(rings(),'transport failure must not cache an empty coverage result');
+ console.log('PASS: photo verification overlaps map traffic and retries failed coverage');
 }

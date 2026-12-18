@@ -10,6 +10,7 @@
 #include <coreinit/thread.h>
 #include "wii-street-u-title.h"
 #include "guide-rings.h"
+#include "google-roots.h"
 #include <curl/curl.h>
 #include <math.h>
 #include <stdatomic.h>
@@ -60,6 +61,10 @@ static const char gradualSharpeningKey[] = "gradual_sharpening";
 static const char tvStreetViewCoverageKey[] = "tv_street_view_coverage";
 static const char tvMapAndSatelliteKey[] = "tv_map_and_satellite";
 
+static atomic_bool googleRoad = true;
+static const char googleRoadKey[] = "google_roads";
+static atomic_bool googleSatellite = true;
+static const char googleSatelliteKey[] = "google_satellite";
 static bool WSULoggingEnabled(void) {
     return atomic_load_explicit(&detailedLogging, memory_order_relaxed);
 }
@@ -137,6 +142,18 @@ static void tvMapAndSatelliteChanged(ConfigItemBoolean *item, bool enabled) {
     saveSetting(tvMapAndSatelliteKey, enabled);
 }
 
+static void googleRoadChanged(ConfigItemBoolean *item, bool enabled) {
+    (void)item;
+    atomic_store(&googleRoad, enabled);
+    saveSetting(googleRoadKey, enabled);
+}
+
+static void googleSatelliteChanged(ConfigItemBoolean *item, bool enabled) {
+    (void)item;
+    atomic_store(&googleSatellite, enabled);
+    saveSetting(googleSatelliteKey, enabled);
+}
+
 static WUPSConfigAPICallbackStatus configOpened(WUPSConfigCategoryHandle root) {
     static ConfigItemMultipleValuesPair initialLevels[] = {
         {0, "0"}, {1, "1"}, {2, "2 (default)"}, {3, "3"}, {4, "4"}, {5, "5"}
@@ -168,6 +185,14 @@ static WUPSConfigAPICallbackStatus configOpened(WUPSConfigCategoryHandle root) {
             root, tvMapAndSatelliteKey, "TV Map and Satellite", true,
             atomic_load_explicit(&tvMapAndSatellite, memory_order_relaxed),
             tvMapAndSatelliteChanged, "On", "Off");
+    if (status == WUPSCONFIG_API_RESULT_SUCCESS)
+        status = WUPSConfigItemBoolean_AddToCategoryEx(
+            root, googleRoadKey, "Road Map (relaunch)", true, atomic_load(&googleRoad),
+            googleRoadChanged, "Google Maps", "OpenStreetMap");
+    if (status == WUPSCONFIG_API_RESULT_SUCCESS)
+        status = WUPSConfigItemBoolean_AddToCategoryEx(
+            root, googleSatelliteKey, "Satellite Imagery (relaunch)", true, atomic_load(&googleSatellite),
+            googleSatelliteChanged, "Google Maps", "EOX + regional");
     if (status == WUPSCONFIG_API_RESULT_SUCCESS)
         status = WUPSConfigItemBoolean_AddToCategoryEx(
             root, loggingKey, "Detailed logging", false, WSULoggingEnabled(), loggingChanged, "On", "Off");
@@ -214,6 +239,8 @@ static void loadDetail(const char *key, atomic_int *setting) {
 }
 
 INITIALIZE_PLUGIN() {
+    loadSetting(googleRoadKey, &googleRoad);
+    loadSetting(googleSatelliteKey, &googleSatellite);
     loadSetting(loggingKey, &detailedLogging);
     loadSetting(autoEnterKey, &autoEnterStreetView);
     loadSetting(historicalEventsKey, &historicalEvents);
@@ -235,6 +262,7 @@ struct Download {
     size_t capacity;
     long httpStatus;
     long newConnections;
+    CURLcode transferStatus;
 };
 
 static size_t receiveBody(char *bytes, size_t size, size_t count, void *context) {
@@ -284,7 +312,11 @@ static bool fetch(CURL *curl, const char *url, const char *post, struct Download
     curl_easy_setopt(curl, CURLOPT_USERAGENT, agent);
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, receiveBody);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, body);
+    char reason[CURL_ERROR_SIZE] = {0};
+    curl_easy_setopt(curl, CURLOPT_ERRORBUFFER, reason);
     CURLcode status = curl_easy_perform(curl);
+    body->transferStatus = status;
+    curl_easy_setopt(curl, CURLOPT_ERRORBUFFER, NULL);
     body->httpStatus = 0;
     curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &body->httpStatus);
     if (WSULoggingEnabled()) {
@@ -297,7 +329,10 @@ static bool fetch(CURL *curl, const char *url, const char *post, struct Download
     curl_slist_free_all(headers);
     if (status == CURLE_ABORTED_BY_CALLBACK) return false;
     if (status != CURLE_OK || body->httpStatus != 200) {
-        OSReport("[WSU Direct] Provider request failed: curl=%d HTTP=%ld\n", (int) status, body->httpStatus);
+        long verify = -1;
+        curl_easy_getinfo(curl, CURLINFO_SSL_VERIFYRESULT, &verify);
+        OSReport("[WSU Direct] Provider failure host=%.*s curl=%d HTTP=%ld verify=%ld reason=%.120s\n",
+                 (int)strcspn(url+8,"/"), url+8, (int)status, body->httpStatus, verify, reason);
         return false;
     }
     return body->length != 0;
@@ -343,17 +378,58 @@ static bool fetchMetadata(CURL *curl, const char *args, struct Download *body) {
             return false;
     }
     if (sphere && radius > 8) return false;
+    // Only the panorama worker calls fetchMetadata. Back off failed TLS
+    // handshakes instead of holding up every cursor movement and sphere probe.
+    static OSTime retryAt, alternateUntil;
+    if (OSGetTime() < retryAt) return false;
     unsigned type = sphere ? 10 : 2;
     char post[300];
     snprintf(post, sizeof(post),
              "[[\"apiv3\",null,null,null,\"US\"],[[null,null,%.6f,%.6f],%u],"
              "[null,[\"en\",\"en\"],null,null,null,null,null,null,[%u],null,[[[%u,true,2]]]],"
              "[[1,2,3,4,6,8,12],null,null,null,[],[]]]", latitude, longitude, radius, type, type);
-    return fetch(curl, "https://maps.googleapis.com/$rpc/google.internal.maps.mapsjs.v1."
-                 "MapsJsInternalService/SingleImageSearch", post, body);
+    const char *endpoint = "https://maps.googleapis.com/$rpc/google.internal.maps.mapsjs.v1."
+                           "MapsJsInternalService/SingleImageSearch";
+    bool alternate = OSGetTime() < alternateUntil;
+    bool ok = false;
+    for (int attempt=0; attempt<2; ++attempt) {
+        // Use the working Google map tile edge as an alternate connection
+        // target only. The URL, Host, SNI and certificate identity stay maps.googleapis.com.
+        struct curl_slist *edge = NULL;
+        if (alternate) {
+            edge = curl_slist_append(NULL, "maps.googleapis.com:443:mts.googleapis.com:443");
+            if (!edge || curl_easy_setopt(curl, CURLOPT_CONNECT_TO, edge) != CURLE_OK) {
+                curl_slist_free_all(edge);
+                break;
+            }
+        }
+        body->length = 0;
+        ok = fetch(curl, endpoint, post, body);
+        if (edge) {
+            curl_easy_setopt(curl, CURLOPT_CONNECT_TO, NULL);
+            curl_slist_free_all(edge);
+        }
+        if (WSULoggingEnabled()) {
+            char *ip = NULL;
+            curl_easy_getinfo(curl, CURLINFO_PRIMARY_IP, &ip);
+            OSReport("[WSU Trace] coordinates alternate=%d ip=%s curl=%d http=%ld sphere=%d\n",
+                     alternate, ip ? ip : "-", (int)body->transferStatus, body->httpStatus, sphere);
+        }
+        if (ok) {
+            alternateUntil = alternate ? OSGetTime()+OSMillisecondsToTicks(600000) : 0;
+            break;
+        }
+        if (body->transferStatus != CURLE_PEER_FAILED_VERIFICATION) break;
+        alternate = !alternate;
+    }
+    if (!ok && body->httpStatus == 0 && !atomic_load(&stopping))
+        retryAt = OSGetTime() + OSMillisecondsToTicks(5000);
+    return ok;
 }
 
 static bool fetchTile(CURL *curl, const char *args, struct Download *body) {
+    bool contributed = !strncmp(args, "ugc/", 4);
+    if (contributed) args += 4;
     char id[97];
     unsigned level, x, y;
     int end = 0;
@@ -361,7 +437,10 @@ static bool fetchTile(CURL *curl, const char *args, struct Download *body) {
         args[end] || !validId(id) || level > 5 || x > 31 || y > 15)
         return false;
     char url[280];
-    snprintf(url, sizeof(url), "https://streetviewpixels-pa.googleapis.com/v1/tile?"
+    if (contributed)
+        snprintf(url, sizeof(url), "https://lh3.ggpht.com/jsapi2/a/b/c/x%u-y%u-z%u-t/%s", x, y, level, id);
+    else
+        snprintf(url, sizeof(url), "https://streetviewpixels-pa.googleapis.com/v1/tile?"
              "cb_client=maps_sv.tactile&panoid=%s&zoom=%u&x=%u&y=%u", id, level, x, y);
     return fetch(curl, url, NULL, body) && body->length >= 3 && memcmp(body->data, "\xff\xd8\xff", 3) == 0;
 }
@@ -369,18 +448,23 @@ static bool fetchTile(CURL *curl, const char *args, struct Download *body) {
 static bool fetchThumbnail(CURL *curl, const char *args, struct Download *body) {
     char id[97];
     unsigned width, height;
+    bool sphere = !strncmp(args, "ugc/", 4);
+    if (sphere) args += 4;
     int yaw, pitch, end = 0;
     if (sscanf(args, "%96[^/]/%u/%u/%d/%d%n", id, &width, &height, &yaw, &pitch, &end) != 5 ||
         args[end] || !validId(id) || width < 16 || width > 340 || height < 16 || height > 251 ||
         yaw < -360 || yaw > 360 || pitch < -90 || pitch > 90)
         return false;
     char url[340];
-    snprintf(url, sizeof(url), "https://streetviewpixels-pa.googleapis.com/v1/thumbnail?"
+    if (sphere)
+        snprintf(url, sizeof(url), "https://lh3.ggpht.com/jsapi2/a/b/c/w%u-h%u/%s", width, height, id);
+    else snprintf(url, sizeof(url), "https://streetviewpixels-pa.googleapis.com/v1/thumbnail?"
              "cb_client=maps_sv.tactile&w=%u&h=%u&pitch=%d&panoid=%s&yaw=%d", width, height, pitch, id, yaw);
     return fetch(curl, url, NULL, body) && body->length >= 3 && memcmp(body->data, "\xff\xd8\xff", 3) == 0;
 }
 
 static void reportTile(const char *args, const struct Download *body, OSTime elapsed, bool ok) {
+    if (!strncmp(args, "ugc/", 4)) args += 4;
     const char *position = strchr(args, '/');
     if (!position || strspn(position, "/0123456789") != strlen(position))
         position = "/unknown";
@@ -473,17 +557,20 @@ static bool fetchMap(CURL *curl, const char *args, struct Download *body) {
     unsigned z, x, y;
     int end = 0;
     if (sscanf(args, "%c/%u/%u/%u%n", &provider, &z, &x, &y, &end) != 4 ||
-        args[end] || z > (provider == 'g' ? 20u : 19u) || x >= (1u << z) || y >= (1u << z))
+        args[end] || z > ((provider == 'r' || provider == 's') ? 21u : (provider == 'g' || provider == 'h') ? 20u : 19u) || x >= (1u << z) || y >= (1u << z))
         return false;
-    if (provider == 'g') {
+    if (provider == 'g' || provider == 'h') {
+        if (provider == 'h' && z < 17) return false;
         // Map requests run on the service lane, so only one can update this timer.
         static OSTime rasterRetry;
-        // Google coverage PNGs include both connected roads and photo spheres.
+        // Match the type-2 Street View graph used by readCoverage. Adding
+        // types 3 or 10 also paints unverified single-photo targets.
         snprintf(url, sizeof(url),
                  "https://mts.googleapis.com/vt?pb=!1m4!1m3!1i%u!2i%u!3i%u"
-                 "!2m8!1e2!2ssvv!4m2!1scc!2s*211m3*211e2*212b1*213e2*211m3*211e3*212b1*213e2"
-                 "*211m3*211e10*212b1*213e2*212b1*214b1!4m2!1ssvl!2s*211b1*212b1"
-                 "!3m11!2sen!3sUS!12m4!1e68!2m2!1sset!2sRoadmap!12m3!1e37!2m1!1ssmartmaps!5m1!5f1", z, x, y);
+                 "!2m8!1e2!2ssvv!4m2!1scc!2s*211m3*211e2*212b1*213e2%s"
+                 "*212b1*214b1!4m2!1ssvl!2s*211b0*212b0"
+                 "!3m11!2sen!3sUS!12m4!1e68!2m2!1sset!2sRoadmap!12m3!1e37!2m1!1ssmartmaps!5m1!5f1", z, x, y,
+                 provider == 'h' ? "*211m3*211e10*212b1*213e2" : "");
         if (OSGetTime() >= rasterRetry) {
             if (fetch(curl, url, NULL, body) && body->length >= 8 &&
                 !memcmp(body->data, "\x89PNG\r\n\x1a\n", 8))
@@ -491,12 +578,27 @@ static bool fetchMap(CURL *curl, const char *args, struct Download *body) {
             if (body->httpStatus == 403 || body->httpStatus == 429)
                 rasterRetry = OSGetTime() + OSMillisecondsToTicks(60000);
         }
-        if (z != 17) return false;
+        return false;
+    }
+    if (provider == 'v' && z == 17) {
         body->length = 0;
         snprintf(url, sizeof(url), "https://www.google.com/maps/photometa/ac/v1?"
                  "pb=!1m1!1smaps_sv.tactile!6m3!1i%u!2i%u!3i17!8b1", x, y);
         return fetch(curl, url, NULL, body) && body->length >= 5 &&
                !memcmp(body->data, ")]}'", 4);
+    }
+    if (provider == 'r' || provider == 's') {
+        // The map service lane serializes these requests. Respect throttling.
+        static OSTime retry[2];
+        unsigned layer = provider == 's';
+        if (OSGetTime() < retry[layer]) return false;
+        snprintf(url, sizeof(url), "https://mt1.google.com/vt/lyrs=%c&x=%u&y=%u&z=%u",
+                 layer ? 's' : 'm', x, y, z);
+        bool ok = fetch(curl, url, NULL, body);
+        if (!ok && (body->httpStatus == 429 || body->httpStatus == 403))
+            retry[layer] = OSGetTime() + OSMillisecondsToTicks(60000);
+        return ok && body->length >= 8 && (!memcmp(body->data, "\xff\xd8\xff", 3) ||
+                                          !memcmp(body->data, "\x89PNG\r\n\x1a\n", 8));
     }
     if (provider == 'o')
         snprintf(url, sizeof(url), "https://tile.openstreetmap.org/%u/%u/%u.png", z, x, y);
@@ -542,6 +644,8 @@ struct Job {
     atomic_bool canceled;
 };
 static unsigned jobPriority(const struct Job *job) {
+    if ((!strcmp(job->route, "map") && job->args[0]=='h') ||
+        (!strcmp(job->route, "meta") && !strncmp(job->args,"sphere/",7))) return 5;
     if (!strcmp(job->route, "step")) return 0;
     if (!strcmp(job->route, "detail")) return 1;
     if (!strcmp(job->route, "meta")) return 1;
@@ -568,10 +672,10 @@ static OSSemaphore jobReady[SERVICE_LANES];
 static CRLayerHandle layer;
 static bool deviceAdded;
 
-static char *makeScript(const char *callback, const struct Download *body, const char *rings) {
+static char *makeScript(const char *callback, const struct Download *body) {
     static const char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     size_t encodedLength = 4 * ((body->length + 2) / 3);
-    char *script = malloc(strlen(callback) + encodedLength + (rings ? strlen(rings) + 3 : 0) + 6);
+    char *script = malloc(strlen(callback) + encodedLength + 6);
     if (!script)
         return NULL;
     char *out = script + sprintf(script, "%s(\"", callback);
@@ -585,7 +689,6 @@ static char *makeScript(const char *callback, const struct Download *body, const
         *out++ = remaining > 1 ? alphabet[((b & 15) << 2) | (c >> 6)] : '=';
         *out++ = remaining > 2 ? alphabet[c & 63] : '=';
     }
-    if (rings) out += sprintf(out, "\",\"%s", rings);
     memcpy(out, "\");", 4);
     return script;
 }
@@ -639,7 +742,7 @@ static int getScript(const char *path, char **data, size_t *size) {
     if ((!strcmp(name, "settings.pipelined-detail.txt") && threadStarted[DETAIL_HELPER]) ||
         (!strcmp(name, "settings.four-detail.txt") && threadStarted[DETAIL_HELPER]) ||
         (!strcmp(name, "settings.parallel-detail.txt") && threadStarted[WALK_HELPER]) ||
-        !strcmp(name, "settings.coverage.txt") || !strcmp(name, "settings.step-priority.txt")) {
+        !strcmp(name, "settings.link-graph.txt") || !strcmp(name, "settings.verified-dots.txt") || !strcmp(name, "settings.coverage.txt") || !strcmp(name, "settings.step-priority.txt")) {
         *size = 2;
         if (data) {
             *data = strdup("on");
@@ -648,7 +751,11 @@ static int getScript(const char *path, char **data, size_t *size) {
         return 0;
     }
     atomic_bool *setting = NULL;
-    if (!strcmp(name, "settings.auto-enter.txt"))
+    if (!strcmp(name, "settings.google-road.txt"))
+        setting = &googleRoad;
+    else if (!strcmp(name, "settings.google-satellite.txt"))
+        setting = &googleSatellite;
+    else if (!strcmp(name, "settings.auto-enter.txt"))
         setting = &autoEnterStreetView;
     else if (!strcmp(name, "settings.historical-events.txt"))
         setting = &historicalEvents;
@@ -892,6 +999,14 @@ static int runService(int argc, const char **argv) {
     unsigned lane = argc >= DETAIL_LANE ? DETAIL_LANE : argc == WALK_HELPER ? WALK_LANE : (unsigned) argc;
     CURL *primary = curlReady ? curl_easy_init() : NULL;
     // Keep the step connection idle during refinement, with independent handles.
+    // Isolate Google coordinate searches from the other hosts and keep
+    // hostname, chain and validity checks enabled with a dedicated CA set.
+    CURL *coords = primary && lane == PANORAMA_LANE ? curl_easy_init() : NULL;
+    if (coords) {
+        struct curl_blob roots = {(void *)googleRoots, sizeof(googleRoots)-1, CURL_BLOB_COPY};
+        CURLcode result = curl_easy_setopt(coords, CURLOPT_CAINFO_BLOB, &roots);
+        OSReport("[WSU Direct] coordinate trust store result=%d\n", (int)result);
+    }
     CURL *detail = primary && lane == WALK_LANE ? curl_easy_init() : NULL;
     while (!atomic_load(&stopping)) {
         OSWaitSemaphore(&jobReady[lane]);
@@ -908,6 +1023,7 @@ static int runService(int argc, const char **argv) {
         if (!job) continue;
         job->dedicatedDetail = (lane == DETAIL_LANE || detail) && !strcmp(job->route, "detail");
         CURL *curl = job->dedicatedDetail && detail ? detail : primary;
+        if (coords && !strcmp(job->route,"meta") && strncmp(job->args,"id/",3)) curl = coords;
         struct Download body = {0};
         if (curl) {
             curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, checkJobCanceled);
@@ -924,11 +1040,14 @@ static int runService(int argc, const char **argv) {
                                 !strcmp(job->route, "elev") ? fetchLocalData(curl, job->args, &body, true) :
                                 fetchMap(curl, job->args, &body));
         OSTime fetched = OSGetTime();
-        char *rings = ok && !strcmp(job->route, "map") && job->args[0] == 'g' &&
-                      body.length >= 8 && !memcmp(body.data, "\x89PNG\r\n\x1a\n", 8)
-                      ? guideRings(body.data, body.length) : NULL;
-        char *response = ok && !atomic_load(&job->canceled) ? makeScript(job->callback, &body, rings) : NULL;
-        free(rings);
+        // Candidate pixels are never shown. Send only compact numeric centers.
+        if (ok && !strcmp(job->route, "map") && job->args[0] == 'h') {
+            char *centers = guideRings(body.data, body.length);
+            free(body.data);
+            body.data = (unsigned char *)centers;
+            body.length = centers ? strlen(centers) : 0;
+        }
+        char *response = ok && !atomic_load(&job->canceled) ? makeScript(job->callback, &body) : NULL;
         OSTime prepared = OSGetTime();
         if (WSULoggingEnabled()) {
             OSReport("[WSU Trace] request route=%s priority=%u queue=%ums fetch=%ums encode=%ums ok=%d new_connections=%ld worker=%d\n",
@@ -972,6 +1091,7 @@ static int runService(int argc, const char **argv) {
         if (canceled && WSULoggingEnabled())
             OSReport("[WSU Trace] canceled active panorama tile\n");
     }
+    if (coords) curl_easy_cleanup(coords);
     if (detail) curl_easy_cleanup(detail);
     if (primary) curl_easy_cleanup(primary);
     return 0;

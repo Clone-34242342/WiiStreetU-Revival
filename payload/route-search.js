@@ -4,7 +4,7 @@
 
     var form = null;
     var lastRoute = null;
-    var resumeRoute = false;
+    var resumeRoute = false, recommendedTrip = null;
     var historyKey = "wsu_route_history_v1";
     var historyLimit = 20;
 
@@ -53,7 +53,7 @@
         list.textContent = "";
         var recommended = window.WSU_ORIGINAL && window.WSU_ORIGINAL.originalMenus === false
             ? window.WSU_RECOMMENDED_ROUTES || [] : [];
-        var entries = recommended.concat(historyEntries(state));
+        var entries = window.WSU_ROUTE_SEARCH.hasTabs ? historyEntries(state) : recommended.concat(historyEntries(state));
         var mode = state.element.querySelector(".wsu-route-mode");
         panel.querySelector(".wsu-route-history-empty").style.display = entries.length ? "none" : "block";
         entries.forEach(function (entry) {
@@ -419,6 +419,7 @@
                 window.WSU_ORIGINAL.directions(mode, points, function (route) {
                     if (form !== state) return;
                     if (!route) { fail("no-route"); return; }
+                    message(state, "");
                     state.points = points;
                     picker(state, null, route);
                 });
@@ -489,7 +490,20 @@
             message(state, "");
             element.style.display = "block";
             menu._dispatchSoundEvent2("route-settings", true);
-            if (resumeRoute && lastRoute) {
+            if (recommendedTrip) {
+                var trip = recommendedTrip;
+                recommendedTrip = null;
+                trip.stops.forEach(function (stop, index) {
+                    if (!stop) return;
+                    var field = state.fields[index];
+                    field.routePlace = stop;
+                    field.parentNode.style.display = "block";
+                    field.setAttribute("data-value", stop.query);
+                    field.textContent = stop.name;
+                });
+                element.querySelector("#search-route-travel-" + trip.mode).onclick();
+                submit(state);
+            } else if (resumeRoute && lastRoute) {
                 resumeRoute = false;
                 state.points = lastRoute.points;
                 lastRoute.fields.forEach(function (saved, index) {
@@ -528,7 +542,8 @@
                 pan(form,left.movementX*10,left.movementY*10);
         },
         resume: function () { resumeRoute = true; },
-        reopen: function (menu) { if (resumeRoute) menu.onClickRoute(); },
+        recommend: function (trip) { recommendedTrip = trip; resumeRoute = false; },
+        reopen: function (menu) { if (recommendedTrip || resumeRoute) menu.onClickRoute(); },
         hide: function () { close(true); }
     };
 }(window));

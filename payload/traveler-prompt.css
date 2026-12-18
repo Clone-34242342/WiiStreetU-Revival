@@ -21,39 +21,37 @@
     -webkit-border-image: url("img/sv/play/drc_bg_svnazo_1.png") 2;
 }
 
-.wsu-traveler-capturing {
-    -webkit-animation: wsu-traveler-capture 600ms ease-out forwards;
+.wsu-traveler-line {
+    position:absolute;
+    left:-10px;
+    top:-15px;
+    width:20px;
+    height:30px;
+    background:url("img/sv/play/drc_img_svnazo_1b.png") no-repeat;
 }
-
-@-webkit-keyframes wsu-traveler-capture {
-    from { -webkit-transform: scale(1); opacity: 1; }
-    to { -webkit-transform: scale(0.45); opacity: 0; }
-}
-
 .wsu-traveler-confirmation {
-    position: absolute;
-    bottom: 74px;
-    left: 25%;
-    width: 50%;
-    padding: 10px 0;
-    text-align: center;
-    background: #172a37;
-    color: white;
-    border-radius: 5px;
-    z-index: 5;
-    pointer-events: none;
+    position:absolute;
+    top:140px;
+    left:125px;
+    width:604px;
+    height:269px;
+    z-index:1001;
+    background:url("img/common/200-01_map_bg_common_popup01.png") no-repeat;
 }
-
-.wsu-traveler-confirmation img {
-    width: 48px;
-    height: 48px;
-    vertical-align: middle;
-    margin-right: 12px;
-}
-
-.wsu-traveler-capture-label {
-    margin-top: 4px;
-    font-size: 0.88em;
+.wsu-traveler-confirmation.tv-stamp { top:240px; left:338px; }
+.wsu-traveler-confirmation span {
+    position:absolute;
+    top:12px;
+    left:32px;
+    width:540px;
+    height:200px;
+    display:-webkit-box;
+    -webkit-box-pack:center;
+    -webkit-box-align:center;
+    white-space:pre-line;
+    color:#555;
+    font-size:25px;
+    text-align:center;
 }
 
 #play-menu-header .wsu-records-timing {
@@ -73,4 +71,38 @@
 #play-menu-header .wsu-records-timing[aria-pressed="true"] {
     background: #267d68;
     color: #fff;
+}
+
+/* The recovered sv-gp template anchors these to the 230px catch target. */
+.wsu-found-number {
+    position:absolute;
+    box-sizing:border-box;
+    width:56px;
+    height:56px;
+    padding-top:15px;
+    background:url("img/sv/play/drc_bg_svnazo_3.png") no-repeat;
+    color:white;
+    font-size:20px;
+    text-align:center;
+}
+.wsu-found-message {
+    position:absolute;
+    width:230px;
+    text-align:center;
+    color:#222;
+}
+.wsu-found-message span {
+    display:inline-block;
+    padding:5px 15px;
+    line-height:18px;
+    -webkit-border-image:url("img/sv/play/drc_bg_svnazo_2a.png") 3;
+}
+.wsu-found-message:after {
+    content:"";
+    position:absolute;
+    left:109px;
+    top:30px;
+    width:12px;
+    height:11px;
+    background:url("img/sv/play/drc_bg_svnazo_2b.png");
 }

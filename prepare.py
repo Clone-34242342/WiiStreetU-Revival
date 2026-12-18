@@ -130,11 +130,12 @@ def recovered_records_catalog(data):
         fallback = RECORDS_FALLBACKS.get((entry["id"], entry["panoid"]))
         if fallback is not None:
             entry["fallback"] = dict(fallback)
-    label_ids = ("300", "400", "700", "710", "712", "713")
+    label_ids = ("742", "300", "400", "700", "710", "712", "713")
     return {
         "records": records,
         "fragments": fragments,
         "date_format": label("hexagon_message", "714", ""),
+        "742": label("hexagon_message", "742", ""),
         "touch_label": label("hexagon_message", "741", "Touch!"),
         "capture_label": label("hexagon_message", "740", ""),
         "labels": {
@@ -327,6 +328,220 @@ def install_recovered_menu_css(app, source):
 
 
     restore_title_controls(app, css)
+    if (app / "resource/data.json").exists():
+        restore_pause_menu(app, css)
+
+
+def install_street_controls(app, regional_app, css):
+    shutil.copyfile(ROOT / "payload/street-controls.js", app / "street-controls.js")
+    insert_once(app / "index.html", b"</head>", b'<script src="street-controls.js"></script></head>')
+    for name in ("Map", "Sv"):
+        vm = app / ("js/gm/views/" + name + "ViewModel.js")
+        hook = b'this.isTrainingMode=ko.observable(false);'
+        insert_once(vm, hook, hook + b'window.WSU_STREET_CONTROLS.bind(this,ko);')
+    # The later SvViewModel sends separate TV and GamePad sound events.
+    hook = b'_self._dispatchSoundEvent2(_self.isDisplaySv()==false?"mirror-to-sv-tv":"mirror-to-map-tv");'
+    insert_once(vm, hook, hook + b'if(_self.usesLaterStreetControls())_self._dispatchSoundEvent2(_self.isDisplaySv()==false?"mirror-to-sv":"mirror-to-map");')
+    hook = b'Debug.log("SvViewModel.onClickCameraButton");'
+    insert_once(vm, hook, hook + b'if(_self.usesLaterStreetControls()&&CacheData.getInstance().loadJSON(Config.SaveData.Key.SV_PLACE,null)==null)return;')
+    hook = b'var index=model.getArrowIndexByScreenPoint(x,y);'
+    insert_once(vm, hook, hook + b'if(index===-1)index=window.WSU_STREET_CONTROLS.hit(_self,x,y);')
+    hook = b'var listLength=_self._cachedPanoList.length;\nif(_self._model.gotoFrontPanorama()){'
+    insert_once(vm, hook, b'if(!_self.recoveredWalk.step(_self)){' + hook + b'_self.recoveredWalk.moved(_self);')
+    hook = b'else{traceBoardGate("wait-renderer",arrow.panoId);}'
+    insert_once(vm, hook, hook + b'}')
+    hook = b'_self.isTrainingMode(_self._isTrainingMode);'
+    vm.write_bytes(vm.read_bytes().replace(hook, hook + b'if(!_self._isTrainingMode)_self.recoveredWalk.reset();'))
+    gp = app / "views/map-gp.html"
+    hook = b'<div id="sv-map-button"'
+    insert_once(gp, hook, b'''<div id="sv-map-random-walk" class="anim-button"
+        data-bind="visible: usesLaterStreetControls(), click: toggleWalk, css: {selected: recoveredWalk.enabled}"></div>
+        ''' + hook)
+    with (app / "views/sv-tv.html").open("a") as out:
+        out.write('<div id="sv-map-random-walk-counter" data-bind="visible: usesLaterStreetControls() &amp;&amp; isTrainingMode() &amp;&amp; recoveredWalk.enabled(), text: recoveredWalk.remaining"></div>')
+    for side, sheet in (("gp", "recovered-menu.css"), ("tv", "recovered-records-tv.css")):
+        with (app / sheet).open("a") as out:
+            for sel, body in re.findall(r"body\." + side + r" (#sv-map-random-walk[^{}]*)\{([^{}]*)\}", css):
+                if side == "gp" and "counter" in sel:
+                    continue
+                body = re.sub(r"file:///vol/content/app/[^/]+/", "", body)
+                for asset in re.findall(r"url\((img/[^)]+)\)", body):
+                    shutil.copyfile(regional_app / asset, app / asset)
+                out.write("\nbody " + sel + "{" + body + "}\n")
+
+
+def restore_entry_prompt(app, regional_app, css):
+    vm = app / "js/gm/views/CalibrationDrcViewModel.js"
+    hook = b'function chooseTitle(index){'
+    insert_once(vm, hook, b"""
+this.pointAtTv=ko.observable(false);
+this.confirmPointing=function(){
+    if(!leaving && _self.pointAtTv()) _self.startGamePad();
+};
+this.cancelPointing=function(){
+    if(leaving || !_self.pointAtTv())return;
+    _self.pointAtTv(false);
+    _self._dispatchSoundEvent2("cancel");
+    activeTitle=true;
+    restartIdle();
+};
+""" + hook)
+    hook = b'[_self.startBalanceBoard,_self.startGamePad,_self.startSlideshow][index]();'
+    insert_once(vm, hook, b'if(index===1){_self.pointAtTv(true);return;}' + hook)
+    hook = b'if(button===ControllerButton.GAMEPAD_LEFT)return moveTitle(-1);'
+    insert_once(vm, hook, b"""if(_self.pointAtTv()){
+        if(button===ControllerButton.GAMEPAD_A)_self.confirmPointing();
+        if(button===ControllerButton.GAMEPAD_B)_self.cancelPointing();
+        return;
+    }
+    """ + hook)
+    insert_once(vm, b'showTitle(display);', b'if(display==="gp")_self.pointAtTv(false);showTitle(display);')
+    for side, sheet in (("gp", "recovered-menu.css"), ("tv", "recovered-records-tv.css")):
+        view = app / "views" / ("calibration-drc-" + side + "-later.html")
+        original = (regional_app / "views" / view.name.replace("-later", "")).read_text()
+        original = original.replace('id="calibration"', 'id="point-at-tv"')
+        original = re.sub(r'visibleEx: \{visible: contents.calibrationDrc(?:Gp|Tv)\}', 'visible: pointAtTv', original)
+        original = original.replace("clickEx: {click: onClickGoTo, button: 'A'}", "click: confirmPointing")
+        original = original.replace("clickEx: {click: onClickReturn, button: 'B'}", "visible: pointAtTv, click: cancelPointing")
+        view.write_text('<div data-bind="visible: !pointAtTv()">' + view.read_text() + '</div>' + original)
+        with (app / sheet).open("a") as out:
+            for selector, body in re.findall(r"body\." + side + r" (#calibration(?!-)[^{}]*|\.close-setting)\s*\{([^{}]*)\}", css):
+                if selector.strip() == ".close-setting":
+                    selector = "#point-at-tv + .close-setting"
+                body = re.sub(r"file:///vol/content/app/[^/]+/", "", body).replace("display: none;", "")
+                out.write("\nbody " + selector.replace("#calibration", "#point-at-tv") + "{" + body + "}\n")
+
+
+def restore_recommended_routes(app, regional_app, css):
+    catalog = json.loads((app / "resource/data.json").read_text())
+    messages = app / "js/gm/resource/messages.json"
+    table = json.loads(messages.read_text())
+    table["hexagon_message"]["167"] = catalog["hexagon_message"]["167"]
+    messages.write_text(json.dumps(table, ensure_ascii=False))
+    routes = app / "recovered-routes.js"
+    with (app / "route-search.js").open("a") as script:
+        script.write("\nwindow.WSU_ROUTE_SEARCH.hasTabs=true;\n")
+    line, other = routes.read_text().split("\n", 1)
+    entries = json.loads(line.split(" = ", 1)[1].rstrip(";"))
+    for entry, data in zip(entries, catalog["recommend_route"], strict=True):
+        entry.update(source=data, labels=catalog["hexagon_route"][data["id"]])
+    routes.write_text("window.WSU_RECOMMENDED_ROUTES = " + json.dumps(entries) + ";\n" + other)
+    for display in ("gp", "tv"):
+        name = "recommend-" + display + ".html"
+        text = (regional_app / "views" / name).read_text()
+        for key, value in (("data[0].data", "spot"), ("data[1].data", "routes"),
+                           ("data[0].marker", "marker"), ("data[1].marker", "routeMarkers"),
+                           ("tops[0]()", "top2()"), ("tops[1]()", "routeTop()")):
+            text = text.replace(key, value)
+        text = text.replace("mousedown: onClickChangeMode", "mousedown: onClickChangeMode, click: onClickChangeMode")
+        text = text.replace('class="dn"', 'class="dn" style="display:none"')
+        text = re.sub(r'class="([^"]+ dn)"', r'class="\1" style="display:none"', text)
+        install_later_view(app, name, text)
+    vm = app / "js/gm/views/RecommendViewModel.js"
+    hook = b'this._loadVisiblePreviews=function(){'
+    insert_once(vm, hook, (ROOT / "payload/recommend-modes.js").read_bytes() + hook + b'if(_self.mode())return;')
+    hook = b'this._onScroll=function(top){'
+    insert_once(vm, hook, hook + b'if(_self.mode()){scrollRoutes(top);return;}')
+    hook = b'_self._previewVisible=true;'
+    insert_once(vm, hook, hook + b'if(_self.mode())scrollRoutes(_self.top());')
+    clean = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    with (app / "recovered-menu.css").open("a") as gp, (app / "recovered-records-tv.css").open("a") as tv:
+        for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", clean):
+            for selector in selectors.split(","):
+                selector = selector.strip()
+                if selector.startswith("body.gp ") and re.match(r"(?:#recommend|\.recommend-|\.spot-mode-|\.spot-title$|\.spot-header$|#bookmark-content-header$)", selector[8:]):
+                    out = gp
+                elif selector.startswith("body.tv .route-marker"):
+                    out = tv
+                else:
+                    continue
+                rule = selector[8:]
+                if not rule.startswith("#recommend-view"):
+                    rule = "#recommend-view " + rule
+                out.write("\nbody.wsu-recovered-menus " + rule + " {" +
+                          body.replace("file:///vol/content/app/HexagonRe_for_1.0j/", "") + "}\n")
+        gp.write("""
+body.wsu-recovered-menus #recommend-view .recommend-spot-name {color:#333;clear:both}
+body.wsu-recovered-menus #recommend-view #bookmark-content-header {z-index:3;height:0}
+body.wsu-recovered-menus #recommend-view .abs-tl {position:absolute;left:0;top:0}
+body.wsu-recovered-menus #recommend-view .spot-mode-change-container {left:528px}
+body.wsu-recovered-menus #recommend-view #recommend-spot-list {margin:195px 0 0 0;width:760px}
+body.wsu-recovered-menus #recommend-view #recommend-route-list {width:760px}
+body.wsu-recovered-menus #recommend-view .recommend-route-item {height:250px}
+body.wsu-recovered-menus #recommend-view #y-close-button {position:absolute;top:0;right:0;z-index:2}
+""")
+
+
+def restore_pause_menu(app, css):
+    # The v96 stylesheet uses the same IDs with different dimensions. Replace
+    # only the later layout, keeping the stock menu and Route View separate.
+    start = css.index("body.gp #pause-menu-view")
+    end = css.index("body.gp #y-close-button-left", start)
+    block = re.sub(r"/\*.*?\*/", "", css[start:end], flags=re.S)
+    block = block.replace("file:///vol/content/app/HexagonRe_for_1.0j/", "")
+    scope = "#pause-menu-view .wsu-late-pause"
+    block = block.replace("body.gp #pause-menu-view", scope).replace("body.gp ", scope + " ")
+    block += """
+#pause-menu-view .wsu-late-pause {width:854px;height:480px}
+.wsu-late-pause .abs-tl {position:absolute;top:0;left:0}
+.wsu-late-pause .abs-tr {position:absolute;top:0;right:0}
+#pause-menu-view .wsu-late-pause #y-static-map {padding:0;right:auto;background:none}
+#pause-menu-view .wsu-late-pause .y-icon>span {margin:0}
+#pause-menu-view .wsu-late-pause .y-button-list {position:static;float:none}
+#pause-menu-view .wsu-late-pause .y-button-item {position:static;line-height:22px}
+#pause-menu-view .wsu-late-pause #y-help-title-button {margin-bottom:0}
+#pause-menu-view .wsu-late-pause #y-lower-area {z-index:2}
+#pause-menu-view .wsu-late-pause {position:absolute;top:0;left:0;z-index:0}
+#pause-menu-view .wsu-late-pause .y-icon {background-repeat:no-repeat}
+#pause-menu-view .wsu-late-pause .y-button {margin-bottom:0}
+"""
+    path = app / "route.css"
+    style = path.read_text()
+    first = style.index(".wsu-late-pause {")
+    last = style.index(".wsu-route-picker .map-search-route-preview-image", first)
+    path.write_text(style[:first] + block + style[last:])
+    page = app / "views/pause-menu-gp-later.html"
+    html = page.read_text().replace('class="abs-tl" id="y-help-title-button"', 'id="y-help-title-button"')
+    # Preserve the original in-flow help row (the retail template says "clas").
+    html = html.replace('hexagon_message.36"', 'hexagon_message.108"', 1)
+    messages = app / "js/gm/resource/messages.json"
+    table = json.loads(messages.read_text())
+    source = json.loads((app / "resource/data.json").read_text())["hexagon_message"]
+    for key, label in (("102", "Route View"), ("700", "Records"), ("108", "")):
+        table["hexagon_message"][key] = source[key]
+        if label:
+            html = html.replace(f"<span>{label}</span>",
+                f'<span class="message" data-msg-id="hexagon_message.{key}">{label}</span>', 1)
+    messages.write_text(json.dumps(table, ensure_ascii=False))
+    page.write_text(html)
+    menu = app / "js/gm/views/PauseMenuViewModel.js"
+    code = menu.read_text().replace("380,400,", "380,(_self.originalMenus?400:370),")
+    first = code.index("_self.country(place.country);")
+    last = code.index("}var data=SvUtil.getMapStatus()", first)
+    code = code[:first] + "if(_self.originalMenus){" + code[first:last] + """}else{
+        var label=pauseLocation(place);
+        _self.country(label[0]);
+        _self.placeName(label[0] && label[1]?" "+label[1]:label[1]);
+    }""" + code[last:]
+    code = code.replace('if(display==="gp")WSU_ROUTE_SEARCH.hide();',
+        'if(display==="gp"){++_self._mapRequest;WSU_ROUTE_SEARCH.hide();}')
+    code = code.replace('this._onChangeMap=function(e){',
+        (ROOT / 'payload/pause-options.js').read_text() + 'this._onChangeMap=function(e){')
+    code = code.replace('e.type="map_status_changed";_self.dispatchEvent(e)',
+        'if(_self.originalMenus){e.type="map_status_changed";_self.dispatchEvent(e)}'
+        'else if(pauseTimer===null)flushPauseOptions(false)')
+    code = code.replace('_self.weatherTypeId(data.weatherTypeId);',
+        '_self.weatherTypeId(data.weatherTypeId);sentOptions=pauseOptions();')
+    code = code.replace('++_self._mapRequest;', '++_self._mapRequest;if(pauseTimer!==null)flushPauseOptions(true);')
+    code = code.replace('this.trigWeatherType=function(){',
+        'this.trigWeatherType=function(){if(!_self.originalMenus)_self._dispatchSoundEvent2("switch");')
+    labels = json.loads((app / "resource/data.json").read_text())["hexagon_spot"]
+    translations = {key: {lang: value["text"] for lang, value in row.items()
+                           if lang.startswith("US_")} for key, row in labels.items()}
+    code = code.replace('this.isInvisibleCountry=ko.computed(function(){return !_self.country();});',
+        'var pauseSpotLabels=' + json.dumps(translations) + ';'
+        'this.isInvisibleCountry=ko.computed(function(){return !_self.country()&&!_self.placeName();});')
+    menu.write_text(code)
 
 
 def restore_title_controls(app, css):
@@ -486,6 +701,28 @@ if(type===_self.DOWNLOAD_TYPE.CACHE && tag===gm.models.SvModel.MOVE_TYPE.ARROW &
 ''' + anchor)
 
 
+def install_quiet_auto_entry(app):
+    view = app / "js/gm/views/SvViewModel.js"
+    # Some entry paths dispatch A directly without going through the title timer.
+    hook = b'pendingGuide = display === "gp" &&'
+    insert_once(view, hook, b'''
+var bridge=window.WSU_ORIGINAL;
+if(display==="gp"){
+    quietArrival=!!(firstEntry && bridge && bridge.autoEnterStreetView &&
+        bridge.autoEnterStreetView() && !_self._isTrainingMode &&
+        !WSU_SLIDESHOW.active() && !WSU_ROUTE_PLAYBACK.active());
+    firstEntry=false;
+    if(quietArrival && window.WSU_TRACE)window.WSU_TRACE.event("quiet-auto-entry",[1]);
+}
+pendingGuide = !quietArrival && display === "gp" &&''')
+    insert_once(view, b'var arrivalName = "";', b'var arrivalName = "", quietArrival = false, firstEntry = true;')
+    hook = b'arrivalName = spot && spot.name &&'
+    insert_once(view, hook, b'arrivalName = !quietArrival && spot && spot.name &&')
+    insert_once(view, b'showArrivalBanner(e);', b'quietArrival=false;showArrivalBanner(e);')
+    for hook in (b'this._onSvError=function(e){', b'this._onHide=function(display){if(display==="gp"){'):
+        insert_once(view, hook, hook + b'quietArrival=false;')
+
+
 def defer_street_view_guide(app):
     view = app / "js/gm/views/SvViewModel.js"
     anchor = b'this._onShow=function(display){'
@@ -579,6 +816,19 @@ if (e.tag.local) {
 tile.isLoaded=false;_self._dispatchErrorEvent""")
 
 
+def install_guide_selection(app):
+    model = app / "js/gm/models/MapModel.js"
+    insert_once(model, b'_self._placeLoader.downloadName("",_self._map.getCenter(),radius)', b"""
+    var map=_self._map, center=map.getCenter(), scene=map.guideCenterScene();
+    if(window.WSU_ORIGINAL.selectGuideDot)window.WSU_ORIGINAL.selectGuideDot(scene);
+    if(scene){
+        if(window.WSU_TRACE)window.WSU_TRACE.event("guide-center-hit",[map.getZoom()]);
+        _self._placeLoader.downloadName(scene.Location.panoId,null,radius);
+    }else _self._placeLoader.downloadName("",center,radius)""")
+    insert_once(model, b'var url=Util.getSvPreviewUrl("",latLng,110,110,zoom)',
+                b'var scene=map.guideCenterScene();var url=Util.getSvPreviewUrl(scene?scene.Location.panoId:"",latLng,110,110,zoom)')
+
+
 def install_map_tap(app):
     drag = app / "js/gm/util/MapDragLayer.js"
     insert_once(drag, b"var downX=0;var downY=0;", b"var downX=0,downY=0,startX=0,startY=0,tap=true;")
@@ -601,8 +851,9 @@ def install_map_tap(app):
     var point=new google.maps.Point(e.x-rect.left,e.y-rect.top);
     if(point.x<0||point.y<0||point.x>=rect.width||point.y>=rect.height)return;
     var projection=map.projection(), hit=map.guideTapPoint(point);
-    var center=projection.fromContainerPixelToLatLng(point);
-    var tapGeneration=_self._guideTapGeneration=(_self._guideTapGeneration||0)+1;
+    if(window.WSU_ORIGINAL.selectGuideDot)window.WSU_ORIGINAL.selectGuideDot(hit.scene||null);
+    var center=hit.scene?new google.maps.LatLng(hit.scene.Location.lat,hit.scene.Location.lng):
+        projection.fromContainerPixelToLatLng(point);
     var zoom=model.getZoom();
     _self._previewZoomLevel=zoom;
     if(window.WSU_TRACE){
@@ -614,15 +865,6 @@ def install_map_tap(app):
     _self._isMoved=true;
     if(model.getCenter().equals(center))model.loadPlaceData(_self._previewZoomLevel);
     else model.setCenter(center);
-    if(hit!==point&&window.WSU_ORIGINAL.isolatedGuideSphere){
-        var target=projection.fromContainerPixelToLatLng(hit);
-        window.WSU_ORIGINAL.isolatedGuideSphere(target.lat(),target.lng(),function(location){
-            var current=tapGeneration===_self._guideTapGeneration&&_self._xFlag===0&&
-                _self.views.gp.visible()&&model.getZoom()===zoom&&model.getCenter().equals(center);
-            if(window.WSU_TRACE)window.WSU_TRACE.event("guide-tap-lookup",[location?1:0,current?1:0]);
-            if(location&&current)model.setCenter(location);
-        });
-    }
 };this.createMap=""")
 
 
@@ -798,7 +1040,17 @@ def install_later_view(app, view, content):
     insert_once(index, anchor, anchor + f' data-later-view="views/{later_name}"'.encode())
 
 
+def install_discovery_sounds(app):
+    handler = app / "js/gm/util/SoundHandler.js"
+    hook = b'case"mirror-to-sv":'
+    insert_once(handler, hook,
+                b'case"treasure-announce":_self._soundPlayer.playSound("SE_TREASURE_ANNOUNCE",1,2);break;'
+                b'case"treasure-get":_self._soundPlayer.playSound("STRM_JGL_TREASURE_GET",1,2);break;'
+                b'case"warp-get":_self._soundPlayer.playSound("SE_WARP",1,2);break;' + hook)
+
+
 def install_records_view(app, regional_app):
+    install_discovery_sounds(app)
     shutil.copytree(regional_app / "img/nazomenu", app / "img/nazomenu", dirs_exist_ok=True)
     shutil.copyfile(regional_app / "img/title/drc_btn_title_05.png", app / "img/title/drc_btn_title_05.png")
     sprites = app / "img/sprite/chara"
@@ -845,7 +1097,8 @@ def install_records_view(app, regional_app):
     (app / "views/play-menu-gp.html").write_text(source, encoding="utf-8")
     prompt_art = Path("img/sv/play")
     (app / prompt_art).mkdir(parents=True, exist_ok=True)
-    for name in ("drc_img_svnazo_1a.png", "drc_bg_svnazo_1.png"):
+    for name in ("drc_img_svnazo_1a.png", "drc_img_svnazo_1b.png", "drc_bg_svnazo_1.png",
+                 "drc_bg_svnazo_2a.png", "drc_bg_svnazo_2b.png", "drc_bg_svnazo_3.png"):
         shutil.copyfile(regional_app / prompt_art / name, app / prompt_art / name)
     shutil.copyfile(ROOT / "payload/traveler-prompt.css", app / "traveler-prompt.css")
     for page in ("index-gp.html", "index.html"):
@@ -2085,6 +2338,7 @@ def prepare(stock, regional, plugin, output, offline_reef=None, recommendation_c
         insert_once(app / "index.html", weather_anchor,
                     b'<script src="weather-places.js"></script>' + weather_anchor)
         install_map_tap(app)
+        install_guide_selection(app)
         install_traveler_hooks(app)
         if offline_reef is not None:
             install_offline_reef(app, offline_reef, title_id)
@@ -2102,6 +2356,10 @@ def prepare(stock, regional, plugin, output, offline_reef=None, recommendation_c
             fix_gamepad_terms_labels(app)
         if recovered_menu_css is not None:
             install_recovered_menu_css(app, recovered_menu_css)
+            if recovered_catalog is not None:
+                restore_recommended_routes(app, regional_app, recovered_menu_css.read_text())
+                if title_id == STOCK_TITLE_ID:
+                    restore_entry_prompt(app, regional_app, recovered_menu_css.read_text())
         install_pause_menu_trace(app)
         install_search_keyboard_trace(app)
         install_miiverse_loading_timeout(app)
@@ -2112,7 +2370,10 @@ def prepare(stock, regional, plugin, output, offline_reef=None, recommendation_c
         install_favorite_viewpoint(app)
         install_arrival_banner(app)
         defer_street_view_guide(app)
+        install_quiet_auto_entry(app)
         install_favorite_thumbnail(app)
+        if title_id == STOCK_TITLE_ID and recovered_menu_css and recovered_catalog:
+            install_street_controls(app, regional_app, recovered_menu_css.read_text())
         plugins = sd / "environments/aroma/plugins"
         plugins.mkdir(parents=True)
         shutil.copyfile(plugin, plugins / "WiiStreetU-Direct.wps")

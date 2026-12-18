@@ -114,7 +114,7 @@
         }
     }
 
-    function visibleEncounter(record, panoramaId, camera, fov, width, height) {
+    function visibleEncounter(record, panoramaId, camera, fov, width, height, lift) {
         var placement = record.panoid === panoramaId ? record : record.fallback;
         if (!placement || placement.panoid !== panoramaId || !camera || !(fov > 0 && fov < 90)) return null;
         var turns = 2 * Math.PI;
@@ -127,7 +127,7 @@
         var roll = -(camera.roll || 0) * turns;
         var right = Math.sin(angle) * Number(placement.len);
         var front = Math.cos(angle) * Number(placement.len);
-        var up = Number(record.posY);
+        var up = Number(record.posY) + (lift || 0);
         var depth = front * Math.cos(pitch) + up * Math.sin(pitch);
         if (!(depth > 0)) return null;
         up = up * Math.cos(pitch) - front * Math.sin(pitch);
@@ -143,11 +143,41 @@
     var marker = null;
     var markerImage = null;
     var markerPrompt = null;
+    var badge, caught, caughtText, justCaught = null;
     var dismissNotice = null;
     var encounter = null;
     var completed = {};
     var collectedFragments = {};
-    var panoramaRevision = 0;
+    var panoramaRevision = 0, announced = false, capturing = null, tvMarker = null;
+    var releaseWarp = null;
+    function positionFinder(prompt, radius, lineRadius) {
+        for (var i=0; i<4; i++) {
+            var x = i%2 ? radius : -radius, y = i<2 ? -radius : radius;
+            prompt.children[i].style.webkitTransform = "translate("+(x-40)+"px,"+(y-40)+"px) rotate("+[270,0,180,90][i]+"deg)";
+            var d = i%2 ? lineRadius : -lineRadius;
+            prompt.children[i+5].style.webkitTransform = "translate("+(i<2?d:0)+"px,"+(i<2?0:d)+"px) rotate("+(i<2?90:0)+"deg)";
+        }
+    }
+    function closeFinder() {
+        if (!markerPrompt || markerPrompt.style.display !== "block") return;
+        var pieces=markerPrompt.children;
+        pieces[4].style.display="none";
+        for (var i=0;i<pieces.length;i++)
+            pieces[i].style.webkitTransition="-webkit-transform 600ms";
+        markerPrompt.style.webkitTransition="left 600ms, top 600ms";
+        markerPrompt.style.left="50%";
+        markerPrompt.style.top="50%";
+        positionFinder(markerPrompt,50,65);
+    }
+    function resetFinder() {
+        capturing=null;
+        if (!markerPrompt) return;
+        markerPrompt.style.webkitTransition="none";
+        for(var i=0;i<markerPrompt.children.length;i++)
+            markerPrompt.children[i].style.webkitTransition="none";
+        positionFinder(markerPrompt,112,127);
+        markerPrompt.children[4].style.display="block";
+    }
 
     function prepare(data, storage) {
         catalog = data;
@@ -161,6 +191,12 @@
     function setPanorama(id) {
         if (id !== panoramaId) {
             panoramaRevision++;
+            spriteFrame = 0;
+            justCaught = null;
+            announced = false;
+            resetFinder();
+            if (releaseWarp) releaseWarp();
+            if (tvMarker) tvMarker.style.display = "none";
             if (dismissNotice) dismissNotice();
         }
         if (id !== panoramaId) collectedFragments = {};
@@ -169,8 +205,11 @@
         if (marker) marker.style.display = "none";
     }
 
-    function update(view) {
+    var spriteFrame = 0;
+    function update(view, touchSample) {
         encounter = null;
+        if (capturing) return;
+        if (tvMarker) tvMarker.style.display = "none";
         if (marker) marker.style.display = "none";
         if (!catalog || !panoramaId || global.WSU_ORIGINAL.originalMenus !== false ||
                 !view.views.gp.visible() || view._xFlag || view._uiFlag || view._isTrainingMode) return;
@@ -184,15 +223,28 @@
         for (var i = 0; i < records.length + fragments.length; i++) {
             var fragment = i >= records.length;
             var record = fragment ? fragments[i - records.length] : records[i];
-            if ((fragment ? collectedFragments[record.id] : completed[record.id]) || !record.icon) continue;
-            var point = visibleEncounter(record, panoramaId, camera, fov, 854, 480);
-            if (!point || (record.active && !activeAt(record, new Date()))) continue;
+            if (!record.icon || (fragment && collectedFragments[record.id])) continue;
+            var found = !fragment && completed[record.id];
+            var place = record.panoid === panoramaId ? record : record.fallback;
+            if (!place || place.panoid !== panoramaId || (record.active && !activeAt(record, new Date()))) continue;
+            if (!fragment && !announced) {
+                announced = true;
+                view._dispatchSoundEvent2("treasure-announce");
+            }
+            // MargeFile03 SpriteLabkun / SpriteFragment / SpriteWarpFragment.
+            // Reuse the displayed pose when sampling touch.
+            if (!touchSample) spriteFrame = spriteFrame >= 121 ? 1 : spriteFrame + 1;
+            var phase = spriteFrame * Math.PI / 60;
+            var bob = 2 * Number(record.scaleX || 1) * Math.log(Number(place.len)) * Math.cos(phase);
+            var warp = fragment && (Number(record.chrdata) === 6 || (!record.chrdata && record.link));
+            var point = visibleEncounter(record, panoramaId, camera, fov, 854, 480, bob);
+            if (!point) continue;
             // SpriteManager sends half extents to the native renderer.
             // The GamePad image uses full width and height.
             var width = point.pixelsPerUnit * 200 * Number(record.scaleX || 1);
             var height = point.pixelsPerUnit * 200 * Number(record.scaleY || 1);
             if (!(width > 0 && height > 0)) continue;
-            var rotation = point.roll + Number(record.rotZ || 0) * Math.PI / 180;
+            var rotation = point.roll + Number(record.rotZ || 0) * Math.PI / 180 + (warp ? phase : 0);
             if (!marker || marker.parentNode !== container) {
                 var document = container.ownerDocument;
                 marker = document.createElement("div");
@@ -205,25 +257,68 @@
                     var bracket = document.createElement("span");
                     bracket.className = "wsu-traveler-corner";
                     bracket.style.cssText = "position:absolute;width:80px;height:80px;left:50%;top:50%;";
-                    var x = corner % 2 ? 112 : -112;
-                    var y = corner < 2 ? -112 : 112;
-                    var angle = [270, 0, 180, 90][corner];
-                    bracket.style.webkitTransform = "translate(" + (x - 40) + "px," +
-                        (y - 40) + "px) rotate(" + angle + "deg)";
                     markerPrompt.appendChild(bracket);
                 }
                 var label = document.createElement("span");
                 label.className = "wsu-traveler-label";
                 label.textContent = localizedLabels(catalog).touch_label || "Touch!";
                 markerPrompt.appendChild(label);
+                for (var edge=0;edge<4;edge++) {
+                    var line=document.createElement("span");
+                    line.className="wsu-traveler-line";
+                    markerPrompt.appendChild(line);
+                }
+                positionFinder(markerPrompt,112,127);
                 marker.appendChild(markerImage);
                 marker.appendChild(markerPrompt);
+                badge = document.createElement("div");
+                badge.className = "wsu-found-number";
+                caught = document.createElement("div");
+                caught.className = "wsu-found-message";
+                caughtText = document.createElement("span");
+                caught.appendChild(caughtText);
+                marker.appendChild(badge);
+                marker.appendChild(caught);
                 container.appendChild(marker);
             }
             if (markerImage.getAttribute("src") !== record.icon) markerImage.setAttribute("src", record.icon);
             var centered = Math.abs(point.x - 427) <= 0.2827868852459016 * 427 &&
                 Math.abs(point.y - 240) <= 0.503125 * 240;
-            markerPrompt.style.display = centered ? "block" : "none";
+            var fresh = found && justCaught === record.id;
+            badge.style.display = found && !fresh ? "block" : "none";
+            caught.style.display = fresh ? "block" : "none";
+            if (found) {
+                var scale = Number(record.scaleX || 1) * 1000 / Number(place.len);
+                var offset = 115 * 30 / fov * (fresh ? 1 : scale * 0.5);
+                badge.style.left = width / 2 + 59 + "px";
+                badge.style.top = height / 2 + offset - 56 + "px";
+                caught.style.left = width / 2 - 115 + "px";
+                caught.style.top = height / 2 - offset + "px";
+                var number = String(record.num == null ? Number(record.id) : record.num);
+                if (!fresh && view.views.tv && view.views.tv.visible()) {
+                    var tvRoot=view.getElement("tv");
+                    if (tvRoot && tvRoot.ownerDocument) {
+                        if (!tvMarker || tvMarker.parentNode!==tvRoot) {
+                            tvMarker=tvRoot.ownerDocument.createElement("div");
+                            tvMarker.className="wsu-found-number";
+                            tvMarker.style.pointerEvents="none";
+                            tvRoot.appendChild(tvMarker);
+                        }
+                        var flat=visibleEncounter(record,panoramaId,{yaw:camera.yaw,pitch:camera.pitch},fov,1280,720,bob);
+                        if (flat) {
+                            tvMarker.style.left=flat.x+90+"px";
+                            tvMarker.style.top=flat.y+90+76.6*(scale*30/fov-1)+"px";
+                            tvMarker.style.display="block";
+                            if(tvMarker.textContent!==number)tvMarker.textContent=number;
+                        }
+                    }
+                }
+                if (badge.textContent !== number) {
+                    badge.textContent = number;
+                    caughtText.textContent = (localizedLabels(catalog).capture_label || "【mystery_number】").replace("【mystery_number】", number);
+                }
+            }
+            markerPrompt.style.display = !found && (!fragment || warp) && centered ? "block" : "none";
             // The original template cancels sprite movement for the finder
             // brackets and anchors the instruction separately to the screen.
             markerPrompt.style.left = width / 2 + 427 - point.x + "px";
@@ -235,6 +330,7 @@
             marker.style.height = height + "px";
             markerImage.style.webkitTransform = "rotate(" + rotation + "rad)";
             marker.style.display = "block";
+            if (found || (fragment && !warp)) break;
             encounter = {id: record.id, x: point.x, y: point.y, width: width, height: height,
                 rotation: rotation, promptRadius: centered ? 115 * 30 / fov : 0,
                 fragment: fragment, link: record.link, stamp: record.stamp, number: record.num};
@@ -247,7 +343,8 @@
         if (!isFinite(x) || !isFinite(y)) return false;
         if (view && (!view.views.gp.visible() || view._xFlag || view._uiFlag || view._isTrainingMode))
             return false;
-        if (view) update(view);
+        if (capturing || (view && view._isTouchPanel)) return false;
+        if (view) update(view, true);
         if (!encounter) return false;
         var dx = x - encounter.x;
         var dy = y - encounter.y;
@@ -257,73 +354,55 @@
             Math.abs(dy) <= encounter.promptRadius;
         var insideSprite = Math.abs(dx * cos + dy * sin) <= encounter.width / 2 &&
             Math.abs(dy * cos - dx * sin) <= encounter.height / 2;
-        if (!insidePrompt && !insideSprite) return false;
+        if (!encounter.promptRadius || (!insidePrompt && !insideSprite)) return false;
         if (encounter.fragment) {
             collectedFragments[encounter.id] = true;
             var link = encounter.link;
             var destination = link && catalog.records.filter(function (row) { return row.id === link; })[0];
-            setPanorama(panoramaId);
             if (view) {
+                var revision = panoramaRevision;
+                capturing = encounter.id;
+                closeFinder();
                 view._dispatchSoundEvent2("warp-get");
-                if (destination) {
-                    var revision = panoramaRevision;
-                    setTimeout(function () {
-                        if (revision !== panoramaRevision || !view.views.gp.visible() ||
-                                view._xFlag || view._uiFlag || view._isTrainingMode ||
-                                global.WSU_ORIGINAL.originalMenus !== false) return;
-                        var position = destination.latlng.split(",");
-                        view.goToByPanoIdAndLatLng(destination.panoid,
-                            new google.maps.LatLng(Number(position[0]), Number(position[1])), 20);
-                    }, 600);
+                var moving = view._enumXFlag && view._enumXFlag.SV_MOVING;
+                if (moving) {
+                    view._setXFlag(moving);
+                    releaseWarp = function () { view._removeXFlag(moving); releaseWarp=null; };
                 }
+                setTimeout(function () {
+                    if (revision !== panoramaRevision) return;
+                    if (releaseWarp) releaseWarp();
+                    resetFinder();
+                    if (marker) marker.style.display="none";
+                    if (!destination || !view.views.gp.visible() || view._xFlag || view._uiFlag ||
+                        view._isTrainingMode || global.WSU_ORIGINAL.originalMenus !== false) return;
+                    var position = destination.latlng.split(",");
+                    view.goToByPanoIdAndLatLng(destination.panoid,
+                        new google.maps.LatLng(Number(position[0]), Number(position[1])));
+                }, 600);
             }
             return true;
         }
         if (!discover(catalog, storage, encounter.id, panoramaId, new Date())) return false;
         completed[encounter.id] = true;
-        var stamp = encounter.stamp;
-        var message = localizedLabels(catalog).capture_label;
-        var captureLabel = message && encounter.number != null ?
-            message.replace("【mystery_number】", encounter.number) : "";
-        if (markerPrompt && markerPrompt.style.display === "block" && markerPrompt.cloneNode) {
-            var finder = markerPrompt.cloneNode(true);
-            finder.style.left = encounter.x + "px";
-            finder.style.top = encounter.y + "px";
-            finder.style.zIndex = "4";
-            finder.style.pointerEvents = "none";
-            finder.lastChild.style.display = "none";
-            finder.className += " wsu-traveler-capturing";
-            marker.parentNode.appendChild(finder);
-            setTimeout(function () {
-                if (finder.parentNode) finder.parentNode.removeChild(finder);
-            }, 600);
-        }
-        setPanorama(panoramaId);
+        justCaught = encounter.id;
         if (view) {
             view._dispatchSoundEvent2("treasure-get");
             var root = view.getElement("gp");
             var discoveryRevision = panoramaRevision;
             if (root && root.ownerDocument && root.appendChild) {
+                capturing=encounter.id;
+                closeFinder();
                 setTimeout(function () {
-                    if (discoveryRevision !== panoramaRevision || !view.views.gp.visible() ||
+                    if (discoveryRevision !== panoramaRevision) return;
+                    resetFinder();
+                    if (!view.views.gp.visible() ||
                             view._uiFlag || view._xFlag || global.WSU_ORIGINAL.originalMenus !== false) return;
                     var notice = root.ownerDocument.createElement("div");
                     notice.className = "wsu-traveler-confirmation";
-                    if (stamp) {
-                        var image = root.ownerDocument.createElement("img");
-                        image.src = stamp;
-                        image.alt = "";
-                        notice.appendChild(image);
-                    }
                     var label = root.ownerDocument.createElement("span");
-                    label.textContent = "Traveler discovered";
+                    label.textContent = localizedLabels(catalog)["742"] || catalog["742"] || "You got a stamp!";
                     notice.appendChild(label);
-                    if (captureLabel) {
-                        var detail = root.ownerDocument.createElement("div");
-                        detail.className = "wsu-traveler-capture-label";
-                        detail.textContent = captureLabel;
-                        notice.appendChild(detail);
-                    }
                     var notices = [notice];
                     var tv = view.getElement("tv");
                     if (!tv || !view.views.tv || !view.views.tv.visible()) {
@@ -332,6 +411,7 @@
                     }
                     if (tv) {
                         var tvNotice = tv.ownerDocument.importNode(notice, true);
+                        tvNotice.className += " tv-stamp";
                         tv.appendChild(tvNotice);
                         notices.push(tvNotice);
                     }

@@ -66,12 +66,19 @@
         ui.canvas.width = width; ui.canvas.height = height;
         var projection = map.projection(), ctx = ui.canvas.getContext("2d");
         ctx.strokeStyle = "#e74666"; ctx.lineWidth = width > 900 ? 5 : 3;
-        ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.beginPath();
-        data.path.forEach(function (location, i) {
+        // NWF can fill a complex joined path as a polygon. Keep the segments independent.
+        ctx.lineCap = "round";
+        var previous;
+        data.path.forEach(function (location) {
             var pixel = projection.fromLatLngToContainerPixel(point(location));
-            if (i === 0) ctx.moveTo(pixel.x, pixel.y); else ctx.lineTo(pixel.x, pixel.y);
+            if (previous && (pixel.x !== previous.x || pixel.y !== previous.y)) {
+                ctx.beginPath();
+                ctx.moveTo(previous.x, previous.y);
+                ctx.lineTo(pixel.x, pixel.y);
+                ctx.stroke();
+            }
+            previous = pixel;
         });
-        ctx.stroke();
         if (data.position) {
             var cursor = projection.fromLatLngToContainerPixel(point(data.position));
             ui.position.style.display = "block";

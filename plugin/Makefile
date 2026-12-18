@@ -19,6 +19,8 @@ native-fixes.h: ../patch_native.py ../payload/native-fixes.json
 	python3 ../patch_native.py --c-table > $@.tmp
 	mv $@.tmp $@
 
+streetview.o: google-roots.h
+
 streetview.o guide-rings.o: guide-rings.h
 
 native-fixes.o: native-fixes.h wii-street-u-title.h

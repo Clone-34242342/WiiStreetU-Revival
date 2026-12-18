@@ -22,7 +22,11 @@ Both normal and debug Aroma are included. For extra imagery or a separate cache 
 
 Press **A** at startup for GamePad mode or **X** for Wii Balance Board mode. While exploring, press **L** for the map. Tap a spot on the GamePad map to center the magnifier there, then use **Go here** when a panorama is available.
 
-The **Street View Guide** shows the coverage Google supplies for the area. Close-up road coverage can fall back to a separate Google data source. Some areas may still be blank if Google refuses an overview tile, and a visible photo-sphere dot may point to imagery the game cannot open.
+**Auto-enter Street View** skips the opening location banner and GamePad tutorials on the first Street View entry with the setting enabled. With the setting off, the usual prompts remain. Later destinations keep their location banners.
+
+The **Street View Guide** uses Google's coverage image, with panorama links as a fallback at zoom 17 and above. On both screens, isolated photo dots appear progressively from zoom 17 after both preview tiles decode. Tap a verified dot or center it and press A to open its exact panorama. Dotted Photo Paths are excluded from the guide. The guide prioritizes the center. Some photos may be missing, and higher-resolution tiles can still fail. Update the Aroma plugin and overlay together.
+
+**Hardware testing in progress.** Some Wii U systems report a certificate failure when looking up panoramas. The plugin retries through an alternate Google connection while verifying the original hostname. Street selection can also use nearby road coverage. Photo Sphere discovery still needs confirmation on affected consoles.
 
 For the underwater tour, choose **Great Barrier Reef** for the original turtle panorama or **Heron Reef survey dive (offline)** to move through 52 linked survey stops. The two recommendations open different parts of the reef. [Recovery notes and credits](LOCATION-EVENTS.md#heron-island-recovery)
 

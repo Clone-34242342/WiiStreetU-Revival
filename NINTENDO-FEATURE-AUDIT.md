@@ -1587,3 +1587,57 @@ re-enable before the first panorama. On Wii U the first image appeared
 advance and normal walking resumed. The HOME enable event confirms
 the application released the lock. A physical HOME press after this
 change was not recorded in that interval.
+
+### Later US Street View controls
+
+The retail sv-gp template and network.css agree with the existing R camera/bookmark
+and X TV switch bindings and dimensions. The revival still forces panorama display
+when TV map coverage is disabled. The added touch fallback uses the cached
+MargeFile10 front-arrow projection and 500 by 120 rotated area after the native
+arrow and Traveler tests miss. It retains the revival's existing movement speed.
+
+Random Walk belongs to map-gp in training mode only, outside the expanded map.
+The GamePad countdown is commented out. sv-tv draws the remaining count.
+MargeFile10 sets the maximum to five. The restoration uses four accepted
+Balance Board moves followed by a random recommended or hidden destination,
+using the revival's existing panorama loader instead of Nintendo's cache wait.
+tests/street_controls.js checks state and hit geometry. Actual Balance Board
+input, TV placement, and destination loading still need a hardware test.
+
+MargeFile10's toggleDisplay emits both mirror-to-*-tv and mirror-to-*.
+MargeFile01 routes these to outputs 0 and 1 respectively. Restore the second
+dispatch only for updated menus. The camera also checks cached SV_PLACE before
+freezing the image. Run node tests/street_controls.js with the prepared app
+directory to exercise both generated handlers, including legacy and guide guards.
+
+Visible Cemu US test in London: touched an arrow to advance, tapped X to
+switch the TV from map to panorama and back, opened the R camera preview
+with Add to Favorites visible and closed it without posting or saving.
+The generated Balance Board handler was exercised with simulated movement
+including a rejected move and five accepted moves with the option on and off.
+This does not verify physical audio output or a connected board.
+
+### Street View Guide coverage check
+
+At recommended spot S091 (Waikiki, 21.273711, -157.82387), the mixed
+coverage request included isolated circles in the returned PNG. Restricting
+the request to type 2 removed them at zooms 17 and 19. This intentionally
+also hides legitimate standalone photo spheres. The plugin skips PNG ring
+detection, so nearby taps no longer snap to inferred circles.
+
+A spot check projected the midpoints of unique type-2 links in Google's
+zoom-17 metadata onto the corresponding PNG and tested for nonzero alpha.
+114/115 midpoints in Waikiki (8074,57606) and 207/218 in Shibuya
+(116399,51623) landed on coverage. This measures overlap only, not whether
+every visible segment can open. Cemu fetched Shibuya 19/465597/206492
+with the revised plugin (HTTP 200, 7712 bytes).
+
+The subsequent revision uses the z17 link graph directly at close zoom.
+Google raster coverage remains the overview and network fallback. The
+GamePad separately checks type-10 candidates at z19 and up before display.
+Three Waikiki samples returned metadata but HTTP 403 for the requested
+z2 tile. A simulated success, cancellation and denial are covered by
+tests/tile_request_queue.js. A live successful standalone photo remains
+unverified. In Paris the WebKit canvas stroke path produced a solid blue
+tile. Writing bounded pixels with putImageData removed it in the same
+view in Cemu. Real hardware performance is unmeasured.

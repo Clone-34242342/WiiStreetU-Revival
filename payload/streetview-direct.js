@@ -464,22 +464,105 @@
         return ((lng + 180) % 360 + 360) % 360 - 180;
     }
 
+    var positionJobs = {}, recentPositions = [], graphJobs = {}, graphCache = [];
+    function graphRows(x,y,notify) {
+        var key = "v/17/"+((x+131072)%131072)+"/"+y;
+        for (var i=0;i<graphCache.length;i++) {
+            var item=graphCache[i];
+            if (item.key===key && item.until>Date.now()) return notify(item.rows);
+        }
+        if (graphJobs[key]) return graphJobs[key].push(notify);
+        graphJobs[key]=[notify];
+        request("map",key,function(value){
+            var rows=null;
+            try {
+                var data=JSON.parse(atob(value).replace(/^\)\]\}'/,""));
+                var list=field(data,[1,1],null);
+                if (Array.isArray(list) && list.length<=2500) rows=list;
+            } catch (_) {}
+            if(rows){
+                graphCache.push({key:key,rows:rows,until:Date.now()+60000});
+                if(graphCache.length>4)graphCache.shift();
+            }
+            var callbacks=graphJobs[key];
+            delete graphJobs[key];
+            callbacks.forEach(function(cb){cb(rows);});
+        });
+    }
+    // A failed coordinate service must not make every painted street unavailable.
+    // Only use actual Google road nodes inside the cursor's search radius.
+    function graphLookup(lat,lng,radius,notify){
+        if(!linkGraph || Math.abs(lat)>85.0511)return notify(null);
+        var rad=lat*Math.PI/180,cos=Math.cos(rad),limit=Math.min(150,Math.max(8,radius));
+        var x=(lng+180)*131072/360,y=(1-Math.log(Math.tan(rad)+1/cos)/Math.PI)*65536;
+        var margin=limit*131072/(360*111195*cos),tiles=[],points=[],seen={};
+        for(var a=Math.max(Math.floor(x)-1,Math.floor(x-margin));a<=Math.min(Math.floor(x)+1,Math.floor(x+margin));a++)
+            for(var b=Math.max(Math.floor(y)-1,Math.floor(y-margin));b<=Math.min(Math.floor(y)+1,Math.floor(y+margin));b++)
+                tiles.push([a,b]);
+        var remaining=tiles.length;
+        tiles.forEach(function(tile){
+            graphRows(tile[0],tile[1],function(rows){
+                (rows||[]).forEach(function(row){
+                    var id=field(row,[0,0,1],""),pos=field(row,[0,2,0],[]);
+                    if(field(row,[0,0,0],0)!==2||!validId(id)||seen[id])return;
+                    var dx=wrapLongitude(pos[3]-lng)*cos*111195,dy=(pos[2]-lat)*111195;
+                    var distance=dx*dx+dy*dy;
+                    if(distance<=limit*limit){seen[id]=true;points.push({id:id,distance:distance});}
+                });
+                if(--remaining)return;
+                points.sort(function(a,b){return a.distance-b.distance;});
+                function next(i){
+                    if(i>=3||i>=points.length)return notify(null);
+                    metadataById(points[i].id,function(scene){
+                        if(!scene||scene.Location.panoId!==points[i].id)return next(i+1);
+                        trace("guide-road-recovered",[i,Math.sqrt(points[i].distance)]);
+                        notify(scene);
+                    });
+                }
+                next(0);
+            });
+        });
+    }
     function metadataAt(lat, lng, radius, callback) {
         if (!isFinite(lat) || !isFinite(lng)) { callback(null); return; }
-        request("meta", "coords/" + lat.toFixed(6) + "/" + wrapLongitude(lng).toFixed(6) +
-            (radius === 150 ? "" : "/" + radius),
-            function (value) { callback(readMetadata(value, false)); });
+        lng=wrapLongitude(lng);
+        var key="coords/"+lat.toFixed(6)+"/"+lng.toFixed(6)+(radius===150?"":"/"+radius);
+        for(var i=0;i<recentPositions.length;i++){
+            var entry=recentPositions[i];
+            if(entry.key===key && entry.until>Date.now()){
+                var copy=JSON.parse(entry.data);
+                return setTimeout(function(){callback(copy);},0);
+            }
+        }
+        if(positionJobs[key])return positionJobs[key].push(callback);
+        positionJobs[key]=[callback];
+        function finish(scene){
+            var listeners=positionJobs[key];
+            delete positionJobs[key];
+            var data=scene&&JSON.stringify(scene);
+            if(data){
+                recentPositions.push({key:key,data:data,until:Date.now()+30000});
+                if(recentPositions.length>12)recentPositions.shift();
+            }
+            listeners.forEach(function(cb){cb(data?JSON.parse(data):null);});
+        }
+        request("meta",key,function(value){
+            var scene=readMetadata(value,false);
+            if(scene||value)return finish(scene);
+            graphLookup(lat,lng,radius,finish);
+        });
     }
 
-    global.WSU_ORIGINAL.isolatedGuideSphere = function (lat, lng, callback) {
-        request("meta", "sphere/" + lat.toFixed(6) + "/" + wrapLongitude(lng).toFixed(6) + "/3", function (value) {
+    global.WSU_ORIGINAL.isolatedGuideSphere = function (lat, lng, callback, radius) {
+        radius = radius || 3;
+        request("meta", "sphere/" + lat.toFixed(6) + "/" + wrapLongitude(lng).toFixed(6) + "/" + radius, function (value) {
             var response;
             try {
                 var decoded = atob(value || "");
                 response = JSON.parse(decoded.substr(0, 4) === ")]}'" ? decoded.substr(4) : decoded);
             } catch (error) {
                 trace("guide-sphere-response", [value ? -2 : -1]);
-                callback(null);
+                callback(null,null,true);
                 return;
             }
             var status = field(response, [0, 0], -3);
@@ -496,9 +579,117 @@
             var dy = (position[2] - lat) * 111195;
             var dx = wrapLongitude(position[3] - lng) * 111195 * Math.cos(lat * Math.PI / 180);
             trace("guide-sphere-response", [status, type, links, Math.round(100 * Math.sqrt(dx * dx + dy * dy))]);
-            callback(dx * dx + dy * dy <= 9 ? new google.maps.LatLng(position[2], position[3]) : null);
+            if (dx * dx + dy * dy > radius * radius) return callback(null);
+            callback(new google.maps.LatLng(position[2], position[3]), readMetadata(value, false));
         });
     };
+
+    // Keep mixed coverage separate from the actual painted road tiles.
+    // Only probe the settled GamePad viewport, one request at a time.
+    var selectedSphere = null, checkingDots = false, dotCache = {}, dotKeys = [];
+    function rememberDots(key, dots) {
+        if (!dotCache[key]) dotKeys.push(key);
+        dotCache[key] = {dots:dots, until:Date.now() + (dots.length ? 300000 : 60000)};
+        if (dotKeys.length > 32) delete dotCache[dotKeys.shift()];
+    }
+    function verifySphere(scene, wanted, done) {
+        if (!scene || scene.Data.max_tile_zoom < 1 || !wanted()) return done(false);
+        var id = scene.Location.panoId;
+        // Decode both halves of the same level-one preview used for walking.
+        var remaining=2,failed=false;
+        function complete(ok){
+            if(!ok)failed=true;
+            if(--remaining===0)done(!failed && wanted());
+        }
+        function half(x) {
+            global.WSU_ORIGINAL.image("?ugc=1&panoid="+id+"&zoom=1&x="+x+"&y=0", function (src) {
+                if (!src || !wanted()) return complete(false);
+                var img = new Image();
+                img.onerror = function () { complete(false); };
+                img.onload = function () {
+                    if (!wanted() || !img.width || !img.height) return complete(false);
+                    complete(true);
+                };
+                img.src = src;
+            });
+        }
+        half(0); half(1);
+    }
+    if (readSetting("verified-dots") === "on") {
+        var dotJobs = {}, dotTimer = null;
+        function pumpDots() {
+            if (checkingDots || dotTimer !== null) return;
+            var best=null, distance=Infinity;
+            Object.keys(dotJobs).forEach(function(key){
+                var job=dotJobs[key];
+                job.views=job.views.filter(function(v){return v.wanted();});
+                if (!job.views.length) {delete dotJobs[key];return;}
+                job.views.forEach(function(v){
+                    var d=v.wanted.priority ? v.wanted.priority() : 0;
+                    if (d<distance) { best=job; distance=d; }
+                });
+            });
+            if (!best) return;
+            if (global.WSU_ORIGINAL.walkingDestination) {
+                dotTimer=setTimeout(function(){dotTimer=null;pumpDots();},200);
+                return;
+            }
+            checkingDots=true;
+            var z=best.z, x=best.x, y=best.y, n=Math.pow(2,z);
+            function wanted(){return best.views.some(function(v){return v.wanted();});}
+            function show(){best.views.forEach(function(v){if(v.wanted())v.show(best.dots);});}
+            function next(){
+                if (!wanted() || best.pairs.length<2) {
+                    checkingDots=false;
+                    delete dotJobs[best.key];
+                    if(wanted()){if(!best.failed)rememberDots(best.key,best.dots);show();}
+                    pumpDots();
+                    return;
+                }
+                var u=best.pairs.shift()+0.5, v=best.pairs.shift()+0.5;
+                var lng=(x+u/256)*360/n-180;
+                var lat=Math.atan(Math.exp(Math.PI*(1-2*(y+v/256)/n)))*360/Math.PI-90;
+                global.WSU_ORIGINAL.isolatedGuideSphere(lat,lng,function(location,scene,failed){
+                    if(failed)best.failed=true;
+                    verifySphere(location && scene,wanted,function(ok){
+                        if(scene&&!ok)best.failed=true;
+                        if(ok){
+                            trace("guide-photo-ready",[z,Date.now()-best.created]);
+                            var pos=scene.Location, rad=pos.lat*Math.PI/180;
+                            best.dots.push({scene:scene,x:((pos.lng+180)*n/360-x)*256,
+                                y:((1-Math.log(Math.tan(rad)+1/Math.cos(rad))/Math.PI)*n/2-y)*256});
+                            show();
+                        }
+                        checkingDots=false;
+                        dotTimer=setTimeout(function(){dotTimer=null;pumpDots();},0);
+                    });
+                },z===17?5:3);
+            }
+            if(best.pairs) return next();
+            request("map",best.key,function(encoded){
+                best.pairs=[];
+                try { if(encoded)best.pairs=atob(encoded).trim().split(/\s+/).map(Number); else best.failed=true; } catch (_) { best.failed=true; }
+                next();
+            });
+        }
+        global.WSU_ORIGINAL.checkGuideDots=function(z,x,y,wanted,show){
+            if(z<17 || !wanted())return;
+            var key=["h",z,x,y].join("/"), cached=dotCache[key];
+            if(cached && cached.until>Date.now())return show(cached.dots);
+            var job=dotJobs[key] || (dotJobs[key]={key:key,z:z,x:x,y:y,views:[],dots:[],created:Date.now()});
+            job.views.push({wanted:wanted,show:show});
+            if(job.dots.length)show(job.dots);
+            pumpDots();
+        };
+        global.WSU_ORIGINAL.selectGuideDot = function (scene) {
+            selectedSphere = scene;
+            if (!scene || !global.WSU_TRACE) return;
+            // Use the same ID fingerprint as SvModel.traceBalancePanorama.
+            var id = scene.Location.panoId, key = 0;
+            for (var i=0; i<id.length; i++) key = (31*key + id.charCodeAt(i))|0;
+            trace("guide-selected", [key>>>0]);
+        };
+    }
 
     var pendingMetadata = Object.create(null);
     var recentMetadata = [];
@@ -652,6 +843,15 @@
         var lat = point.length === 2 ? Number(point[0]) : NaN;
         var lng = point.length === 2 ? Number(point[1]) : NaN;
         var radius = Math.round(Number(parameter(url, "radius"))) || 150;
+        if (selectedSphere) {
+            var exactSphere = selectedSphere.Location;
+            if (id === exactSphere.panoId || (!id && Math.abs(lat-exactSphere.lat)<0.000001 &&
+                    Math.abs(wrapLongitude(lng-exactSphere.lng))<0.000001)) {
+                var copy = JSON.parse(JSON.stringify(selectedSphere));
+                setTimeout(function () { callback(copy); },0);
+                return;
+            }
+        }
         var records = global.WSU_RECORDS_CATALOG;
         var encounters = records && global.WSU_ORIGINAL.originalMenus === false ?
             (records.records || []).concat(records.fragments || []) : [];
@@ -760,7 +960,9 @@
             var cachedTile = "recommendation-cache/tiles/" + tile.join("/") + ".jpg";
             return deliverCachedTile(callback, cachedTile);
         }
-        var key = tile.join("/");
+        var contributed = parameter(url,"ugc")==="1" ||
+            (selectedSphere && selectedSphere.Location.panoId===id);
+        var key = (contributed ? "ugc/" : "") + tile.join("/");
         var cached = recentTiles[key];
         if (cached) {
             return deliverCachedTile(callback, cached);
@@ -891,10 +1093,14 @@
         });
     };
 
+    // Older plugins do not advertise support for these two providers.
+    var googleRoad = readSetting("google-road") === "on";
+    var googleSatellite = readSetting("google-satellite") === "on";
     var mapCache = {}, mapOrder = [], guideOrder = [], mapPending = {}, mapQueue = [], mapActive = 0, guideActive = false;
     var mapCredits = {
+        r: "Google Maps", s: "Google Maps",
         o: "© OpenStreetMap contributors",
-        e: "EOxCloudless · Modified Copernicus Sentinel data 2025",
+        e: "EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2025)",
         u: "U.S. Geological Survey, National Geospatial Program",
         m: "State of Michigan imagery (MiSAIL)"
     };
@@ -902,7 +1108,7 @@
         if (mapActive >= 2 || !mapQueue.length) return;
         var best = -1, bestPriority = Infinity;
         for (var i = 0; i < mapQueue.length; i++) {
-            var key = mapQueue[i], guide = key.charAt(0) === "g";
+            var key = mapQueue[i], guide = /^[gv]\//.test(key);
             mapPending[key] = mapPending[key].filter(function (listener) {
                 return !listener.wanted || listener.wanted();
             });
@@ -925,7 +1131,7 @@
         }
         if (best < 0) return;
         var key = mapQueue.splice(best, 1)[0];
-        var guide = key.charAt(0) === "g";
+        var guide = /^[gv]\//.test(key);
         if (guide) guideActive = true;
         mapActive++;
         function complete(image) {
@@ -933,10 +1139,12 @@
             delete mapPending[key];
             mapActive--;
             if (guide) guideActive = false;
-            mapCache[key] = {image: image, expires: Date.now() + (image ? 604800000 : 45000)};
-            var order = guide ? guideOrder : mapOrder;
-            order.push(key);
-            if (order.length > (guide ? 128 : 64)) delete mapCache[order.shift()];
+            if (!image || !/^[rs]\//.test(key)) {
+                mapCache[key] = {image: image, expires: Date.now() + (image ? 604800000 : 45000)};
+                var order = guide ? guideOrder : mapOrder;
+                order.push(key);
+                if (order.length > (guide ? 128 : 64)) delete mapCache[order.shift()];
+            }
             listeners.forEach(function (listener) {
                 if (!listener.wanted || listener.wanted()) listener.notify(image);
             });
@@ -982,7 +1190,7 @@
         if (mapPending[key]) { mapPending[key].push(listener); return; }
         if (cached) {
             delete mapCache[key];
-            var order = key.charAt(0) === "g" ? guideOrder : mapOrder;
+            var order = /^[gv]\//.test(key) ? guideOrder : mapOrder;
             var old = order.indexOf(key);
             if (old >= 0) order.splice(old, 1);
         }
@@ -991,12 +1199,11 @@
         pumpMap();
     }
     global.WSU_ORIGINAL.roadTile = function (z, x, y, callback, wanted) {
-        var zoom = Math.min(z, 19), scale = Math.pow(2, z - zoom);
-        mapImage(["o", zoom, Math.floor(x / scale), Math.floor(y / scale)].join("/"), function (image) {
-            if (!image) { callback(null); return; }
-            callback(scale === 1 ? image.src : {src: image.src, scale: scale, x: x % scale, y: y % scale});
-        }, wanted);
+        rasterTile(roadSources(), z, x, y, callback, wanted);
     };
+    function roadSources() {
+        return googleRoad ? [["r", 21], ["o", 19]] : [["o", 19]];
+    }
     function readCoverage(value, key) {
         var data;
         try {
@@ -1029,7 +1236,7 @@
             if (!start || !Array.isArray(links)) continue;
             for (var j = 0; j < links.length; j++) {
                 var to = links[j], end = points[to];
-                if (!end || to === from) continue;
+                if (typeof to !== "number" || !end || to === from) continue;
                 var pair = Math.min(from, to) + "/" + Math.max(from, to);
                 if (seen[pair]) continue;
                 seen[pair] = true;
@@ -1044,47 +1251,46 @@
         coverage.open("GET", service + "settings.coverage.txt", false);
         coverage.send(null);
         if (coverage.responseText === "on") {
+            var linkGraph = readSetting("link-graph") === "on";
             global.WSU_ORIGINAL.guideTile = function (z, x, y, callback, wanted) {
-                mapImage(["g", z, x, y].join("/"), function (data) {
-                    if (data || z <= 17 || !wanted()) {
-                        if (wanted() && global.WSU_TRACE)
-                            global.WSU_TRACE.event("guide-tile-source", [z, x, y,
-                                data && data.src ? 1 : Array.isArray(data) ? 2 : 0,
-                                Array.isArray(data) ? data.length : 0]);
-                        callback(data);
-                        return;
+                function report(data) {
+                    if (!wanted()) return;
+                    trace("guide-tile-source",[z,x,y,data && data.src ? 1 : Array.isArray(data) ? 2 : 0,
+                        Array.isArray(data) ? data.length : 0]);
+                    callback(data);
+                }
+                function raster() { mapImage(["g", z, x, y].join("/"),report,wanted); }
+                if (!linkGraph || z < 17) return raster();
+                // Google's painted guide distinguishes dotted photo paths from
+                // roads. Use the link graph only when that layer is unavailable.
+                mapImage(["g",z,x,y].join("/"),function(data){
+                    if (data || !wanted()) { if (wanted()) report(data); return; }
+                    graphFallback();
+                },wanted);
+                function graphFallback(){
+                // One shared graph request covers 16 child tiles at zoom 19.
+                var scale = Math.pow(2,z-17), left = x%scale*256, top = y%scale*256;
+                mapImage(["v",17,Math.floor(x/scale),Math.floor(y/scale)].join("/"),function(parent) {
+                    if (!wanted()) return;
+                    if (!Array.isArray(parent)) return report(null);
+                    var lines = [];
+                    for (var i=0; i<parent.length; i++) {
+                        var p=parent[i], a=p[0]*scale-left, b=p[1]*scale-top;
+                        var c=p[2]*scale-left, d=p[3]*scale-top;
+                        if (Math.max(a,c)>=-2 && Math.min(a,c)<=258 &&
+                            Math.max(b,d)>=-2 && Math.min(b,d)<=258) lines.push([a,b,c,d]);
                     }
-                    var scale = Math.pow(2, z - 17), left = x % scale * 256, top = y % scale * 256;
-                    mapImage(["g", 17, Math.floor(x / scale), Math.floor(y / scale)].join("/"), function (parent) {
-                        if (!Array.isArray(parent)) {
-                            if (global.WSU_TRACE)
-                                global.WSU_TRACE.event("guide-tile-source", [z, x, y, 0, 0]);
-                            callback(null);
-                            return;
-                        }
-                        // Use road geometry at close zooms so its stroke stays the same width.
-                        var lines = [];
-                        for (var i = 0; i < parent.length; i++) {
-                            var part = parent[i];
-                            var x1 = part[0] * scale - left, y1 = part[1] * scale - top;
-                            var x2 = part[2] * scale - left, y2 = part[3] * scale - top;
-                            if (Math.max(x1, x2) >= -2 && Math.min(x1, x2) <= 258 &&
-                                Math.max(y1, y2) >= -2 && Math.min(y1, y2) <= 258)
-                                lines.push([x1, y1, x2, y2]);
-                        }
-                        if (global.WSU_TRACE)
-                            global.WSU_TRACE.event("guide-tile-source", [z, x, y, 3, lines.length]);
-                        callback(lines);
-                    }, wanted);
-                }, wanted);
+                    report(lines);
+                },wanted);
+                }
             };
         }
     } catch (error) {}
     function satelliteSources(z, x, y) {
-        if (z <= 14) return [["e", 14]];
+        var sources = googleSatellite && z !== 2 ? [["s", 21]] : [];
+        if (z <= 14) return sources.concat([["e", 14]]);
         var n = Math.pow(2, z), lng = 360 * (x + 0.5) / n - 180;
         var lat = 360 / Math.PI * Math.atan(Math.exp(Math.PI * (1 - 2 * (y + 0.5) / n))) - 90;
-        var sources = [];
         if (lng > -90.54 && lng < -82.24 && lat > 41.60 && lat < 48.43)
             sources.push(["m", 19]);
         if ((lng > -125 && lng < -66 && lat > 24 && lat < 50) ||
@@ -1097,7 +1303,9 @@
         return sources;
     }
     global.WSU_ORIGINAL.satelliteTile = function (z, x, y, callback, wanted) {
-        var sources = satelliteSources(z, x, y);
+        rasterTile(satelliteSources(z, x, y), z, x, y, callback, wanted);
+    };
+    function rasterTile(sources, z, x, y, callback, wanted) {
         function nextSource() {
             if (!wanted()) return;
             var source = sources.shift();
@@ -1115,7 +1323,7 @@
         nextSource();
     };
     global.WSU_ORIGINAL.map = function (z, x, y, nx, ny, layer, callback, viewport) {
-        if (nativeMapExport && (layer === "m" || layer === "p")) {
+        if (!googleRoad && nativeMapExport && (layer === "m" || layer === "p")) {
             var n = Math.pow(2, z);
             var crop = viewport || {x: 0, y: 0, width: nx * 256, height: ny * 256};
             request("static", [z, ((x % n) + n) % n, y, nx, ny, layer,
@@ -1144,7 +1352,7 @@
         function draw(i, j) {
             var tx = ((x + i) % n + n) % n, ty = y + j;
             if (ty < 0 || ty >= n) { done(); return; }
-            var sources = layer === "s" || layer === "y" ? satelliteSources(z, tx, ty) : [["o", 19]];
+            var sources = layer === "s" || layer === "y" ? satelliteSources(z, tx, ty) : roadSources();
             function trySource() {
                 if (!sources.length) { done(); return; }
                 var source = sources.shift(), nz = Math.min(z, source[1]), scale = Math.pow(2, z - nz);
@@ -1174,7 +1382,14 @@
             atob(value.slice(0, 212)).slice(102, 158) !== blankThumbnailScan);
     }
 
+    function guidePreview(spot) {
+        if (!selectedSphere) return false;
+        var loc = selectedSphere.Location;
+        return spot.panoidsv ? spot.panoidsv === loc.panoId :
+            Math.abs(spot.latsv-loc.lat)<0.000001 && Math.abs(wrapLongitude(spot.lngsv-loc.lng))<0.000001;
+    }
     function previewFromCache(spot) {
+        if (guidePreview(spot)) return null;
         var lat = Number(spot.latsv), lng = Number(spot.lngsv);
         var television = Number(spot.width) === 340 && Number(spot.height) === 251;
         var local = reefScene(spot.panoidsv, lat, lng);
@@ -1206,6 +1421,12 @@
     global.WSU_ORIGINAL.preview = function (spot, callback) {
         var width = spot.width || 240, height = spot.height || 190;
         var lat = Number(spot.latsv), lng = Number(spot.lngsv);
+        var yaw = Math.round(Number(spot.yawsv) || 0) % 360;
+        var pitch = Math.round(Math.max(-90, Math.min(90, Number(spot.pitch) || 0)));
+        if (guidePreview(spot)) {
+            load("ugc/" + selectedSphere.Location.panoId, callback);
+            return;
+        }
         var cached = previewFromCache(spot);
         var clueKey = spot.preferViewAngle && spot.fallbackCacheKey;
         if (!cached && clueKey && recommendationEntries[clueKey]) {
@@ -1218,8 +1439,6 @@
             return;
         }
         var capture = eventCapture(spot.panoidsv, lat, lng);
-        var yaw = Math.round(Number(spot.yawsv) || 0) % 360;
-        var pitch = Math.round(Math.max(-90, Math.min(90, Number(spot.pitch) || 0)));
         function load(id, notify) {
             var key = [id, width, height, yaw, pitch].join("/");
             if (thumbnails[key]) {

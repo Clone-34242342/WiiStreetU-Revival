@@ -87,7 +87,7 @@
         pane.appendChild(tiles);
         var credit=div.ownerDocument.createElement("div");
         credit.textContent="Google Maps";
-        credit.style.cssText="position:absolute;right:6px;bottom:4px;max-width:95%;background:#fff;color:#345;font:13px sans-serif;padding:2px 5px;pointer-events:none";
+        credit.style.cssText="position:absolute;right:6px;bottom:4px;max-width:95%;background:rgba(255,255,255,0.86);color:#263238;font:13px sans-serif;text-align:right;padding:1px 4px;pointer-events:none";
         pane.appendChild(credit);
         o._mapCredit=credit;
         o._mapCredit.style.display="none";
@@ -168,7 +168,7 @@
         var map=this, doc=map.div.ownerDocument, guide=kind==="guide", satellite=kind==="satellite";
         var layerKey="_"+kind+"Layer", tilesKey="_"+kind+"Tiles", tagKey="_"+kind+"Tag";
         var sourceZoom=guide?(z===16?17:Math.min(20,z)):z, size=256*Math.pow(2,z-sourceZoom);
-        var croppedRaster=satellite||kind==="road"&&z>19;
+        var croppedRaster=satellite||kind==="road";
         var x=Math.floor(l/size), y=Math.floor(t/size);
         var right=Math.ceil((l+w)/size), bottom=Math.ceil((t+h)/size);
         if(!map[layerKey]){
@@ -182,7 +182,7 @@
         surface.style.webkitTransform="translate("+offsetX+"px,"+offsetY+"px)";
         if(guide)map._guideGrid={x:x,y:y,size:size,offsetX:offsetX,offsetY:offsetY};
         var tag=[z,x,y,right,bottom].join("/");
-        if(tag===map[tagKey])return;
+        if(tag===map[tagKey]){if(croppedRaster&&map._creditLayer!==kind)showRasterCredits();return;}
         map[tagKey]=tag;
         if(kind==="road"&&global.WSU_TRACE&&Date.now()-(map._roadTraceTime||0)>750){
             map._roadTraceTime=Date.now();
@@ -222,8 +222,9 @@
             var item=needed[i];
             loadTile(item.key,item.tile,item.col,item.row);
         }
-        if(satellite)showSatelliteCredits();
-        function showSatelliteCredits(){
+        if(croppedRaster)showRasterCredits();
+        function showRasterCredits(){
+            map._creditLayer=kind;
             var credits={};
             var current=map[tilesKey];
             for(var key in current){
@@ -246,6 +247,7 @@
             }
             stillWanted.priority=function(){return tile._gridDistance;};
             tile._gridPending=true;
+            if(guide)checkDots(map,tile,sourceZoom,col,row,wanted);
             var request=global.WSU_ORIGINAL[kind+"Tile"];
             request(sourceZoom,col,row,function(data){
                 tile._gridPending=false;
@@ -279,7 +281,7 @@
                         image.style.cssText="position:absolute;width:"+pixels+"px;height:"+pixels+"px;max-width:none;left:"+(-256*data.x)+"px;top:"+(-256*data.y)+"px;";
                         image.src=data.src;
                         tile.appendChild(image);
-                        if(satellite)showSatelliteCredits();
+                        if(croppedRaster)showRasterCredits();
                     }else{
                         tile.src=data;
                         if(global.WSU_TRACE&&Date.now()-(map._roadTileTraceTime||0)>750){
@@ -313,7 +315,7 @@
             // Draw directly: encoding a PNG with toDataURL crashes its encoder.
             var canvas=doc.createElement("canvas"), context=null;
             try{context=canvas.getContext&&canvas.getContext("2d");}catch(error){}
-            if(context){canvas._coverageContext=context;return canvas;}
+            if(context && context.createImageData && context.putImageData){canvas._coverageContext=context;return canvas;}
             var fallback=doc.createElement("div");
             fallback._coverageSegments=[];
             return fallback;
@@ -331,16 +333,31 @@
             var factor=pixels/256;
             var padding=coveragePadding*factor;
             tile.width=pixels+2*padding;tile.height=pixels+2*padding;
-            context.strokeStyle="#24a5f7";
-            context.lineWidth=3*pixels/size;
-            context.lineCap="round";
-            context.beginPath();
+            // Wii U WebKit sometimes fills the entire canvas when stroking
+            // short paths. Rasterize bounded disks along each projected link.
+            var frame=context.createImageData(tile.width,tile.height), rgba=frame.data;
+            var radius=1.5*pixels/size, limit=radius+0.5;
             for(var c=0;c<lines.length;c++){
-                var part=lines[c];
-                context.moveTo(part[0]*factor+padding,part[1]*factor+padding);
-                context.lineTo(part[2]*factor+padding,part[3]*factor+padding);
+                var part=lines[c], ax=part[0]*factor+padding, ay=part[1]*factor+padding;
+                var dx=(part[2]-part[0])*factor, dy=(part[3]-part[1])*factor;
+                var steps=Math.ceil(Math.max(Math.abs(dx),Math.abs(dy)));
+                if(!steps || steps>pixels*4)continue;
+                for(var j=0;j<=steps;j++){
+                    var px=ax+dx*j/steps, py=ay+dy*j/steps;
+                    if(px < -limit || py < -limit || px > frame.width+limit || py > frame.height+limit)continue;
+                    var xmax=Math.min(frame.width,Math.ceil(px+limit)), ymax=Math.min(frame.height,Math.ceil(py+limit));
+                    for(var y=Math.max(0,Math.floor(py-limit));y<ymax;y++){
+                        for(var x=Math.max(0,Math.floor(px-limit));x<xmax;x++){
+                            var u=x+0.5-px, v=y+0.5-py, d=u*u+v*v;
+                            if(d>=limit*limit)continue;
+                            var k=(y*frame.width+x)*4;
+                            rgba[k]=36;rgba[k+1]=165;rgba[k+2]=247;
+                            rgba[k+3]=Math.max(rgba[k+3],Math.min(255,255*(limit-Math.sqrt(d))));
+                        }
+                    }
+                }
             }
-            context.stroke();
+            context.putImageData(frame,0,0);
             tile._coverageVisible=true;
             tile.style.visibility="visible";
             return;
@@ -398,27 +415,54 @@
         if(!this._guideCredit){
             this._guideCredit=this.div.ownerDocument.createElement("div");
             this._guideCredit.textContent="Street View © Google";
-            this._guideCredit.style.cssText="position:absolute;left:6px;bottom:4px;background:#fff;color:#345;font:13px sans-serif;padding:2px 5px;pointer-events:none;";
+            this._guideCredit.style.cssText="position:absolute;left:6px;bottom:4px;background:rgba(255,255,255,0.86);color:#263238;font:13px sans-serif;text-align:right;padding:1px 4px;pointer-events:none;";
             this.pane.appendChild(this._guideCredit);
         }
         this._guideCredit.style.display="block";
+    };
+    function checkDots(map, tile, z, col, row, wanted) {
+        if (!global.WSU_ORIGINAL.checkGuideDots || z<17) return;
+        setTimeout(function(){
+            function visible(){return wanted() && map.div.offsetWidth && map.div.offsetHeight;}
+            visible.priority=function(){return tile._gridDistance;};
+            if(!visible())return;
+            global.WSU_ORIGINAL.checkGuideDots(z,col,row,visible,function(dots){
+                if(!visible())return;
+                var previous=tile._verifiedDots || [];
+                for(var i=previous.length;i<dots.length;i++){
+                    var icon=tile.ownerDocument.createElement("span");
+                    icon.style.cssText="position:absolute;pointer-events:none;width:9px;height:9px;border:2px solid #1089be;background:#bdefff;border-radius:50%;margin:-6.5px;z-index:1;";
+                    icon.style.left=dots[i].x*100/256+"%";
+                    icon.style.top=dots[i].y*100/256+"%";
+                    tile.appendChild(icon);
+                    tile._coverageVisible=true;
+                    tile.style.visibility="visible";
+                }
+                tile._verifiedDots=dots.slice();
+            });
+        },televisionMapHost(map)?650:240);
+    }
+    Map.prototype.guideCenterScene=function(){
+        var hit=this.guideTapPoint(new Point(this.div.clientWidth/2,this.div.clientHeight/2));
+        return hit.scene||null;
     };
     Map.prototype.guideTapPoint=function(point){
         if(!this._guideVisible||!this._guideTiles||!this._guideGrid)return point;
         var grid=this._guideGrid, size=grid.size, closest=12*12, hit=point;
         for(var key in this._guideTiles){
-            var tile=this._guideTiles[key], rings=tile._gridData&&tile._gridData.rings;
-            if(!rings||!rings.length||!tile.firstChild||tile.firstChild.complete===false)continue;
+            var tile=this._guideTiles[key], dots=tile._verifiedDots;
+            if(!dots||!dots.length)continue;
             var indices=key.split("/").map(Number);
             var x=grid.offsetX+(indices[1]-grid.x)*size;
             var y=grid.offsetY+(indices[2]-grid.y)*size;
             if(point.x<x-12||point.y<y-12||point.x>x+size+12||point.y>y+size+12)continue;
-            for(var i=0;i+1<rings.length;i+=2){
-                var rx=x+rings[i]*size/256, ry=y+rings[i+1]*size/256;
+            for(var i=0;i<dots.length;i++){
+                var rx=x+dots[i].x*size/256, ry=y+dots[i].y*size/256;
                 var dx=rx-point.x, dy=ry-point.y, distance=dx*dx+dy*dy;
                 if(distance<=closest){
                     closest=distance;
                     hit=new Point(rx,ry);
+                    hit.scene=dots[i].scene;
                 }
             }
         }
@@ -461,8 +505,7 @@
         if(o._mapType==="roadmap"&&global.WSU_ORIGINAL.roadTile){
             o._drawTileGrid("road",z,l,t,w,h);
             o._mapImage.style.display="none";
-            o._mapCredit.textContent="© OpenStreetMap contributors";
-            o._mapCredit.style.display="block";
+
             o._updateGuide(z,l,t,w,h);
             return;
         }
@@ -504,7 +547,7 @@
     };
     Map.prototype.projection=function(){
         var o=this;
-        var scale=360/(256*Math.pow(2,o._zoom));
+        var scale=360/(256*Math.pow(2,Math.max(0,Math.min(21,Math.round(o._zoom)))));
         var ox=o.div.clientWidth/2,oy=o.div.clientHeight/2;
         var c=o._center, cy=Math.log(Math.tan(Math.PI/4+c.lat()*Math.PI/360))*180/Math.PI;
         var to=function(p){var py=Math.log(Math.tan(Math.PI/4+p.lat()*Math.PI/360))*180/Math.PI;return new Point(ox+(p.lng()-c.lng())/scale,oy-(py-cy)/scale);};

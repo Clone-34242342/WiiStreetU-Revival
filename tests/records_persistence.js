@@ -294,7 +294,7 @@ if (process.argv.length === 4) {
                 records.panorama(fallback.panoid);
                 view._model.getLookAt = () => fallbackCamera;
                 view._model.getFov = () => 30;
-                assert.equal(records.touch(427, 240, fallbackDisk, view), true, entry.id + " fallback tap");
+                assert.equal(records.touch(427, 240, fallbackDisk, view), group === 0 || !!entry.link, entry.id + " fallback tap");
                 assert.equal(records.touch(427, 240, fallbackDisk, view), false, entry.id + " repeated fallback tap");
             }
 
@@ -323,6 +323,16 @@ if (process.argv.length === 4) {
                 assert.equal(records.touch(427, 240, disk, view), true, entry.id);
                 assert.equal(records.touch(427, 240, disk, view), false, entry.id);
                 assert.equal(JSON.parse(serialized)[entry.id]?.getFlag, 4096, entry.id);
+                assert.equal(marker.children[3].style.display, "block");
+                assert.equal(marker.children[3].children[0].textContent,
+                    prepared.capture_label.replace("【mystery_number】", entry.num));
+                records.panorama("away");
+                records.panorama(entry.panoid);
+                records.update(view);
+                assert.equal(marker.children[3].style.display, "none");
+                assert.equal(marker.children[2].style.display, "block");
+                assert.equal(marker.children[2].textContent, String(entry.num));
+                assert.equal(records.touch(427, 240, disk, view), false);
             } else {
                 const destination = prepared.records.find(row => row.id === entry.link);
                 let jumps = 0;
@@ -331,7 +341,7 @@ if (process.argv.length === 4) {
                     assert.deepEqual([coordinates.lat, coordinates.lng], destination.latlng.split(",").map(Number));
                     jumps++;
                 };
-                assert.equal(records.touch(427, 240, disk, view), true, entry.id);
+                assert.equal(records.touch(427, 240, disk, view), !!destination, entry.id);
                 assert.equal(records.touch(427, 240, disk, view), false, entry.id);
                 for (const task of pending.splice(0)) task.callback();
                 assert.equal(jumps, destination ? 1 : 0, entry.id);
@@ -341,4 +351,41 @@ if (process.argv.length === 4) {
     });
     assert.equal(saves, 28);
     assert.ok(records.read(prepared, { load: () => serialized }).every(entry => entry.completed));
+}
+
+// Discovery with actual dialog roots, independently of any saved game.
+{
+    const events = [], notices = [];
+    const root = {
+        ownerDocument: container.ownerDocument, querySelector: () => container,
+        appendChild(n) { notices.push(n); n.parentNode = this; },
+        removeChild(n) { notices.splice(notices.indexOf(n), 1); }
+    };
+    const v = {...view, getElement: key => key === "gp" ? root : null,
+        _model: {getLookAt: () => ({yaw:0,pitch:0}), getFov: () => 45},
+        _dispatchSoundEvent2: e => events.push(e),
+        _enumXFlag:{NO_SV:1}, _enumUiFlag:{NO_SV:1},
+        _setXFlag(){this._xFlag=1;}, _removeXFlag(){this._xFlag=0;},
+        _setUiFlag(){this._uiFlag=1;}, _removeUiFlag(){this._uiFlag=0;}
+    };
+    let data = "{}";
+    const disk = {load:(k,d)=>k==="wataru"?data:d, save:(k,x)=>{data=x;}};
+    pending.length=0;
+    records.prepare({...encounterCatalog, "742":"Stamp message"},disk);
+    records.panorama("third");
+    records.update(v);
+    const start=parseFloat(marker.style.top);
+    for(let i=0;i<60;i++) records.update(v);
+    assert.ok(parseFloat(marker.style.top)>start);
+    assert.equal(records.touch(427,240,disk,v),true);
+    assert.deepEqual(events,["treasure-announce","treasure-get"]);
+    assert.equal(pending[0].delay,2000);
+    pending.shift().callback();
+    assert.equal(notices[0].children[0].textContent,"Stamp message");
+    assert.equal(pending[0].delay,3000);
+    records.panorama("away");
+    assert.equal(notices.length,0);
+    assert.equal(v._xFlag|v._uiFlag,0);
+    pending.shift().callback();
+    console.log("PASS: bob, one announcement, discovery jingle, stamp timing and departure cleanup");
 }
