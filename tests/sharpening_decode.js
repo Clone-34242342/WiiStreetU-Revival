@@ -5,7 +5,7 @@ const vm = require("node:vm");
 
 const prepare = fs.readFileSync(path.join(__dirname, "../prepare.py"), "utf8");
 function patchStartingWith(prefix) {
-    const start = prepare.indexOf(prefix);
+    const start = prepare.indexOf(prefix, prepare.indexOf("def install_panorama_detail_settings("));
     assert.notEqual(start, -1);
     return prepare.slice(start, prepare.indexOf("'''", start));
 }

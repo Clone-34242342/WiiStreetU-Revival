@@ -65,6 +65,11 @@
     };
     var eventMode = readSetting("historical-events") || "on";
     var stepTileRoute = readSetting("step-priority") === "on";
+    var parallelDetail = readSetting("parallel-detail") === "on";
+    var detailSlots = parallelDetail && readSetting("four-detail") === "on" ? 4 : 2;
+    var pipelineDetail = detailSlots === 4 && readSetting("pipelined-detail") === "on";
+    global.WSU_ORIGINAL.detailSlots = detailSlots;
+    global.WSU_ORIGINAL.parallelDetail = parallelDetail;
     var preferPreV96 = readSetting("pre-v96-google") !== "no";
     var nativeMapExport = readSetting("native-map-export") === "on";
     // Enable the new drawing surface only in the Cemu test adapter for now.
@@ -219,7 +224,7 @@
         var completed = false;
         // Nintendo's original StreetView timeout is 30 seconds. A queued
         // native HTTPS fetch must not be declared missing after 12 seconds.
-        var isPanoramaTile = route === "step" || route === "tile";
+        var isPanoramaTile = route === "step" || route === "detail" || route === "tile";
         var timer = setTimeout(function () {
             if (global.WSU_TRACE)
                 global.WSU_TRACE.event("request-timeout", [isPanoramaTile ? 1 : 0, attempt]);
@@ -236,7 +241,13 @@
                 var backoff = Math.pow(2, Math.min(attempt - 1, 3));
                 // Poll quickly through the usual walking fetch, then back off
                 // so a slow request stays within the bridge's 99-poll limit.
-                var delay = route === "step" ? (attempt <= 12 ? 100 : 360) : Math.min(720, 180 * backoff);
+                // Metadata gates the first tile. Keep the short interval for
+                // typical fetches, without speeding up background map polls.
+                var preview = route === "tile" && detailSlots === 4 &&
+                    args.split("/", 1)[0] === global.WSU_ORIGINAL.forwardPreview;
+                var delay = Math.min(720, 180 * backoff);
+                if (preview || route === "step" || route === "detail" || route === "meta")
+                    delay = attempt <= 12 ? 100 : 360;
                 retry = setTimeout(load, delay);
                 return;
             }
@@ -275,15 +286,32 @@
     function isWalkingTile(job) {
         return job.key.split("/", 1)[0] === global.WSU_ORIGINAL.walkingDestination;
     }
+    function visibleDetail(job) {
+        return parallelDetail && job.detail && !global.WSU_ORIGINAL.walkingDestination &&
+            job.key.split("/", 1)[0] === global.WSU_ORIGINAL.refiningPanorama;
+    }
+    // A burst of four cold TLS handshakes can time out together on Wii U.
+    // Warm one connection first. Allow one queued tile behind three workers.
+    var detailWarmUntil = 0, detailBlockedUntil = 0;
     function pumpTileRequests() {
-        while (activeTileRequests < 3 || (activeTileRequests === 3 && !activeStepRequests)) {
+        // Reserve space for both level-one tiles even with background work in flight.
+        var stepSlots = stepTileRoute ? 2 : 1;
+        var ceiling = pipelineDetail ? 5 : 3;
+        var now = Date.now();
+        var visibleSlots = detailSlots === 4 && now >= detailWarmUntil ? 1 : (pipelineDetail ? 4 : 2);
+        while (activeTileRequests < ceiling ||
+               (activeTileRequests < ceiling + stepSlots && activeStepRequests < stepSlots)) {
             var selected = -1;
             var bestPriority = Infinity;
             for (var i = 0; i < tileRequests.length; ++i) {
                 var candidate = tileRequests[i];
-                var priority = isWalkingTile(candidate) ? 0 : candidate.detail ? 2 : 1;
-                if (activeTileRequests >= 3 && priority !== 0) continue;
-                if (priority === 2 && activeDetailRequests >= 2) continue;
+                var priority = isWalkingTile(candidate) ? 0 : visibleDetail(candidate) ? 1 : candidate.detail ? 3 : 2;
+                // Extra capacity belongs only to refinement. Keep room for one
+                // forward preview even when all four detail slots are occupied.
+                var limit = priority === 1 ? ceiling : Math.max(3, activeDetailRequests + 1);
+                if (priority && activeTileRequests >= limit) continue;
+                if (priority === 1 && now < detailBlockedUntil) continue;
+                if (priority && candidate.detail && activeDetailRequests >= (priority === 1 ? visibleSlots : 2)) continue;
                 if (priority < bestPriority) {
                     selected = i;
                     bestPriority = priority;
@@ -299,14 +327,34 @@
         ++activeTileRequests;
         if (walking) ++activeStepRequests;
         if (job.detail) ++activeDetailRequests;
-        job.cancelActive = request(walking && stepTileRoute ? "step" : "tile", job.key, function (value) {
+        var route = walking && stepTileRoute ? "step" : visibleDetail(job) ? "detail" : "tile";
+        var startedAt = Date.now();
+        function receiveTile(value) {
+            // Retry only a failed level-one tile of the current step. Keep its
+            // slot and successful sibling instead of escalating to eight tiles.
+            if (!value && route === "step" && job.key.split("/")[1] === "1" &&
+                    !job.retried && isWalkingTile(job) && Date.now() - startedAt < 6000) {
+                job.retried = true;
+                trace("walk-tile-retry", [Date.now() - startedAt]);
+                job.cancelActive = request(route, job.key, receiveTile);
+                return;
+            }
             --activeTileRequests;
             if (walking) --activeStepRequests;
             if (job.detail) --activeDetailRequests;
+            if (route === "detail" && !job.canceling && detailSlots === 4) {
+                if (value) detailWarmUntil = Date.now() + 12000;
+                else {
+                    detailWarmUntil = 0;
+                    detailBlockedUntil = Date.now() + 500;
+                    setTimeout(pumpTileRequests, 510);
+                }
+            }
             job.callback(value);
             if (job.canceling) setTimeout(pumpTileRequests, 0);
             else pumpTileRequests();
-        });
+        }
+        job.cancelActive = request(route, job.key, receiveTile);
     }
     function queueTileRequest(key, detail, callback) {
         var job = {key: key, detail: detail, callback: callback, started: false};
@@ -324,7 +372,7 @@
             return true;
         };
     }
-    trace("tile-queue-settings", [3, 2, 30000]);
+    trace("tile-queue-settings", [pipelineDetail ? 5 : 3, 2, 30000, detailSlots === 4 ? 1 : 0]);
 
     function parameter(url, name) {
         var field = new RegExp("[?&]" + name + "=([^&]+)").exec(url);
@@ -686,6 +734,12 @@
         var timer = setTimeout(function () { callback(url); }, 0);
         return function () { clearTimeout(timer); };
     }
+
+    // A partial SD installation can have scene metadata without the JPEGs.
+    // Keep the metadata for navigation and bypass missing tiles for this session.
+    global.WSU_ORIGINAL.invalidateLocalTiles = function (url) {
+        delete recommendationTiles[parameter(url, "panoid")];
+    };
 
     global.WSU_ORIGINAL.image = function (url, callback) {
         var id = parameter(url, "panoid");

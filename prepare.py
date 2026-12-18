@@ -378,6 +378,159 @@ def insert_once(path, anchor, replacement):
     path.write_bytes(content.replace(anchor, replacement))
 
 
+def recover_detail(model, view):
+    anchor = b'var highDetailPending=false, refinementCeiling=5;'
+    insert_once(model, anchor, anchor + b'''
+var detailRetries=0, detailRetryTimer=null;
+function resetDetailRetry(){
+    clearTimeout(detailRetryTimer);
+    detailRetryTimer=null;
+    detailRetries=0;
+}
+function retryDetail(shown,level){
+    if(detailRetryTimer!==null)return true;
+    if(detailRetries>=2)return false;
+    var id=shown.panoId, attempt=++detailRetries;
+    _self.traceBalancePanorama("detail-retry",id,[attempt]);
+    var timer=setTimeout(function(){
+        if(timer!==detailRetryTimer)return;
+        detailRetryTimer=null;
+        if(shown!==_self._displayedTileList||id!==_self._currentPanoId||
+           id!==_self._processingPanoId||window.WSU_ORIGINAL.refiningPanorama!==id)return;
+        if(window.WSU_ORIGINAL.sharpenPanoramaDetail<level){
+            window.WSU_ORIGINAL.refiningPanorama=null;
+            return;
+        }
+        if(shown.parent.isLoading){
+            if(!retryDetail(shown,level))window.WSU_ORIGINAL.refiningPanorama=null;
+            return;
+        }
+        _self._svPrecache.loadMoreTileList(shown.parent,level);
+    },attempt===1?750:2500);
+    detailRetryTimer=timer;
+    return true;
+}
+''')
+    for anchor in (b'function arrivalZoom(data, level){', b'this.gotoPanorama=function(panoId,latLng,radius,tag,level){'):
+        insert_once(model, anchor, anchor+b'resetDetailRetry();')
+    anchor = b'refinementCeiling=Math.min(refinementCeiling,e.tileList.zoomLevel-1);'
+    insert_once(model, anchor, b'''if(e.tileList.zoomLevel>=1&&e.tileList.zoomLevel<=5&&shown.zoomLevel<e.tileList.zoomLevel&&
+        window.WSU_ORIGINAL.sharpenPanoramaDetail>=e.tileList.zoomLevel&&retryDetail(shown,e.tileList.zoomLevel))return;
+    ''' + anchor)
+    anchor = b'_self._model.loadHiQualityPanorama()};this._loadCountryCode='
+    insert_once(view, anchor, b'''if(_self._model.loadHiQualityPanorama()===false&&
+        Date.now()<_self._walkDetailDeadline+12000){
+    _self._lv3Timer.start();
+}
+};this._loadCountryCode=''')
+
+
+def guard_walk_prefetch(model):
+    # The cache and foreground callbacks may share a metadata response.
+    # Only the foreground callback should choose the arrival tile level.
+    anchor = b'if(tag==gm.models.SvModel.MOVE_TYPE.ARROW1||tag==gm.models.SvModel.MOVE_TYPE.ARROW2){var nextPanoId='
+    insert_once(model, anchor, b'''
+if(type===_self.DOWNLOAD_TYPE.CACHE && tag===gm.models.SvModel.MOVE_TYPE.ARROW &&
+   window.WSU_ORIGINAL.walkingDestination){
+    _self.traceBalancePanorama("walk-skip-prefetch",e.data.Location.panoId,[level]);
+    return;
+}
+''' + anchor)
+
+
+def defer_street_view_guide(app):
+    view = app / "js/gm/views/SvViewModel.js"
+    anchor = b'this._onShow=function(display){'
+    insert_once(view, anchor, b"""
+var pendingGuide = false, guideImageReady = false;
+function presentGuideWhenReady() {
+    if (!pendingGuide || !guideImageReady || _self.telop()) return;
+    pendingGuide = false;
+    _self._showFirstGuide();
+}
+""" + anchor)
+    anchor = b'_self.goToBySaveData();_self._resetCameraZoom();'
+    insert_once(view, anchor, b"""
+pendingGuide = display === "gp" && !WSU_SLIDESHOW.active() && !WSU_ROUTE_PLAYBACK.active();
+guideImageReady = false;
+""" + anchor)
+    insert_once(view, b'else{_self._showFirstGuide()}WSU_SLIDESHOW.show',
+                b'else if(_self._isTrainingMode){_self._showFirstGuide()}WSU_SLIDESHOW.show')
+    anchor = b'showArrivalBanner(e);'
+    insert_once(view, anchor, anchor + b'guideImageReady=true;presentGuideWhenReady();')
+    anchor = b'_self._hideTelop()};this.onClickPolicy='
+    insert_once(view, anchor, b'_self._hideTelop();presentGuideWhenReady()};this.onClickPolicy=')
+    anchor = b'this._onHide=function(display){if(display==="gp"){'
+    insert_once(view, anchor, anchor + b'pendingGuide=false;guideImageReady=false;')
+    anchor = b'guide.guide1(true);'
+    insert_once(view, anchor, anchor + b'if(window.WSU_TRACE)window.WSU_TRACE.event("street-guide-visible",[1]);')
+
+
+def install_arrival_banner(app):
+    view = app / "js/gm/views/SvViewModel.js"
+    anchor = b'this.goToBySaveData=function(){'
+    insert_once(view, anchor, b"""
+var arrivalName = "";
+function showArrivalBanner(e) {
+    var name = arrivalName;
+    arrivalName = "";
+    if (!name || WSU_SLIDESHOW.active() || WSU_ROUTE_PLAYBACK.active()) return;
+    var location = e.data.Location || {};
+    var banner = _self._telop || _self._createTelopData(
+        location.country, location.region, location.description || name);
+    if (!banner.country && !banner.region && !banner.description) banner.description = name;
+    banner.imageDate = e.imageDate || "";
+    banner.elevation = "-";
+    _self._showTelop();
+    _self._isTelopEnabled = false;
+    _self.telop(banner);
+    _self._dispatchDialogEvent("telop", "", "", banner);
+    if (window.WSU_TRACE) window.WSU_TRACE.event("arrival-banner-open", [1]);
+}
+""" + anchor)
+    anchor = b'pendingFavoriteLook=spot&&spot.favoriteLook||null;'
+    insert_once(view, anchor, anchor + br"""
+arrivalName = spot && spot.name && !_self._isTrainingMode &&
+    !WSU_SLIDESHOW.active() && !WSU_ROUTE_PLAYBACK.active() ?
+    String(spot.name).replace(/\\n|\n/g, " ").trim() : "";
+if (window.WSU_TRACE) window.WSU_TRACE.event("arrival-banner-request",
+    [!!spot, !!arrivalName, _self._isFirstTime]);
+""")
+    anchor = b'_self._cachePanorama(e.data);var favoriteLook=pendingFavoriteLook;'
+    insert_once(view, anchor, b'showArrivalBanner(e);' + anchor)
+    for anchor in (b'this._onSvError=function(e){', b'this._onHide=function(display){if(display==="gp"){'):
+        insert_once(view, anchor, anchor + b'arrivalName="";')
+    anchor = b'this.onTelopAnimEnd=function(){'
+    insert_once(view, anchor, anchor + b'if(window.WSU_TRACE)window.WSU_TRACE.event("arrival-banner-end",[1]);')
+
+
+def preserve_street_view_names(app):
+    # The coordinates-only geocoder cannot fill missing address components.
+    # Preserve partial labels and leave the fallback for truly unnamed points.
+    loader = app / "js/gm/util/PlaceName.js"
+    insert_once(loader,
+                b'if(region==""&&description!=""){description=""}if(country==""||(region===""&&description===""))',
+                b'if(!country.trim() && !region.trim() && !description.trim())')
+    insert_once(loader, b'if(country==""){return""}var placeName',
+                b'if(!country.trim()){return (region+" "+description).trim()}var placeName')
+
+
+def install_tile_recovery(app):
+    loader = app / "js/gm/data/TileLoader.js"
+    # Preserve the Google request across a failed SD decode and any later retry.
+    insert_once(loader, b"tile.url = data;", b"""
+        var local = data.indexOf("recommendation-cache/tiles/") === 0;
+        if (!local) tile.url = data;""")
+    insert_once(loader, b"generation: requestGeneration}", b"generation: requestGeneration, local: local}")
+    insert_once(loader, b"tile.isLoaded=false;_self._dispatchErrorEvent", b"""
+if (e.tag.local) {
+    WSU_ORIGINAL.invalidateLocalTiles(tile.url);
+    _self._loadTile(tile, tile.url, e.tag.tag);
+    return;
+}
+tile.isLoaded=false;_self._dispatchErrorEvent""")
+
+
 def install_map_tap(app):
     drag = app / "js/gm/util/MapDragLayer.js"
     insert_once(drag, b"var downX=0;var downY=0;", b"var downX=0,downY=0,startX=0,startY=0,tap=true;")
@@ -516,6 +669,52 @@ def install_search_keyboard_trace(app):
                 b'if(e.isDismiss)return;')
 
 
+def defer_miiverse_connection(app):
+    path = app / "js/gm/data/Miiverse.js"
+    # Register the original listeners and read parental controls at boot.
+    # Only start the optional network service on a post or browse request.
+    insert_once(path, b'miiverse.initialize(100);', b'')
+    anchor = b'this.canDownload=function(callback,quietIfUnavailable){'
+    insert_once(path, anchor, b"""
+var communityStarted=false, communityDone=false, communityWaiters=[];
+function finishCommunity(){
+    communityDone=true;
+    var pending=communityWaiters;
+    communityWaiters=[];
+    for(var i=0;i<pending.length;i++)pending[i]();
+}
+function waitForCommunity(retry, unavailable){
+    if(communityDone)return false;
+    var timer=setTimeout(function(){
+        var index=communityWaiters.indexOf(ready);
+        if(index<0)return;
+        communityWaiters.splice(index,1);
+        unavailable();
+    },7500);
+    function ready(){clearTimeout(timer);retry();}
+    communityWaiters.push(ready);
+    if(!communityStarted){
+        communityStarted=true;
+        try{_self._miiverse.initialize(100);}
+        catch(error){finishCommunity();}
+    }
+    return true;
+}
+""" + anchor + b"""
+if(waitForCommunity(function(){_self.canDownload(callback,quietIfUnavailable);},
+    function(){if(callback)callback(false);}))return;
+""")
+    anchor = b'this.canUpload=function(callback,isEmphasis){'
+    insert_once(path, anchor, anchor + b"""
+if(waitForCommunity(function(){_self.canUpload(callback,isEmphasis);},
+    function(){if(callback)callback(2);}))return;
+""")
+    for anchor in (b'Debug.log("!! Initialize failed..")',
+                   b'Debug.log("> Community ID: "+_self._communityID)}',
+                   b'Debug.log("Miiverse._onDownloadCommunityFailed",e);HomeButtonManager.getInstance().enable(HomeButtonManager.MIIVERSE_COMMUNITY)'):
+        insert_once(path, anchor, anchor + b';finishCommunity()')
+
+
 def install_miiverse_loading_timeout(app):
     miiverse = app / "js/gm/data/Miiverse.js"
     anchor = b'this.canDownload=function(callback){var dialog=DialogHandler.getInstance();'
@@ -645,6 +844,21 @@ def install_records_view(app, regional_app):
          b'if(WSU_RECORDS.touch(x,y,SaveData.getInstance(),_self))return;'),
     ):
         insert_once(street_view, anchor, anchor + addition)
+
+
+def install_slideshow_startup(app):
+    # Both displays must finish the same transition before HOME is released.
+    base = app / "js/gm/views/ViewModelBase.js"
+    anchor = b'this._goToSv3=function(transition){'
+    insert_once(base, anchor, anchor + b"""
+if(window.WSU_SLIDESHOW && WSU_SLIDESHOW.active()){
+    _self._dispatchChangeEvent([
+        {cmd:"replace",id:"#sv-view",display:"gp"},
+        {cmd:"replace",id:"#sv-view",display:"tv"}
+    ],transition);
+    return;
+}
+""")
 
 
 def install_slideshow(app, regional_app, title_id):
@@ -815,6 +1029,7 @@ def install_slideshow(app, regional_app, title_id):
                 b'if(button===ControllerButton.GAMEPAD_A&&titleMode!==1){'
                 b'[_self.startBalanceBoard,_self.startGamePad,_self.startSlideshow][titleMode]();return;}'
                 b'return titleDown(button);};this.init=function(){')
+    install_slideshow_startup(app)
     shutil.copyfile(ROOT / "payload/slideshow.js", app / "slideshow.js")
     renderer = app / "js/gm/io/Renderer.js"
     anchor = b'yaw=lookAt.yaw;pitch=lookAt.pitch;roll=lookAt.roll;'
@@ -853,6 +1068,102 @@ def install_slideshow(app, regional_app, title_id):
                 b'<script src="slideshow.js"></script>' + anchor)
 
 
+def install_progressive_detail(app):
+    gm = app / 'js/gm'
+    def change(file, old, new):
+        insert_once(gm / file, old.encode(), new.encode())
+
+    change('models/SvModel.js','window.WSU_ORIGINAL.refiningPanorama=shown.panoId;', '''
+window.WSU_ORIGINAL.refiningPanorama=shown.panoId;
+window.WSU_ORIGINAL.detailYaw=_self._renderer.getCameraYaw();
+''')
+    change('data/TileListLoader.js','var startTileX=0;for(var x=0;x<widthInTiles;x++){for(var y=0;y<heightInTiles;y++){var tile=_self._tileLoader.loadByPanoId(tileList.panoId,tileList.zoomLevel,x,y,tileList);tileList.tiles.push(tile)}', '''
+var state=window.WSU_ORIGINAL||{}, order=[], focus=tileList.zoomLevel>=1&&tileList.zoomLevel<=5&&tileList.panoId===state.refiningPanorama&&isFinite(state.detailYaw)&&data.Projection&&isFinite(data.Projection.pano_yaw_deg);
+var center=focus?_self._getStartTileX(+data.Projection.pano_yaw_deg,state.detailYaw,widthInTiles):0;
+for(var x=0;x<widthInTiles;x++)for(var y=0;y<heightInTiles;y++){
+ var dx=Math.abs(x-center)%widthInTiles;
+ order.push({x:x,y:y,score:Math.min(dx,widthInTiles-dx)+2*Math.abs(y-(heightInTiles-1)/2)});
+}
+if(focus)order.sort(function(a,b){return a.score-b.score||a.x-b.x||a.y-b.y;});
+for(var k=0;k<order.length;k++){var pos=order[k];
+tileList.tiles[pos.x*heightInTiles+pos.y]=_self._tileLoader.loadByPanoId(tileList.panoId,tileList.zoomLevel,pos.x,pos.y,tileList);
+''')
+    change('io/Renderer.js','tile.isCached=true;_self._dispatchDecompressedEvent', '''tile.isCached=true;
+if(_self.progressiveTile&&tile.tag!=="prewarm")_self.progressiveTile(tile);
+_self._dispatchDecompressedEvent''')
+    change('models/SvModel.js','var pending=earlyDetail;', '''var pending=earlyDetail;
+if(pending.progressiveActive){
+    _self._renderer.enableSphere(pending.zoomLevel,false);
+    pending.progressiveActive=false;
+}''')
+    change('models/SvModel.js','earlyDetail=list;', '''earlyDetail=list;
+list.progressiveActive=false;
+_self._renderer.progressiveTile=function(tile){
+    var base=_self._displayedTileList, state=window.WSU_ORIGINAL;
+    if(list!==earlyDetail||tile.parent!==list||list.zoomLevel<1||list.zoomLevel>5||!base||
+       base.zoomLevel>=list.zoomLevel||base.parent!==list.parent||base.panoId!==list.panoId||
+       _self._currentPanoId!==list.panoId||_self._processingPanoId!==list.panoId||
+       state.refiningPanorama!==list.panoId||state.walkingDestination||
+       !tile.isCached||!tile.image||list.tiles.indexOf(tile)<0)return;
+    _self._renderer.setTile(tile);
+    if(!list.progressiveActive){
+        list.progressiveActive=true;
+        _self._renderer.enableSphere(list.zoomLevel,true);
+        _self.traceBalancePanorama("partial-ready",list.panoId,[list.zoomLevel,tile.x,tile.y,Date.now()]);
+    }
+};''')
+    change('models/SvModel.js','earlyDetail=null;\n    _self._renderer.releaseTileList(pending);',
+           'earlyDetail=null;_self._renderer.progressiveTile=null;\n    _self._renderer.releaseTileList(pending);')
+    change('models/SvModel.js','if(e.tileList===earlyDetail)earlyDetail=null;',
+           'if(e.tileList===earlyDetail){earlyDetail=null;_self._renderer.progressiveTile=null;}')
+    install_walk_hold(model=gm/'models/SvModel.js')
+
+
+def install_walk_hold(model):
+    insert_once(model, b'var earlyDetail=null;', b'''var earlyDetail=null;var walkingDetail=null;
+function holdWalkDetail(){
+    var shown=_self._displayedTileList;
+    if(!earlyDetail||!earlyDetail.progressiveActive||!shown||
+       shown.parent!==earlyDetail.parent||shown.panoId!==earlyDetail.panoId){
+        discardEarlyDetail();return;
+    }
+    if(walkingDetail&&walkingDetail!==earlyDetail)retireWalkDetail();
+    walkingDetail=earlyDetail;
+    earlyDetail=null;
+    _self._renderer.progressiveTile=null;
+    _self.traceBalancePanorama("detail-held",walkingDetail.panoId,[Date.now()]);
+}
+function retireWalkDetail(){
+    var old=walkingDetail;
+    if(!old)return;
+    walkingDetail=null;
+    old.progressiveActive=false;
+    _self._renderer.releaseTileList(old);
+    _self.traceBalancePanorama("detail-retired",old.panoId,[Date.now()]);
+}''')
+    anchor = b'discardEarlyDetail();\nwindow.WSU_ORIGINAL.refiningPanorama=null;\nwindow.WSU_ORIGINAL.walkingDestination='
+    insert_once(model, anchor, b'''if(tag===moveType.ARROW||tag===moveType.ARROW1||tag===moveType.ARROW2)
+    holdWalkDetail();
+else discardEarlyDetail();
+window.WSU_ORIGINAL.refiningPanorama=null;
+window.WSU_ORIGINAL.walkingDestination=''')
+    # The renderer retains the old sphere during the pan. Release only after
+    # it stops drawing, and never release a list claimed by a retry.
+    insert_once(model, b'earlyDetail=list;', b'''if(walkingDetail===list)walkingDetail=null;
+        earlyDetail=list;''')
+    anchor = b'_self._setPanoramaParameter(data,length,sphere,tileList.zoomLevel);'
+    insert_once(model, anchor, anchor + b'''
+if(walkingDetail){
+    (function(old){
+        if(old===tileList){walkingDetail=null;return;}
+        setTimeout(function(){
+            if(walkingDetail===old)retireWalkDetail();
+        },600+2*Config.StreetView.TRANSITION_TIMER);
+    })(walkingDetail);
+}''')
+    insert_once(model,b'this.clearAllCache=function(){',b'this.clearAllCache=function(){retireWalkDetail();')
+
+
 def install_panorama_detail_settings(app):
     renderer = app / "js/gm/io/Renderer.js"
     for arguments in (b'yaw,0.05,0,_self._fov,0', b'yaw,pitch,0,_self._fov,arrowAlpha'):
@@ -886,7 +1197,7 @@ function discardEarlyDetail(){
 }
 this._onProgressPrecache=function(e){
     var list=e.tileList;
-    if(list.zoomLevel!==3||list.panoId!==window.WSU_ORIGINAL.refiningPanorama||
+    if(list.zoomLevel<1||list.zoomLevel>5||list.panoId!==window.WSU_ORIGINAL.refiningPanorama||
             list.panoId!==_self._processingPanoId)return;
     if(earlyDetail!==list){
         discardEarlyDetail();
@@ -910,6 +1221,79 @@ this._onProgressPrecache=function(e){
     insert_once(model, anchor, b'''if(e.tag==="prewarm"||!e.tileList.isLoaded)return;
 if(e.tileList===earlyDetail)earlyDetail=null;
 ''')
+    insert_once(model, b'this.cachePanorama=function(panoId,latLng,radius,tag,level){', b'''var slideWarm=null, slideArrival=null;
+this.stopSlideshowPrefetch=function(destination){
+    slideArrival=null;
+    if(!slideWarm)return;
+    var warm=slideWarm;
+    slideWarm=null;
+    clearTimeout(warm.timer);
+    var sphere=warm.id&&_self._svPrecache.getSphere(warm.id);
+    var base=sphere&&sphere.tileLists[warm.base];
+    if(destination===warm.spot&&base&&base.isLoaded)
+        slideArrival=warm.data;
+    if(warm.decodeList&&(!slideArrival||!_self._isTileListCachedInNative(warm.decodeList)))
+        _self._renderer.releaseTileList(warm.decodeList);
+    if(sphere&&sphere.isLoading&&warm.id!==_self._processingPanoId)
+        _self._svPrecache.cancel(sphere);
+};
+this.prefetchSlideshowPanorama=function(spot){
+    var shown=_self._displayedTileList;
+    if(!shown||shown.panoId!==_self._processingPanoId||shown.parent.isLoading||
+            shown.zoomLevel<Math.min(refinementCeiling,
+                supportedDetail(shown.parent.data,window.WSU_ORIGINAL.sharpenPanoramaDetail)))return false;
+    if(slideWarm)return true;
+    var warm=slideWarm={spot:spot};
+    var query="?panoid="+encodeURIComponent(spot.panoidsv)+"&ll="+
+        encodeURIComponent(spot.latsv+","+spot.lngsv)+"&radius=20";
+    window.WSU_ORIGINAL.meta(query,function(data){
+        if(slideWarm!==warm||!data||!_self._checkMetaFormat(data)||
+                data.Location.panoId===_self._processingPanoId||
+                shown!==_self._displayedTileList||shown.parent.isLoading)return;
+        var id=warm.id=data.Location.panoId;
+        warm.data=data;
+        var base=warm.base=arrivalDetailForSlideshow(data);
+        var detail=Math.min(3,supportedDetail(data,window.WSU_ORIGINAL.sharpenPanoramaDetail));
+        _self._downloadPanoramaDataByJSON(data,base,false,true);
+        // Downloads and native decode share the slide dwell, but slow
+        // transfers must not consume the decode budget.
+        var downloadDeadline=Date.now()+20000, decodeDeadline=0, decodeIndex=0;
+        function prepareTiles(){
+            if(slideWarm!==warm||shown!==_self._displayedTileList||shown.parent.isLoading)return;
+            var sphere=_self._svPrecache.getSphere(id);
+            var arrival=sphere&&sphere.tileLists[base];
+            var target=sphere&&sphere.tileLists[Math.max(base,detail)];
+            if(arrival&&arrival.isLoaded&&detail>base&&!target)
+                _self._svPrecache.loadMoreTileList(sphere,detail);
+            if(!decodeDeadline&&target&&target.isLoaded)decodeDeadline=Date.now()+10000;
+            if(Date.now()>=(decodeDeadline||downloadDeadline))return;
+            if(target&&target.isLoaded){
+                // Keep space for foreground tiles and avoid decoding alongside them.
+                if(shown.zoomLevel>3||!target.tileCount||target.tileCount>32||
+                        target.cachedCount===target.tileCount)return;
+                var renderer=_self._renderer;
+                if(!renderer.hasPendingTileDecode()&&decodeIndex<target.tileCount){
+                    if(!warm.decodeList){
+                        renderer.releaseTileList(target);
+                        warm.decodeList=target;
+                    }
+                    var tile=target.tiles[decodeIndex];
+                    renderer.addImageToCache(tile,"prewarm");
+                    if(tile._wsuDecodeQueued||tile.isCached)decodeIndex++;
+                }
+            }
+            warm.timer=setTimeout(prepareTiles,125);
+        }
+        warm.timer=setTimeout(prepareTiles,125);
+    });
+    return true;
+};
+function arrivalDetailForSlideshow(data){
+    if(offlinePanorama(data))return Config.StreetView.FIRST_LOAD_TILE_ZOOMLEVEL;
+    var initial=window.WSU_ORIGINAL.initialPanoramaDetail;
+    return supportedDetail(data,initial===2?1:initial);
+}
+this.cachePanorama=function(panoId,latLng,radius,tag,level){''')
     anchor = b'this.gotoPanorama=function(panoId,latLng,radius,tag,level){'
     insert_once(model, anchor, anchor + b'''var moveType=gm.models.SvModel.MOVE_TYPE;
 discardEarlyDetail();
@@ -920,6 +1304,14 @@ if(window.WSU_ORIGINAL.walkingDestination)
     _self.traceBalancePanorama("walk-start",panoId,[level,Date.now()]);
 else if(tag!==moveType.REFRESH)
     _self.traceBalancePanorama("area-start",panoId,[level,Date.now()]);''')
+    anchor = b'_self._svPrecache.cancelAll(panoId)}_self._downloadMetaData(panoId,latLng,radius,tag,level)};'
+    insert_once(model, anchor, b'''_self._svPrecache.cancelAll(panoId)}var prepared=slideArrival;
+slideArrival=null;
+if(prepared&&WSU_SLIDESHOW.active()){
+    _self._onSuccessJSON({data:prepared,tag:tag+_self.DOWNLOAD_TYPE.SPLIT_WORD+level});
+    return;
+}
+''' + b'_self._downloadMetaData(panoId,latLng,radius,tag,level)};')
     tiles_ready = b'_self.traceBalancePanorama("tiles-ready",tileList.panoId,[tileList.zoomLevel,tileList.tileCount]);'
     insert_once(model, tiles_ready, tiles_ready.replace(b'tileList.tileCount]', b'tileList.tileCount,Date.now()]'))
     anchor = b'this._downloadPanoramaDataByJSON=function(data,zoomLevel,isFirst,isCache){'
@@ -977,6 +1369,7 @@ function arrivalZoom(data, level){
 ''' + anchor)
     anchor = b'_self._processingPanoId=e.data.Location.panoId;_self._moveTagName=tag;'
     insert_once(model, anchor, anchor + b'level=arrivalZoom(e.data,level);')
+    guard_walk_prefetch(model)
     anchor = b'case _self.DOWNLOAD_TYPE.QUALITY:_self._moveTagName=tag;'
     insert_once(model, anchor, b'''case _self.DOWNLOAD_TYPE.QUALITY:
 if(window.WSU_ORIGINAL.refiningPanorama!==e.data.Location.panoId)break;
@@ -1026,8 +1419,10 @@ if(customArrival&&customArrival.id===data.Location.panoId&&customArrival.level==
     anchor = b'_self._downloadMetaData(_self._currentPanoId,null,100,tag,Config.StreetView.SECOND_LOAD_TILE_ZOOMLEVEL)'
     insert_once(model, anchor, b'''var shown=_self._displayedTileList;
 if(!shown||shown.panoId!==_self._currentPanoId||shown.panoId!==_self._processingPanoId||shown.parent.isLoading)return false;
-var target=Math.max(initialShownLevel,Math.min(refinementCeiling,
-    supportedDetail(shown.parent.data,window.WSU_ORIGINAL.sharpenPanoramaDetail)));
+var requested=window.WSU_ORIGINAL.sharpenPanoramaDetail;
+var supported=supportedDetail(shown.parent.data,requested);
+var target=Math.max(initialShownLevel,Math.min(refinementCeiling,supported));
+_self.traceBalancePanorama("detail-plan",shown.panoId,[requested,supported,target,shown.zoomLevel]);
 if(target>shown.zoomLevel||(settingsChanged&&target<shown.zoomLevel)){
     if(window.WSU_ORIGINAL.gradualSharpening&&target>shown.zoomLevel)
         target=shown.zoomLevel+1;
@@ -1044,6 +1439,7 @@ if(target>shown.zoomLevel||(settingsChanged&&target<shown.zoomLevel)){
 return true''')
     anchor = b'renderer.enableSphere(3,false);renderer.enableSphere(zoomLevel,true)'
     insert_once(model, anchor, b'''renderer.enableSphere(3,false);
+if(walkingDetail&&walkingDetail.zoomLevel>3)renderer.enableSphere(walkingDetail.zoomLevel,false);
 var previous=_self._displayedTileList;
 if(previous&&previous.zoomLevel>3)renderer.enableSphere(previous.zoomLevel,false);
 renderer.enableSphere(zoomLevel,true);
@@ -1051,18 +1447,29 @@ if(previous&&previous.zoomLevel>3&&previous.zoomLevel!==zoomLevel)renderer.relea
 highDetailPending=false''')
     insert_once(model, b'function prepareNextPanorama(arrow){',
                 b'''function prepareNextPanorama(arrow){
-    if(highDetailPending||(_self._displayedTileList&&_self._displayedTileList.zoomLevel>3))return;''')
+    if(WSU_SLIDESHOW.active()||highDetailPending||(_self._displayedTileList&&_self._displayedTileList.zoomLevel>3))return;''')
     warm_wait = b'if(now<warmAfter)return;'
     insert_once(model, warm_wait, warm_wait + b'''
     if(!_self._isTrainingMode&&warmRequestedTarget!==arrow.panoId){
-        warmRequestedTarget=arrow.panoId;
+        warmRequestedTarget=window.WSU_ORIGINAL.forwardPreview=arrow.panoId;
         warmRequestedUntil=now+2000;
         _self._cacheArrow(arrow,Config.StreetView.FIRST_LOAD_TILE_ZOOMLEVEL);
     }''')
+    # Only throttle speculative checks. Display and decode still verify residency.
+    insert_once(model, b'if(_self._isTileListCachedInNative(candidate))continue;',
+                b'''if(candidate.wsuCheckedFor===panoId&&candidate.wsuCheckAfter>now&&
+                    candidate.cachedCount===candidate.wsuCheckedCount)continue;
+            if(_self._isTileListCachedInNative(candidate)){
+                candidate.wsuCheckedFor=panoId;
+                candidate.wsuCheckedCount=candidate.cachedCount;
+                candidate.wsuCheckAfter=now+3000;
+                continue;
+            }
+            candidate.wsuCheckAfter=0;''')
     warm_target = b'var warmTarget=null, warmAfter=0;'
     insert_once(model, warm_target, warm_target + b'var warmRequestedTarget=null, warmRequestedUntil=0;')
     reset_warm_target = b'    warmTarget=null;\n}'
-    insert_once(model, reset_warm_target, b'    warmTarget=null;warmRequestedTarget=null;\n}')
+    insert_once(model, reset_warm_target, b'    warmTarget=null;warmRequestedTarget=window.WSU_ORIGINAL.forwardPreview=null;\n}')
     anchor = b'_self._setSphereTiles(sphere,tileList.zoomLevel);_self._enableSphere(tileList.zoomLevel);'
     insert_once(model, anchor, b'''_self.traceBalancePanorama("detail-decoded",tileList.panoId,[tileList.zoomLevel,Date.now()]);
 ''' + anchor)
@@ -1095,10 +1502,24 @@ _self._dispatchSuccessEvent(gm.models.SvModel.SUCCESS_NAME.QUALITY''')
         (base.tileCount>0&&base.tileCount<=8&&base.cachedCount!==base.tileCount);
 };''' + model_wait)
     refine = b'_self._model.loadHiQualityPanorama()};this._loadCountryCode='
-    insert_once(view, refine, b'''if(_self._model.isForwardPrefetchPending()){
+    insert_once(view, refine, b'''var held=_self._isPressingButton;
+if(!_self._isTrainingMode&&(held.a||held.b)&&Date.now()<_self._walkDetailDeadline){
+    _self._lv3Timer.start();
+    return;
+}
+if(!window.WSU_ORIGINAL.parallelDetail&&_self._model.isForwardPrefetchPending()){
     _self._lv3Timer.start();
     return;
 }''' + refine)
+    insert_once(view, b'_self._onLv3WaitComplete,Config.StreetView.SECOND_LEVEL_TILE_LOAD_WAIT)',
+                b'_self._onLv3WaitComplete,window.WSU_ORIGINAL.detailSlots===4?250:Config.StreetView.SECOND_LEVEL_TILE_LOAD_WAIT)')
+    recover_detail(model, view)
+    # A held direction can outlast the movement lock. Bound deferral at dead ends.
+    timer = b'_self._saveCurrentPlace(e);_self._lv3Timer.start();'
+    timer_view = view.read_bytes()
+    if timer_view.count(timer) != 2:
+        raise ValueError("Missing arrival or refresh timer")
+    view.write_bytes(timer_view.replace(timer, b'_self._walkDetailDeadline=Date.now()+3000;' + timer))
     displayed_trace = b'_self._model.traceBalancePanorama("pano-displayed",e.panoId,[e.data.Links?e.data.Links.length:0,_self._xFlag]);'
     insert_once(view, displayed_trace,
                 displayed_trace.replace(b'_self._xFlag]', b'_self._xFlag,Date.now()]'))
@@ -1616,6 +2037,8 @@ def prepare(stock, regional, plugin, output, offline_reef=None, recommendation_c
         shutil.copytree(regional_app / "img/translate", app / "img/translate", dirs_exist_ok=True)
         for name in ("maps-compat.js", "streetview-direct.js", "travelers.js", "weather-places.js"):
             shutil.copyfile(ROOT / "payload" / name, app / name)
+        preserve_street_view_names(app)
+        install_tile_recovery(app)
         write_event_catalog(app)
         if REGIONS[title_id] == "Japan":
             with (app / "weather-places.js").open("a", encoding="utf-8") as places:
@@ -1644,9 +2067,13 @@ def prepare(stock, regional, plugin, output, offline_reef=None, recommendation_c
         install_pause_menu_trace(app)
         install_search_keyboard_trace(app)
         install_miiverse_loading_timeout(app)
+        defer_miiverse_connection(app)
         install_panorama_detail_settings(app)
+        install_progressive_detail(app)
         use_installed_sound_bank(app)
         install_favorite_viewpoint(app)
+        install_arrival_banner(app)
+        defer_street_view_guide(app)
         install_favorite_thumbnail(app)
         plugins = sd / "environments/aroma/plugins"
         plugins.mkdir(parents=True)

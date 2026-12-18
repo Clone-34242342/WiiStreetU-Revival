@@ -971,7 +971,7 @@ the slideshow controller ownership of those failures, clears the
 transition flags and schedules the next panorama on the next event-loop
 turn. This prevents ordinary Street View error dialogs from taking over
 the slideshow. A controller test exhausted a two-panorama playlist and
-returned to title. A failed-download run in Cemu remains open.
+returned to title.
 
 Cemu verified the all-failed slideshow exit with an isolated playlist of
 two unavailable panorama IDs. A 12 fps recording shows the destination
@@ -1515,3 +1515,75 @@ panorama. With stable marker projection, discovery registered at
 23:00 and the marker remained hidden at 23:01. These complement the
 earlier 16:00 hidden and 17:00 successful discovery checks. The
 opening and closing times come from the recovered Nintendo catalog.
+
+### One-slide-ahead slideshow loading
+
+The recovered Nintendo code loads level 2 on arrival and uses a
+500 ms timer to request level 3 for the current scene. Its next-scene
+reference in the advance method is debug output. Revival now prepares
+one next scene once the current scene reaches its configured refinement,
+caches its arrival level and up to level 3, and carries the resolved
+capture into the ordinary arrival handler. Normal walking-neighbor
+warming is suspended during slideshow playback. Leaving playback
+cancels unfinished slideshow tile work.
+
+A paired two-scene Cemu fixture using a shortened 20-second dwell
+measured 1,469 ms to the next visible scene without preparation and
+563 ms with preparation. Both used the same captured panorama IDs.
+The next slide reached level 3 at 6,247 ms in the baseline and
+6,098 ms with prefetch, measured from the advance in each run. The
+tiles were available sooner with prefetch; native decode and display
+still dominated refinement. This is one paired emulator run. Hardware
+timings and additional scene pairs are pending.
+
+A second Cemu comparison included incremental native decode of the next
+slide. The test removed Shibuya's S007 folder while retaining the catalog,
+then played Shibuya followed by Waikiki for 20 seconds each. Both runs
+recovered from the missing JPEGs through the network and displayed Shibuya
+at levels 2 and 3. For the first advance to Waikiki, elapsed time from
+area-start to panorama display was 956 ms with preparation disabled and
+881 ms with it enabled. Level 3 appeared at 4,025 ms and 1,463 ms
+respectively. The prefetch trace followed the current slide's level 3
+display. This pair measures one transition in Cemu, with prefetch enabled
+first. A repeated slide may already be resident, so repeated advances are
+excluded. The production slide duration remains 60 seconds.
+
+An SD installation with a partial recommendation archive needs a catalog
+limited to the installed folders, including its preview entries. If a
+listed tile fails to decode, the loader bypasses the local tile path for
+that panorama for the session and retries the original request online.
+This cannot restore a panorama that is also unavailable online.
+
+On physical Wii U (December 17, 16:34 capture), three consecutive
+automatic advances took 221, 195 and 220 ms from area-start to display.
+Level 3 appeared at 2,096, 2,124 and 909 ms respectively. The original
+shared timer let 22, 15 and 28 of 28 cache additions start in advance.
+Only the third had a full native cache hit. These are different locations,
+so this comparison shows correlation. The revised timer allows up to
+20 seconds for downloads and a separate 10 seconds for incremental decode.
+A simulated 8.5-second download queued all 28 tiles by 12 seconds and
+cancelling at 9 seconds stopped after five. Texture uploads still occur
+at display time. The traces do not measure dropped frames.
+
+The fourth hardware transition also hit all 28 tiles and reached
+level 3 in 898 ms. With the revised deadline and normal 60-second
+dwell, Cemu advanced from Shibuya to Waikiki after 60,031 ms. It
+displayed Waikiki in 277 ms and level 3 in 833 ms with a 28-tile hit.
+Run `node tests/slideshow_prefetch.js /path/to/js/gm/models/SvModel.js`
+against the prepared overlay to exercise the scheduler with simulated
+slow downloads, foreground work, lower detail and cancellation.
+
+On Wii U with the revised deadline, panorama 671830827 reached level 3
+in 937 ms with all 28 tiles cached, versus 2,096 ms for that same
+destination with the shared timer. The preceding slides differed.
+The next transition took 901 ms to level 3 with another 28-tile hit.
+
+A separate startup failure left HOME disabled and the TV black during
+a map-to-panorama transition. Slideshow now opens both panorama views
+in one transition and displays loading artwork until first display.
+Cemu and Wii U both logged the TV show callback followed by HOME
+re-enable before the first panorama. On Wii U the first image appeared
+5,599 ms after area-start. The user then left playback before automatic
+advance and normal walking resumed. The HOME enable event confirms
+the application released the lock. A physical HOME press after this
+change was not recorded in that interval.

@@ -87,3 +87,16 @@
     font-weight: bold;
     opacity: 1;
 }
+
+.wsu-slide-loading-tv .wsu-slideshow-controls {
+    background: url("img/init/001-00_icon_tv_loading_01.png") center no-repeat,
+                #effaf6 url("img/init/001-00_bg_tv_01.png") center no-repeat;
+}
+.wsu-slide-loading-gp .wsu-slideshow-controls {
+    background: url("img/init/001-00_icon_gamePad_loading_01.png") center no-repeat,
+                #effaf6 url("img/init/001-00_bg_gamePad_01.png") center no-repeat;
+}
+.wsu-slide-loading-gp #slide-show-jump-button,
+.wsu-slide-loading-tv .wsu-slideshow-place,
+.wsu-slide-loading-tv .wsu-slideshow-clock,
+.wsu-slide-loading-gp .wsu-slideshow-clock { visibility: hidden; }

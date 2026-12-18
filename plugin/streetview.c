@@ -32,7 +32,7 @@ WUPS_PLUGIN_LICENSE("GPL");
 WUPS_USE_STORAGE("wii_street_u_direct");
 
 enum { MAX_DOWNLOAD = 1024 * 1024 };
-enum { PANORAMA_LANE, MAP_LANE, WALK_LANE, SERVICE_LANES };
+enum { PANORAMA_LANE, MAP_LANE, WALK_LANE, WALK_HELPER, DETAIL_LANE, DETAIL_HELPER, DETAIL_THIRD, SERVICE_LANES };
 static bool walkLaneReady;
 static OSThread serviceThread[SERVICE_LANES];
 static _Alignas(32) uint8_t serviceStack[SERVICE_LANES][96 * 1024];
@@ -271,7 +271,11 @@ static bool fetch(CURL *curl, const char *url, const char *post, struct Download
         curl_easy_setopt(curl, CURLOPT_POSTFIELDS, post);
     }
     curl_easy_setopt(curl, CURLOPT_URL, url);
-    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT_MS, 2300L);
+    // Cold tile connections can exceed 2.3 s on hardware. Keep the overall
+    // five-second limit, including the handshake.
+    const char tileHost[] = "https://streetviewpixels-pa.googleapis.com/v1/tile?";
+    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT_MS,
+                     !strncmp(url, tileHost, sizeof(tileHost)-1) ? 3800L : 2300L);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, 5000L);
     curl_easy_setopt(curl, CURLOPT_ACCEPT_ENCODING, "");
     const char *agent = strncmp(url, "https://mts.googleapis.com/vt?", sizeof("https://mts.googleapis.com/vt?") - 1) == 0
@@ -512,11 +516,11 @@ static bool fetchMap(CURL *curl, const char *args, struct Download *body) {
 }
 
 static bool isTileRoute(const char *route) {
-    return !strcmp(route, "tile") || !strcmp(route, "step");
+    return !strcmp(route, "tile") || !strcmp(route, "step") || !strcmp(route, "detail");
 }
 
 static unsigned serviceLane(const char *route) {
-    if (walkLaneReady && !strcmp(route, "step")) return WALK_LANE;
+    if (walkLaneReady && (!strcmp(route, "step") || !strcmp(route, "detail"))) return WALK_LANE;
     return !strcmp(route, "meta") || isTileRoute(route) ? PANORAMA_LANE : MAP_LANE;
 }
 
@@ -526,16 +530,20 @@ struct Job {
     char callback[24];
     char route[8];
     char args[190];
+    unsigned lane;
     unsigned pendingThrough;
     char *response;
     OSTime lastAccess;
     OSTime queuedAt;
     OSTime readyAt;
     bool delivered;
+    OSTime canceledAt;  // Published once through canceled while the job is running.
+    bool dedicatedDetail;
     atomic_bool canceled;
 };
 static unsigned jobPriority(const struct Job *job) {
     if (!strcmp(job->route, "step")) return 0;
+    if (!strcmp(job->route, "detail")) return 1;
     if (!strcmp(job->route, "meta")) return 1;
     if (!strcmp(job->route, "tile")) {
         const char *level = strchr(job->args, '/');
@@ -628,7 +636,10 @@ static int traceFile(const char *name, char **data, size_t *size) {
 static int getScript(const char *path, char **data, size_t *size) {
     const char *name = strrchr(path, '/');
     name = name ? name + 1 : path;
-    if (!strcmp(name, "settings.coverage.txt") || !strcmp(name, "settings.step-priority.txt")) {
+    if ((!strcmp(name, "settings.pipelined-detail.txt") && threadStarted[DETAIL_HELPER]) ||
+        (!strcmp(name, "settings.four-detail.txt") && threadStarted[DETAIL_HELPER]) ||
+        (!strcmp(name, "settings.parallel-detail.txt") && threadStarted[WALK_HELPER]) ||
+        !strcmp(name, "settings.coverage.txt") || !strcmp(name, "settings.step-priority.txt")) {
         *size = 2;
         if (data) {
             *data = strdup("on");
@@ -685,7 +696,10 @@ static int getScript(const char *path, char **data, size_t *size) {
                     !isTileRoute(candidate->route))
                     continue;
                 if (candidate->state == JOB_RUNNING) {
-                    atomic_store(&candidate->canceled, true);
+                    if (!atomic_load(&candidate->canceled)) {
+                        candidate->canceledAt = OSGetTime();
+                        atomic_store(&candidate->canceled, true);
+                    }
                 } else {
                     free(candidate->response);
                     candidate->response = NULL;
@@ -735,7 +749,12 @@ static int getScript(const char *path, char **data, size_t *size) {
         strcpy(slot->route, route);
         strcpy(slot->args, args);
         job = slot;
-        OSSignalSemaphore(&jobReady[serviceLane(route)]);
+        job->lane = serviceLane(route);
+        if (threadStarted[DETAIL_HELPER] && !strcmp(route, "detail")) {
+            // Queue ahead on the dedicated pair without occupying a walk worker.
+            job->lane = DETAIL_LANE;
+        }
+        OSSignalSemaphore(&jobReady[job->lane]);
     }
     char status[48];
     const char *script = status;
@@ -849,31 +868,46 @@ static const ContentRedirectionDeviceABI device = {
 
 static int checkJobCanceled(void *context, curl_off_t total, curl_off_t received,
                             curl_off_t uploadTotal, curl_off_t uploaded) {
-    (void)total;
-    (void)received;
+
     (void)uploadTotal;
     (void)uploaded;
     const struct Job *job = context;
-    return atomic_load(&job->canceled);
+    if (atomic_load(&stopping)) return 1;
+    if (!atomic_load(&job->canceled)) return 0;
+    // Discard the result immediately, but let a small in-flight JPEG finish
+    // on detail-only workers to preserve TLS. Never delay a step worker.
+    if (job->lane == DETAIL_LANE && job->dedicatedDetail &&
+        received > 0 && total >= received && total - received <= 32768 &&
+        OSGetTime() - job->canceledAt < (OSTime)OSMillisecondsToTicks(250))
+        return 0;
+    if (job->dedicatedDetail) return 1;
+    return strcmp(job->route, "detail") != 0 ||
+           OSGetTime() - job->canceledAt >= (OSTime)OSMillisecondsToTicks(450);
 }
 
 static int runService(int argc, const char **argv) {
     (void) argv;
-    unsigned lane = (unsigned) argc;
-    CURL *curl = curlReady ? curl_easy_init() : NULL;
+    // All walking workers consume the same counting semaphore and queue.
+    // Claim under jobLock, then transfer on independent persistent handles.
+    unsigned lane = argc >= DETAIL_LANE ? DETAIL_LANE : argc == WALK_HELPER ? WALK_LANE : (unsigned) argc;
+    CURL *primary = curlReady ? curl_easy_init() : NULL;
+    // Keep the step connection idle during refinement, with independent handles.
+    CURL *detail = primary && lane == WALK_LANE ? curl_easy_init() : NULL;
     while (!atomic_load(&stopping)) {
         OSWaitSemaphore(&jobReady[lane]);
         if (atomic_load(&stopping)) break;
         OSLockMutex(&jobLock);
         struct Job *job = NULL;
         for (size_t i = 0; i < sizeof(jobs) / sizeof(jobs[0]); ++i) {
-            if (jobs[i].state == JOB_QUEUED && serviceLane(jobs[i].route) == lane &&
+            if (jobs[i].state == JOB_QUEUED && jobs[i].lane == lane &&
                 jobBefore(&jobs[i], job))
                 job = &jobs[i];
         }
         if (job) job->state = JOB_RUNNING;
         OSUnlockMutex(&jobLock);
         if (!job) continue;
+        job->dedicatedDetail = (lane == DETAIL_LANE || detail) && !strcmp(job->route, "detail");
+        CURL *curl = job->dedicatedDetail && detail ? detail : primary;
         struct Download body = {0};
         if (curl) {
             curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, checkJobCanceled);
@@ -893,15 +927,15 @@ static int runService(int argc, const char **argv) {
         char *rings = ok && !strcmp(job->route, "map") && job->args[0] == 'g' &&
                       body.length >= 8 && !memcmp(body.data, "\x89PNG\r\n\x1a\n", 8)
                       ? guideRings(body.data, body.length) : NULL;
-        char *response = ok ? makeScript(job->callback, &body, rings) : NULL;
+        char *response = ok && !atomic_load(&job->canceled) ? makeScript(job->callback, &body, rings) : NULL;
         free(rings);
         OSTime prepared = OSGetTime();
         if (WSULoggingEnabled()) {
-            OSReport("[WSU Trace] request route=%s priority=%u queue=%ums fetch=%ums encode=%ums ok=%d new_connections=%ld\n",
+            OSReport("[WSU Trace] request route=%s priority=%u queue=%ums fetch=%ums encode=%ums ok=%d new_connections=%ld worker=%d\n",
                      job->route, jobPriority(job),
                      (unsigned)OSTicksToMilliseconds(started - job->queuedAt),
                      (unsigned)OSTicksToMilliseconds(fetched - started),
-                     (unsigned)OSTicksToMilliseconds(prepared - fetched), (int)ok, body.newConnections);
+                     (unsigned)OSTicksToMilliseconds(prepared - fetched), (int)ok, body.newConnections, argc);
             if (isTileRoute(job->route)) reportTile(job->args, &body, OSGetTime() - started, ok);
             if (!strcmp(job->route, "meta") && !strncmp(job->args, "sphere/", 7))
                 OSReport("[WSU Trace] guide sphere http=%ld bytes=%u delivered=%d\n",
@@ -921,6 +955,8 @@ static int runService(int argc, const char **argv) {
         free(body.data);
         OSLockMutex(&jobLock);
         bool canceled = atomic_load(&job->canceled);
+        bool discardedDetail = canceled && !strcmp(job->route, "detail");
+        OSTime drainTime = discardedDetail ? OSGetTime() - job->canceledAt : 0;
         if (canceled) {
             free(response);
             job->state = JOB_FREE;
@@ -930,10 +966,14 @@ static int runService(int argc, const char **argv) {
             job->state = JOB_DONE;
         }
         OSUnlockMutex(&jobLock);
+        if (discardedDetail && WSULoggingEnabled())
+            OSReport("[WSU Trace] discarded detail worker=%d finished=%d wait=%ums\n",
+                     argc, (int)ok, (unsigned)OSTicksToMilliseconds(drainTime));
         if (canceled && WSULoggingEnabled())
             OSReport("[WSU Trace] canceled active panorama tile\n");
     }
-    if (curl) curl_easy_cleanup(curl);
+    if (detail) curl_easy_cleanup(detail);
+    if (primary) curl_easy_cleanup(primary);
     return 0;
 }
 
@@ -963,6 +1003,8 @@ ON_APPLICATION_START() {
     }
     curlReady = curl_global_init(CURL_GLOBAL_DEFAULT) == CURLE_OK;
     for (int i = 0; i < SERVICE_LANES; ++i) {
+        threadStarted[i] = false;
+        if (i >= WALK_HELPER && !threadStarted[i-1]) continue;
         threadStarted[i] = OSCreateThread(&serviceThread[i], runService, i, NULL,
                                          serviceStack[i] + sizeof(serviceStack[i]), sizeof(serviceStack[i]),
                                          20, OS_THREAD_ATTRIB_AFFINITY_ANY);
@@ -970,9 +1012,9 @@ ON_APPLICATION_START() {
     walkLaneReady = threadStarted[WALK_LANE];
     for (int i = 0; i < SERVICE_LANES; ++i)
         if (threadStarted[i]) OSResumeThread(&serviceThread[i]);
-    OSReport("[WSU Direct] walking-lane test mounted, Street View=%d map services=%d walking=%d detailed logging=%d\n",
+    OSReport("[WSU Direct] walking-lane test mounted, Street View=%d map services=%d walking=%d helper=%d detailed logging=%d\n",
              (int) threadStarted[PANORAMA_LANE], (int) threadStarted[MAP_LANE],
-             (int)walkLaneReady, (int)WSULoggingEnabled());
+             (int)walkLaneReady, (int)threadStarted[WALK_HELPER], (int)WSULoggingEnabled());
 }
 
 ON_APPLICATION_ENDS() {
@@ -993,7 +1035,11 @@ ON_APPLICATION_ENDS() {
     atomic_store(&stopping, true);
     for (int i = 0; i < SERVICE_LANES; ++i) {
         if (!threadStarted[i]) continue;
-        OSSignalSemaphore(&jobReady[i]);
+        // Wake every worker before joining any; wake order is unspecified.
+        OSSignalSemaphore(&jobReady[i >= DETAIL_LANE ? DETAIL_LANE : i == WALK_HELPER ? WALK_LANE : i]);
+    }
+    for (int i = 0; i < SERVICE_LANES; ++i) {
+        if (!threadStarted[i]) continue;
         if (traceShutdown) OSReport("[WSU Trace] shutdown joining lane=%d\n", i);
         const bool joined = OSJoinThread(&serviceThread[i], NULL);
         if (traceShutdown) OSReport("[WSU Trace] shutdown join lane=%d ok=%d\n", i, (int)joined);

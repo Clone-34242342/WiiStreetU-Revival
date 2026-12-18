@@ -6,7 +6,7 @@ function environment(previews, recommendations, stepPriority, recovered, menuSet
  const window={WSU_ORIGINAL:{},WSUMaps:{},WSU_RECOMMENDATION_PREVIEWS:previews,WSU_RECOMMENDATION_CACHE:recommendations,WSU_RECOVERED_RECOMMENDATIONS:recovered};
  const google={maps:{LatLng:function(lat,lng){this.lat=lat;this.lng=lng;}}};
  const head={appendChild(s){s.parentNode=head;const m=/\/(\w+)\.(wsud\d+)\.(\d+)\.(.*)\.js$/.exec(s.src);assert.ok(m,s.src);if(m[1]==='cancel'){canceled.push(m[2]);s.onload();return;}let j=jobs.get(m[2]);if(!j){j={callback:m[2],route:m[1],key:m[4].replace(/~/g,'/'),done:false};jobs.set(m[2],j);}j.script=s;s.job=j;},removeChild(s){s.parentNode=null;}};
- class XHR{open(method,url){this.url=url;}send(){if(this.url.endsWith('settings.original-menus.txt')){this.responseText=menuSetting||'';return;}this.responseText=(this.url.endsWith('settings.coverage.txt') || (stepPriority && this.url.endsWith('settings.step-priority.txt'))) ? 'on' : 'no';}}
+ class XHR{open(method,url){this.url=url;}send(){if(this.url.endsWith('settings.original-menus.txt')){this.responseText=menuSetting||'';return;}this.responseText=(this.url.endsWith('settings.coverage.txt') || (stepPriority && this.url.endsWith('settings.step-priority.txt') || ['parallel','four','pipe'].includes(stepPriority) && this.url.endsWith('settings.parallel-detail.txt') || stepPriority==='pipe' && this.url.endsWith('settings.pipelined-detail.txt') || ['four','pipe'].includes(stepPriority) && this.url.endsWith('settings.four-detail.txt'))) ? 'on' : 'no';}}
  class Image{set src(value){this._src=value;this.width=this.height=256;this.onload();}get src(){return this._src;}}
  const context={window,google,document:{createElement:()=>({}),getElementsByTagName:()=>[head]},XMLHttpRequest:XHR,Image,atob:s=>Buffer.from(s,'base64').toString('binary'),setTimeout(fn,delay){const id=++nextTimer;timers.set(id,{at:now+delay,fn});return id;},clearTimeout:id=>timers.delete(id),console:{log(){}},Date:{now:()=>now}};
  vm.createContext(context);vm.runInContext(source,context);
@@ -103,6 +103,21 @@ for (const setting of [undefined,'on','no']){
  assert.equal(result,null);
  assert.equal(polls,92);
  assert.equal(e.jobs.size,1);
+}
+{
+ const e=environment();
+ let result='waiting';
+ e.window.WSU_ORIGINAL.meta('?panoid=road',value=>result=value);
+ const job=e.active()[0];
+ assert.equal(job.route,'meta');
+ for(const delay of [...Array(12).fill(100),360,360]){
+  const script=job.script;
+  e.window[job.callback](false);
+  e.advance(delay-1);assert.equal(job.script,script);
+  e.advance(1);assert.notEqual(job.script,script);
+ }
+ assert.equal(result,'waiting');
+ e.advance(12000);assert.equal(result,null);
 }
 {
  const e=environment();const results=[];
@@ -343,4 +358,140 @@ for (const walking of [false, true]) {
  assert.equal(e.active()[0].key,'id/old-fragment');
  e.complete(e.active()[0],null);
  assert.equal(arrival.Location.panoId,'verified-fragment');
+}
+
+{
+ const e=environment(undefined,undefined,true);
+ for(let i=0;i<4;i++)e.image('background',2,i,0,()=>{});
+ assert.equal(e.active().length,3);
+ e.window.WSU_ORIGINAL.walkingDestination='forward';
+ const received=[];
+ for(let i=0;i<2;i++)e.image('forward',1,i,0,()=>received.push(i));
+ const steps=e.active().filter(j=>j.route==='step');
+ assert.equal(steps.length,2);
+ assert.equal(e.active().length,5);
+ e.complete(steps[1],'SlBFRw==');
+ e.complete(steps[0],'SlBFRw==');
+ assert.deepEqual(received,[1,0]);
+ assert.equal(e.active().length,3);
+ e.complete(e.active()[0],'SlBFRw==');
+ assert.equal(e.active().length,3);
+ console.log('PASS: both walking tiles admitted under load, reverse delivery and background recovery');
+}
+for(const mode of [true,'parallel']){
+ const e=environment(undefined,undefined,mode);
+ e.window.WSU_ORIGINAL.refiningPanorama='here';
+ const cancel=[0,1,2].map(x=>e.image('here',3,x,0,()=>{}));
+ assert.equal(e.active().length,2);
+ assert(e.active().every(j=>j.route===(mode==='parallel'?'detail':'tile')));
+ e.image('neighbor',2,0,0,()=>{});
+ e.window.WSU_ORIGINAL.walkingDestination='next';
+ for(let x=0;x<2;x++)e.image('next',1,x,0,()=>{});
+ assert.equal(e.active().filter(j=>j.route==='step').length,2);
+ cancel.reverse().forEach(fn=>fn());
+ e.advance(0);
+ assert.equal(e.canceled.length,2);
+ assert.equal(e.active().filter(j=>j.route==='step').length,2);
+}
+{
+ const e=environment(undefined,undefined,'four');
+ e.window.WSU_ORIGINAL.refiningPanorama='here';
+ const cancel=Array.from({length:28},(_,i)=>e.image('here',3,i%7,Math.floor(i/7),()=>{}));
+ assert.equal(e.active().length,1);
+ e.complete(e.active()[0],'SlBFRw==');
+ assert.equal(e.active().length,2);
+ e.window.WSU_ORIGINAL.walkingDestination='next';
+ for(let x=0;x<2;x++)e.image('next',1,x,0,()=>{});
+ assert.equal(e.active().filter(j=>j.route==='step').length,2);
+ cancel.reverse().forEach(fn=>fn());
+ e.advance(0);
+ assert.equal(e.canceled.length,2);
+ for(const j of e.active().filter(j=>j.route==="detail"))e.complete(j,"SlBFRw==");
+ assert.equal(e.active().length,2);
+ console.log('PASS: staggered detail slots, two reserved walking slots and canceled queue');
+}
+{
+ const e=environment(undefined,undefined,'four');
+ e.window.WSU_ORIGINAL.refiningPanorama='here';
+ for(let i=0;i<8;i++)e.image('here',3,i,0,()=>{});
+ e.complete(e.active()[0],'SlBFRw==');
+ for(let i=0;i<8;i++)e.image('forward',2,i,0,()=>{});
+ assert.equal(e.active().filter(j=>j.route==='tile').length,1);
+ assert.equal(e.active().length,3);
+ e.window.WSU_ORIGINAL.walkingDestination='next';
+ for(let i=0;i<2;i++)e.image('next',1,i,0,()=>{});
+ assert.equal(e.active().filter(j=>j.route==='step').length,2);
+ assert.equal(e.active().length,5);
+}
+{
+ const e=environment(undefined,undefined,'four');
+ e.window.WSU_ORIGINAL.forwardPreview='next';
+ e.image('next',2,0,0,()=>{});
+ const job=e.active()[0],first=job.script;
+ e.window[job.callback](false);e.advance(100);assert.notEqual(job.script,first);
+ const second=job.script;
+ e.window.WSU_ORIGINAL.forwardPreview='elsewhere';
+ e.window[job.callback](false);e.advance(359);assert.equal(job.script,second);
+ e.advance(1);assert.notEqual(job.script,second);
+ console.log('PASS: short pickup only for current forward preview');
+}
+{
+ const e=environment(undefined,undefined,'four');
+ e.window.WSU_ORIGINAL.refiningPanorama='here';
+ for(let i=0;i<4;i++)e.image('here',3,i,0,()=>{});
+ e.complete(e.active()[0],null);
+ e.advance(499);assert.equal(e.active().length,0);
+ e.advance(11);assert.equal(e.active().length,1);
+ e.complete(e.active()[0],'SlBFRw==');assert.equal(e.active().length,2);
+ console.log('PASS: cold failure backs off and ramps after success');
+}
+for(const mode of ['success','fail','move','timeout']){
+ const e=environment(undefined,undefined,'four'),got=[];
+ e.window.WSU_ORIGINAL.walkingDestination='next';
+ for(let x=0;x<2;x++)e.image('next',1,x,0,v=>got.push(!!v));
+ e.complete(e.active()[0],'SlBFRw==');
+ if(mode==='move') e.window.WSU_ORIGINAL.walkingDestination='other';
+ if(mode==='timeout') e.advance(6100);
+ e.complete(e.active()[0],null);
+ if(mode==='fail'||mode==='success'){
+  assert.equal(e.active().length,1);
+  assert.equal(e.active()[0].key,'next/1/1/0');
+  e.complete(e.active()[0],mode==='success'?'SlBFRw==':null);
+ }
+ assert.deepEqual(got,[true,mode==='success']);
+ assert.equal(e.active().length,0);
+}
+console.log('PASS: retry only missing preview tile once on current walk');
+
+{
+ const e=environment(undefined,undefined,'pipe');
+ e.window.WSU_ORIGINAL.refiningPanorama='here';
+ const cancel=Array.from({length:28},(_,i)=>e.image('here',3,i%7,Math.floor(i/7),()=>{}));
+ assert.equal(e.active().length,1);
+ e.complete(e.active()[0],'SlBFRw==');
+ assert.equal(e.active().length,4);
+ e.window.WSU_ORIGINAL.walkingDestination='next';
+ for(let x=0;x<2;x++)e.image('next',1,x,0,()=>{});
+ assert.equal(e.active().filter(j=>j.route==='step').length,2);
+ cancel.reverse().forEach(fn=>fn());
+ e.advance(0);
+ assert.equal(e.canceled.length,4);
+ for(const j of e.active().filter(j=>j.route==="detail"))e.complete(j,"SlBFRw==");
+ assert.equal(e.active().length,2);
+ console.log('PASS: pipelined detail slots, two reserved walking slots and canceled queue');
+}
+{
+ const e=environment(undefined,undefined,'pipe');
+ e.window.WSU_ORIGINAL.refiningPanorama='here';
+ for(let i=0;i<8;i++)e.image('here',3,i,0,()=>{});
+ e.complete(e.active()[0],'SlBFRw==');
+ e.complete(e.active()[0],'SlBFRw==');
+ assert.equal(e.active().filter(j=>j.route==='detail').length,4);
+ for(let i=0;i<8;i++)e.image('forward',2,i,0,()=>{});
+ assert.equal(e.active().filter(j=>j.route==='tile').length,1);
+ assert.equal(e.active().length,5);
+ e.window.WSU_ORIGINAL.walkingDestination='next';
+ for(let i=0;i<2;i++)e.image('next',1,i,0,()=>{});
+ assert.equal(e.active().filter(j=>j.route==='step').length,2);
+ assert.equal(e.active().length,7);
 }

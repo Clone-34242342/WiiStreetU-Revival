@@ -30,6 +30,7 @@
                 return;
             }
             var spot = next(state);
+            stopPrefetch(state, spot);
             state.panEnd = Date.now();
             state.loading = true;
             state.view._alignYawDegValue = spot.yawsv;
@@ -38,12 +39,38 @@
         }, delay);
     }
 
+    function stopPrefetch(state, destination) {
+        clearTimeout(state.prefetchTimer);
+        if (state.view && state.view._model.stopSlideshowPrefetch) state.view._model.stopSlideshowPrefetch(destination);
+    }
+
+    function prefetchNext(state) {
+        if (state.spots.length < 2 || !state.view._model.prefetchSlideshowPanorama) return;
+        var spot = state.spots[(state.index + 1) % state.spots.length];
+        state.prefetchTimer = setTimeout(function warm() {
+            if (session !== state || state.loading || Date.now() - state.panStart > slideDuration - 10000) return;
+            if (!state.view._model.prefetchSlideshowPanorama(spot))
+                state.prefetchTimer = setTimeout(warm, 1000);
+        }, 2000);
+    }
+
+    function presentTV(state) {
+        if (session !== state || state.tvPresented || state.enterWhenReady) return;
+        state.tvAttempts = (state.tvAttempts || 0) + 1;
+        if (window.WSU_TRACE) window.WSU_TRACE.event("slide-tv-request", [state.tvAttempts]);
+        state.view.requestReplaceView(null, null, "#sv-view", "tv");
+        if (!state.tvPresented && state.tvAttempts < 3)
+            state.tvRetry = setTimeout(function () { presentTV(state); }, 1500);
+    }
+
     function finish(view, destination) {
         if (!session) return;
+        stopPrefetch(session);
+        clearTimeout(session.tvRetry);
         clearTimeout(session.timer);
         clearInterval(session.clock);
         clearTimeout(session.returnTimer);
-        var spot = session.spots[session.index];
+        var spot = session.displayedSpot;
         if (typeof session.gyro === "boolean" && view._model) view._model.setGyroMode(session.gyro);
         if (destination === "street" && spot && spot.yawsv != null && spot.yawsv !== "") {
             var heading = Number(spot.yawsv);
@@ -54,7 +81,10 @@
         if (window.WSU_REFRESH_TV_MAPS) window.WSU_REFRESH_TV_MAPS();
         ["gp", "tv"].forEach(function (display) {
             var element = view.getElement(display);
-            if (element) element.classList.remove("wsu-slideshow-active");
+            if (element) {
+                element.classList.remove("wsu-slideshow-active");
+                element.classList.remove("wsu-slide-loading-" + display);
+            }
         });
         var map = window.document.getElementById("map-view");
         if (map) map.classList.remove("wsu-slideshow-active");
@@ -150,8 +180,18 @@
         show: function (view, display) {
             if (!session) return;
             var element = view.getElement(display);
-            if (element) element.classList.add("wsu-slideshow-active");
-            if (display !== "gp") { updateClock(view); return; }
+            if (element) {
+                element.classList.add("wsu-slideshow-active");
+                if (!session.displayedSpot) element.classList.add("wsu-slide-loading-" + display);
+            }
+            if (display === "tv") {
+                session.tvPresented = true;
+                clearTimeout(session.tvRetry);
+                if (window.WSU_TRACE) window.WSU_TRACE.event("slide-tv-shown", [1]);
+                updateClock(view);
+                return;
+            }
+            if (display !== "gp") return;
             if (session.view === view) return;
             session.view = view;
             var state = session;
@@ -165,19 +205,22 @@
             session.clock = setInterval(function () { updateClock(view); }, 10000);
         },
         hidden: function (view, display) {
+            if (session && display === "tv") session.tvPresented = false;
             if (session && session.view === view && display === "gp") finish(view);
         },
         displayed: function (view) {
             if (!session || session.view !== view || !session.loading) return;
             session.loading = false;
+            ["gp", "tv"].forEach(function (display) {
+                var element = view.getElement(display);
+                if (element) element.classList.remove("wsu-slide-loading-" + display);
+            });
             session.failedSpots = 0;
             var state = session;
-            if (!state.tvPresented && !state.enterWhenReady) {
-                state.tvPresented = true;
-                if (!view.isDisplaySv()) view.requestReplaceView(null, null, "#sv-view", "tv");
-                view.isDisplaySv(true);
-            }
-            var spot = state.spots[state.index];
+            // Only the TV show callback confirms that the view switch succeeded.
+            state.tvAttempts = 0;
+            presentTV(state);
+            var spot = state.displayedSpot = state.spots[state.index];
             var heading = Number(spot.yawsv);
             state.panHeading = isFinite(heading) && Math.abs(heading) <= 360 ? heading / 360 : view._model.getLookAt().yaw;
             state.panStart = Date.now();
@@ -185,15 +228,20 @@
             setPlace(state, spot);
             updateClock(view);
             schedule(state, slideDuration);
+            prefetchNext(state);
         },
         failed: function (view) {
             if (!session || session.view !== view) return false;
             if (!session.loading) return true;
-            view._model.restoreDisplayedPanorama();
+            var restored = view._model.restoreDisplayedPanorama();
             view._removeXFlag(view._enumXFlag.SV_MOVING | view._enumXFlag.TELOP);
             view._removeUiFlag(view._enumUiFlag.TELOP | view._enumUiFlag.JUMPING);
             view._dispatchJumpingEvent(false);
             view._model.setTelopFlag(false);
+            if (restored && session.displayedSpot && session.enterWhenReady) {
+                finish(view, "street");
+                return true;
+            }
             session.failedSpots = (session.failedSpots || 0) + 1;
             if (session.failedSpots >= session.spots.length)
                 finish(view, "menu");
