@@ -78,6 +78,7 @@ Publish three full Archive ZIPs per release, one each for the United States, Eur
 
 ## Research and credits
 
+- [Original North American SaveMii backup](research/original-save/README.md) includes the unmodified save files and cached Nintendo menu resources in a ZIP for research.
 - [Location events](LOCATION-EVENTS.md) records recommendation cues, imagery sources, and the underwater recovery.
 - [Mysterious Travelers](MYSTERIOUS-TRAVELERS.md) lists documented destinations and what we know about the encounters.
 - [Nintendo feature audit](NINTENDO-FEATURE-AUDIT.md) tracks which original features are working and what’s still missing.
